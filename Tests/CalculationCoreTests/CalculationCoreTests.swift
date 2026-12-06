@@ -106,7 +106,7 @@ private final class StubCycleCoolPropBridge: CoolPropBridgeProtocol, @unchecked 
         let pBar = pressure.value(in: .bar)
 
         if temperature >= sat.dew {
-            let h = p.hLiq0C + p.cpLiq * tBubC + p.hfg0C + p.cpVap * (tC - tDewC)
+            let h = p.hLiq0C + p.hfg0C + 0.35 * tDewC + p.cpVap * (tC - tDewC)
             let s = 1.7 + 0.003 * (tC - tDewC) - 0.15 * log(max(0.1, pBar))
             let rho = max(1.0, p.rhoVapScale * pBar * (273.15 / temperature.value(in: .kelvin)))
             return BridgeStatePayload(
@@ -142,7 +142,7 @@ private final class StubCycleCoolPropBridge: CoolPropBridgeProtocol, @unchecked 
         let sat = try saturationTemperatures(coolPropFluidName: coolPropFluidName, at: pressure)
         let hVal = enthalpy.value(in: .kilojoulePerKg)
         let hLiq = p.hLiq0C + p.cpLiq * sat.bubble.value(in: .celsius)
-        let hVap = hLiq + p.hfg0C
+        let hVap = p.hLiq0C + p.hfg0C + 0.35 * sat.dew.value(in: .celsius)
         let pBar = pressure.value(in: .bar)
 
         if hVal >= hVap {
@@ -196,7 +196,7 @@ private final class StubCycleCoolPropBridge: CoolPropBridgeProtocol, @unchecked 
         let sBase = 1.7 - 0.15 * log(max(0.1, pBar))
         let dt = max(5.0, (entropy.value(in: .kilojoulePerKgK) - sBase) / 0.003)
         let t = try Temperature.kelvin(sat.dew.value(in: .kelvin) + dt)
-        let h = p.hLiq0C + p.cpLiq * sat.bubble.value(in: .celsius) + p.hfg0C + p.cpVap * dt
+        let h = p.hLiq0C + p.hfg0C + 0.35 * sat.dew.value(in: .celsius) + p.cpVap * dt
         return BridgeStatePayload(
             pressure: pressure,
             temperature: t,
@@ -227,7 +227,8 @@ private final class StubCycleCoolPropBridge: CoolPropBridgeProtocol, @unchecked 
         let q = quality.fraction
         let t = try Temperature.kelvin(sat.bubble.value(in: .kelvin) + q * p.glideK)
         let hLiq = p.hLiq0C + p.cpLiq * sat.bubble.value(in: .celsius)
-        let h = hLiq + q * p.hfg0C
+        let hVap = p.hLiq0C + p.hfg0C + 0.35 * sat.dew.value(in: .celsius)
+        let h = hLiq + q * (hVap - hLiq)
         let pBar = pressure.value(in: .bar)
         let s = 1.0 + 0.004 * sat.bubble.value(in: .celsius) + q * (0.7 - 0.15 * log(max(0.1, pBar)))
         let rho = q < 0.5 ? 1150.0 : max(1.0, p.rhoVapScale * pBar)

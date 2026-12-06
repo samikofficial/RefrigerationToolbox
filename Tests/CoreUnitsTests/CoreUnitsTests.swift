@@ -14,7 +14,7 @@ final class CoreUnitsTests: XCTestCase {
         XCTAssertEqual(pAbs.value(in: .pascal), 1_013_250.0, accuracy: 1e-3)
 
         let pGaugeStd = pAbs.gauge(relativeTo: .standardSeaLevel)
-        XCTAssertEqual(pGaugeStd.value(in: .bar), 9.0, accuracy: 1e-9)
+        XCTAssertEqual(pGaugeStd.value(in: .bar), 9.11925, accuracy: 1e-9)
         XCTAssertEqual(pGaugeStd.absolute.value(in: .bar), 10.1325, accuracy: 1e-9)
 
         // Custom high-altitude reference (e.g. 0.90 bar(a))
