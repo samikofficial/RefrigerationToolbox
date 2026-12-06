@@ -19,6 +19,10 @@ let package = Package(
         .library(
             name: "EquipmentDatabase",
             targets: ["EquipmentDatabase"]
+        ),
+        .library(
+            name: "CalculationCore",
+            targets: ["CalculationCore"]
         )
     ],
     targets: [
@@ -37,6 +41,11 @@ let package = Package(
             dependencies: ["CoreUnits"],
             path: "sources/EquipmentDatabase"
         ),
+        .target(
+            name: "CalculationCore",
+            dependencies: ["CoreUnits", "ThermoEngine", "EquipmentDatabase"],
+            path: "sources/CalculationCore"
+        ),
         .testTarget(
             name: "CoreUnitsTests",
             dependencies: ["CoreUnits"],
@@ -51,6 +60,11 @@ let package = Package(
             name: "EquipmentDatabaseTests",
             dependencies: ["EquipmentDatabase", "CoreUnits"],
             path: "Tests/EquipmentDatabaseTests"
+        ),
+        .testTarget(
+            name: "CalculationCoreTests",
+            dependencies: ["CalculationCore", "CoreUnits", "ThermoEngine", "EquipmentDatabase"],
+            path: "Tests/CalculationCoreTests"
         )
     ]
 )
