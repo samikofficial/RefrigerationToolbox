@@ -1,0 +1,406 @@
+{
+  "schemaVersion": "1.0",
+  "status": "verified_from_extracted_pdfs",
+  "notes": "Extracted strictly from the 4 official BITZER PDFs in sources/extracted/. Any parameter not printed in those 4 PDFs is explicitly set to null.",
+  "sources": [
+    {
+      "id": "bitzer-kp-180",
+      "title": "BITZER Semi-hermetic Reciprocating Compressors (KP-180-0-EN)",
+      "version": "KP-180-0",
+      "sha256": "1a304a4f734050fa15659868230a4ea45c1b2ab74f2b63fb315685d03a2a4602"
+    },
+    {
+      "id": "bitzer-kp-101-rus",
+      "title": "BITZER ECOLINE Reciprocating Compressors (KP-101-2-RUS)",
+      "version": "KP-101-2",
+      "sha256": "dc5458dc456ff5d29fa0e7f08129f947c0f42d326afbef5e65243487f7e40b20"
+    },
+    {
+      "id": "bitzer-sp-100",
+      "title": "BITZER Semi-hermetic Screw Compressors HS (SP-100-6-EN)",
+      "version": "SP-100-6",
+      "sha256": "368bfd496864df712de80d6f01a5ee3d9336830e39860c8c22f1b69ba07b5d85"
+    },
+    {
+      "id": "bitzer-csh-csw",
+      "title": "BITZER Compact Screw Compressors CSH/CSW/CSVH/CSVW",
+      "version": "catalog",
+      "sha256": "41f75203b1c1adaf8e1be56f42bcde5f67cd59886f5d360d67d9d87b2f3d2269"
+    }
+  ],
+  "frequency_inverter_rules": [
+    {
+      "series_or_models": "ECOLINE (HFC/HFO reciprocating)",
+      "min_hz": null,
+      "max_hz": 70,
+      "core_range_hz": null,
+      "notes": "Can be equipped with VARISTEP and operated with frequency inverter up to 70 Hz. Minimum Hz not printed in KP-180-0-EN. For ECOLINE Tandem (22EES..66FE), an oil level control system must be installed between the two sides when operating with a frequency inverter.",
+      "source_id": "bitzer-kp-180",
+      "page": 32,
+      "table": null,
+      "additional_citations": [
+        { "page": 37, "table": null, "note": "Tandem FI oil level control requirement" },
+        { "page": 49, "table": null, "note": "VARIPACK rated output currents 6..480 A, capacities 2.2..250 kW, IP55/IP66; max frequency automatically limited in field-weakening mode depending on load" }
+      ]
+    },
+    {
+      "series_or_models": "HS.53 .. HS.85",
+      "min_hz": 20,
+      "max_hz": 75,
+      "core_range_hz": "20 .. 60",
+      "notes": "Core range 20 .. 60 Hz possible with any HS compressor and matching FI; permitted VARIPACK range 20 .. 75 Hz. Depending on frequency range, maximum condensing temperature may be limited (see BITZER SOFTWARE).",
+      "source_id": "bitzer-sp-100",
+      "page": 10,
+      "table": null,
+      "additional_citations": [
+        { "page": 3, "table": null, "note": "Core range 20 .. 60 Hz" },
+        { "page": 13, "table": null, "note": "FI operation tc limit note" }
+      ]
+    },
+    {
+      "series_or_models": "HSNP74, HSNP85",
+      "min_hz": 20,
+      "max_hz": 70,
+      "core_range_hz": "20 .. 60",
+      "notes": "Permitted VARIPACK FI range 20 .. 70 Hz.",
+      "source_id": "bitzer-sp-100",
+      "page": 10,
+      "table": null
+    },
+    {
+      "series_or_models": "HS.95",
+      "min_hz": 20,
+      "max_hz": 60,
+      "core_range_hz": "20 .. 60",
+      "notes": "Permitted VARIPACK FI range 20 .. 60 Hz. Booster applications upon request.",
+      "source_id": "bitzer-sp-100",
+      "page": 10,
+      "table": null
+    },
+    {
+      "series_or_models": "CS. series (CSH65..CSH95/CSH96, CSW65..CSW95, CSW105)",
+      "min_hz": 25,
+      "max_hz": 60,
+      "core_range_hz": "25 .. 60",
+      "notes": "Standard control range 25 .. 60 Hz with external FI (VARIPACK up to 260 A, or vendor-independent). Extended control range possible by combining FI+CR in coordination with BITZER. Part-load efficiency rule: within 100% down to 75..80% part load, mechanical CR is energetically more favourable; below 75..80%, FI operation is favourable.",
+      "source_id": "bitzer-csh-csw",
+      "page": 11,
+      "table": null
+    },
+    {
+      "series_or_models": "CSVH / CSVW",
+      "min_hz": null,
+      "max_hz": null,
+      "core_range_hz": null,
+      "notes": "Integrated refrigerant-cooled FI with special motors for high-speed FI operation; explicit min/max Hz values are not printed in SP-170-7 EN.",
+      "source_id": "bitzer-csh-csw",
+      "page": 12,
+      "table": null
+    }
+  ],
+  "capacity_control_rules": [
+    {
+      "series_or_models": "ECOLINE / ECOLINE PRO / ECOLINE CO2 (VARISTEP / CRII)",
+      "mode": "stepless_or_stepped",
+      "range_percent": "10 .. 100",
+      "steps_percent": null,
+      "notes": "VARISTEP (CRII) stepless capacity control 10 .. 100% via IQ MODULE (or stepped on one, multiple, or all cylinder banks). For ECOLINE Tandem (4- and 6-cylinder) with IQ MODULE + VARISTEP, virtually stepless 100% down to ~5%.",
+      "source_id": "bitzer-kp-180",
+      "page": 46,
+      "table": null,
+      "additional_citations": [
+        { "page": 20, "table": null, "note": "ECOLINE PRO 10 .. 100%" },
+        { "page": 33, "table": null, "note": "ECOLINE HFC/HFO stepped/stepless VARISTEP" },
+        { "page": 37, "table": null, "note": "ECOLINE Tandem ~5 .. 100%" }
+      ]
+    },
+    {
+      "series_or_models": "HS.53 .. HS.74",
+      "mode": "stepped",
+      "range_percent": "50 .. 100",
+      "steps_percent": [100, 75, 50],
+      "eco_restriction": "In ECO operation (HS.53 to HS.74), capacity control is limited to one regulation step (CR 75%); use both regulation steps for start unloading only (exceptions require individual coordination with BITZER).",
+      "notes": "25% is integrated start unloading or HSK with low pressure ratio; effective capacity steps depend on operating conditions.",
+      "source_id": "bitzer-sp-100",
+      "page": 13,
+      "table": null,
+      "additional_citations": [
+        { "page": 3, "table": null, "note": "Stepped for HS.53 to HS.74" },
+        { "page": 17, "table": null, "note": "Footnotes 3 and 4 on effective steps and 25% start unloading" }
+      ]
+    },
+    {
+      "series_or_models": "HS.85, HS.95",
+      "mode": "stepless_slider_with_vi",
+      "range_percent": null,
+      "steps_percent": null,
+      "eco_restriction": null,
+      "notes": "Stepless capacity and Vi control via optimised slider concept.",
+      "source_id": "bitzer-sp-100",
+      "page": 3,
+      "table": null,
+      "additional_citations": [
+        { "page": 4, "table": null, "note": "HS.85 Vi adaption by capacity control slider; HS.95 stepless capacity and Vi control" }
+      ]
+    },
+    {
+      "series_or_models": "CSH6 .. CSH9, CSW6 .. CSW9",
+      "mode": "stepless_or_multistep",
+      "range_percent": "25 .. 100",
+      "steps_percent": [100, 75, 50, 25],
+      "eco_restriction": null,
+      "notes": "Flanged-on solenoid valves allow stepless (CR100% <-> CR25%) or 3-step multistep (CR100% <-> CR75% <-> CR50% <-> CR25%) control without modifying the compressor. Automatic start unloading.",
+      "source_id": "bitzer-csh-csw",
+      "page": 11,
+      "table": null
+    },
+    {
+      "series_or_models": "CSW105",
+      "mode": "stepless_slider_with_vi",
+      "range_percent": "25 .. 100",
+      "steps_percent": null,
+      "eco_restriction": null,
+      "notes": "Optimised slider concept (CR100% <-> CR25%) with automatic Vi control and CM-SW-01 module.",
+      "source_id": "bitzer-csh-csw",
+      "page": 11,
+      "table": null
+    }
+  ],
+  "oil_selection_rules": [
+    {
+      "series_or_models": "ECOLINE CO2 (4PTE .. 4KTE / CO2)",
+      "standard_oil": "BSE85K",
+      "alternative_or_conditional_oil": "BSG68K",
+      "condition": "BSG68K optional, recommended for applications with suction pressure > 40 bar and/or high pressure > 120 bar (e.g. heat pumps).",
+      "source_id": "bitzer-kp-180",
+      "page": 11,
+      "table": null
+    },
+    {
+      "series_or_models": "ECOLINE PRO (Hydrocarbons R290, R1270, R600a)",
+      "standard_oil": "BSG68K",
+      "alternative_or_conditional_oil": "SHC226E",
+      "condition": "Polyalkylene glycol oil BSG68K as standard; poly-alpha-olefin oil SHC226E optionally available.",
+      "source_id": "bitzer-kp-180",
+      "page": 20,
+      "table": null,
+      "additional_citations": [
+        { "page": 19, "table": null }
+      ]
+    },
+    {
+      "series_or_models": "ECOLINE Single Phase (2KES-05.E .. 2FES-2.E) and ECOLINE EX (R134a)",
+      "standard_oil": "BSE32",
+      "alternative_or_conditional_oil": "BSE55",
+      "condition": "BSE32 standard; BSE55 optionally available and required for condensing temperatures tc > 70 °C (explicitly stated for single-phase HFC/HFO on p.37 and R134a EX on p.40).",
+      "source_id": "bitzer-kp-180",
+      "page": 37,
+      "table": null,
+      "additional_citations": [
+        { "page": 40, "table": null, "note": "With R134a at tc > 70°C, BSE55 oil must be used." }
+      ]
+    },
+    {
+      "series_or_models": "ECOLINE (KP-101-2-RUS technical data table)",
+      "standard_oil": "BSE55",
+      "alternative_or_conditional_oil": null,
+      "condition": "Charged with polyolester oil BSE55 (footnote 1 on technical data tables).",
+      "source_id": "bitzer-kp-101-rus",
+      "page": 6,
+      "table": null
+    },
+    {
+      "series_or_models": "HS.53 .. HS.95 (all permitted refrigerants except R22)",
+      "standard_oil": "BSE170",
+      "alternative_or_conditional_oil": null,
+      "viscosity_40c_cst": 170,
+      "max_oil_injection_temp_c": 100,
+      "condition": "For all permitted refrigerants except R22 within documented application limits.",
+      "source_id": "bitzer-sp-100",
+      "page": 7,
+      "table": null
+    },
+    {
+      "series_or_models": "HS.53 .. HS.95 (R22)",
+      "standard_oil": "B150SH",
+      "alternative_or_conditional_oil": "B100",
+      "viscosity_40c_cst": 150,
+      "max_oil_injection_temp_c": 100,
+      "condition": "B150SH (150 cSt, max 100 °C) within documented limits from to >= -40 °C; B100 (100 cSt, max 80 °C) for low-temperature application up to tc <= 45 °C and to <= -5 °C.",
+      "source_id": "bitzer-sp-100",
+      "page": 7,
+      "table": null
+    },
+    {
+      "series_or_models": "HS.53 .. HS.95 (R290, R1270)",
+      "standard_oil": "SHC228",
+      "alternative_or_conditional_oil": null,
+      "viscosity_40c_cst": 100,
+      "max_oil_injection_temp_c": 100,
+      "condition": "For R290 and R1270 within documented application limits.",
+      "source_id": "bitzer-sp-100",
+      "page": 7,
+      "table": null
+    },
+    {
+      "series_or_models": "CSH.5 Motor 1",
+      "standard_oil": "BSE170",
+      "alternative_or_conditional_oil": null,
+      "with_r22": "B320SH",
+      "with_r290": "SHC230",
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": "tables/p017_t02.csv"
+    },
+    {
+      "series_or_models": "CSH.5 Motor 2",
+      "standard_oil": "BSE170",
+      "alternative_or_conditional_oil": null,
+      "with_r22": null,
+      "with_r290": null,
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": null
+    },
+    {
+      "series_or_models": "CSH.6",
+      "standard_oil": "BSE170L",
+      "alternative_or_conditional_oil": "BSE170",
+      "with_r22": null,
+      "with_r290": null,
+      "notes": "Alternative oil is predominantly designated for applications with higher temperatures.",
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": null
+    },
+    {
+      "series_or_models": "CSW Motor 2",
+      "standard_oil": "BSE170L",
+      "alternative_or_conditional_oil": "BSE170",
+      "with_r22": "B320SH",
+      "with_r290": null,
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": null
+    },
+    {
+      "series_or_models": "CSW Motor 3",
+      "standard_oil": "BSE170L",
+      "alternative_or_conditional_oil": "BSE170",
+      "with_r22": null,
+      "with_r290": null,
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": null
+    },
+    {
+      "series_or_models": "CSW Motor 4",
+      "standard_oil": "BSE55",
+      "alternative_or_conditional_oil": "BSE170L",
+      "with_r22": null,
+      "with_r290": null,
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": null
+    },
+    {
+      "series_or_models": "CSVH",
+      "standard_oil": "BSE170",
+      "alternative_or_conditional_oil": null,
+      "with_r22": null,
+      "with_r290": null,
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": null
+    },
+    {
+      "series_or_models": "CSVW",
+      "standard_oil": "BSE170L",
+      "alternative_or_conditional_oil": null,
+      "with_r22": null,
+      "with_r290": null,
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": null
+    },
+    {
+      "series_or_models": "CSH/CSW/CSVH/CSVW oil charge designation suffix",
+      "standard_oil": null,
+      "alternative_or_conditional_oil": null,
+      "notes": "Final letter in model designation: Y = BSE oils; P = SHC230; without final letter = B320SH.",
+      "source_id": "bitzer-csh-csw",
+      "page": 17,
+      "table": null
+    }
+  ],
+  "operating_limits_and_electrical_rules": [
+    {
+      "rule_id": "kp180_co2_superheat_gt_10k",
+      "applies_to": "ECOLINE CO2 (4PTE .. 4KTE)",
+      "rule": "Suction gas superheat Δtoh > 10 K leads to a reduced application range; may require controlled refrigerant injection into suction gas line and thermal protection by a discharge gas temperature sensor.",
+      "source_id": "bitzer-kp-180",
+      "page": 11,
+      "table": null
+    },
+    {
+      "rule_id": "kp180_ecoline_superheat_and_cooling_zones",
+      "applies_to": "ECOLINE HFC/HFO",
+      "rule": "Application limit diagrams distinguish zones: (1) additional cooling required, (2) additional cooling or restricted suction gas superheat required, (3) additional cooling and restricted suction gas superheat required, (4) Δtoh < 20 K, (5) Δtoh >= 10 K.",
+      "source_id": "bitzer-kp-180",
+      "page": 36,
+      "table": null
+    },
+    {
+      "rule_id": "kp180_motor_versions_hfc",
+      "applies_to": "ECOLINE HFC/HFO",
+      "rule": "Motor 1: demanding pressure levels; Motor 2: conventional medium and low temperature application; Motor 3: moderate operating pressures (e.g., supermarket R134a). For ECOLINE PRO R290/R1270 (p.20): Motor 0 for R290 high-temp heat pumps, Motor 1 extended R290 heat pump limits, Motors 1 and 2 for standard LT/MT.",
+      "source_id": "bitzer-kp-180",
+      "page": 33,
+      "table": null,
+      "additional_citations": [
+        { "page": 20, "table": null, "note": "ECOLINE PRO motor versions 0, 1, 2" }
+      ]
+    },
+    {
+      "rule_id": "kp101_rus_envelope_and_electrical",
+      "applies_to": "ECOLINE (KP-101-2-RUS)",
+      "rule": "Application envelopes referenced at suction gas temperature 20 °C; EN 12900 data at 50 Hz without liquid subcooling. Voltage tolerance ±10% around 400 V (230 V), conversion factors 0.95 at 380 V (220 V) and 1.05 at 420 V (240 V). Contactors (AC3): size at 60% of max operating current.",
+      "source_id": "bitzer-kp-101-rus",
+      "page": 6,
+      "table": null,
+      "additional_citations": [
+        { "page": 4, "table": null, "note": "20 °C suction gas envelope reference and EN 12900 no-subcooling note" }
+      ]
+    },
+    {
+      "rule_id": "sp100_hs_speed_and_booster",
+      "applies_to": "HS.53 .. HS.95",
+      "rule": "Nominal speeds: 50 Hz at 2900 min-1, 60 Hz at 3500 min-1. Booster for 2-stage compound down to -50 °C evaporation temperature. Motor 2 optimised for AC, MT, and low-pressure refrigerants (R1234yf, R134a). Contactors (AC3) must consider max operating current / max power consumption at 50 Hz.",
+      "source_id": "bitzer-sp-100",
+      "page": 17,
+      "table": null,
+      "additional_citations": [
+        { "page": 3, "table": null, "note": "Booster down to -50 °C" }
+      ]
+    },
+    {
+      "rule_id": "csh_high_tc_and_max_tc_caps",
+      "applies_to": "CSH",
+      "rule": "For operation above 80 °C condensing temperature, compressor protection device SE-i1 is required (listed CSH6553-50Y..CSH9583-280Y models). Maximum condensing temperature 55 °C for CSH8583, CSH8593, CSH9593, and CSH95103.",
+      "source_id": "bitzer-csh-csw",
+      "page": 10,
+      "table": null
+    },
+    {
+      "rule_id": "csh_csv_r450a_min_evap",
+      "applies_to": "CS. and CSVH/CSVW",
+      "rule": "R450A minimum evaporation temperature: -22 °C.",
+      "source_id": "bitzer-csh-csw",
+      "page": 9,
+      "table": null,
+      "additional_citations": [
+        { "page": 14, "table": null, "note": "CSVH/CSVW R450A minimum evaporation temperature: -22 °C" }
+      ]
+    }
+  ]
+}
