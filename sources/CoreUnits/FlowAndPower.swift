@@ -438,6 +438,15 @@ public struct HeatTransferCoeff: PhysicalQuantity, Comparable {
     public init(from decoder: Decoder) throws {
         self = try QuantityCoding.decode(HeatTransferCoeff.self, from: decoder)
     }
+
+    /// Combines clean heat-transfer coefficient with an additional fouling resistance: `1 / (1/U_clean + R_f)`.
+    public func applyingFouling(_ foulingResistance: ThermalResistance) throws -> HeatTransferCoeff {
+        guard siValue > 0.0 else {
+            throw UnitError.nonPositiveQuantity(quantity: "HeatTransferCoeff", value: siValue)
+        }
+        let rTotal = (1.0 / siValue) + foulingResistance.siValue
+        return try HeatTransferCoeff.wPerM2K(1.0 / rTotal)
+    }
 }
 
 /// Valve flow coefficient (`Kv` in `m³/h` at `1 bar` water ΔP, or `Cv` in `US gal/min` at `1 psi`), `>= 0`.

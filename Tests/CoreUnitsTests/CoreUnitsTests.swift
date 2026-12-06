@@ -146,6 +146,13 @@ final class CoreUnitsTests: XCTestCase {
         XCTAssertEqual(kcalDuty.value(in: .kilowatt), 1.163, accuracy: 1e-12)
         let uKcal = try HeatTransferCoeff(value: 100.0, unit: .kcalPerM2hK)
         XCTAssertEqual(uKcal.value(in: .wPerM2K), 116.3, accuracy: 1e-12)
+
+        // ThermalResistance & fouling factor (WV / SQD)
+        let uClean = try HeatTransferCoeff.wPerM2K(1_000.0)
+        let rFouling = try ThermalResistance.m2KPerWatt(0.00004)
+        let uFouled = try uClean.applyingFouling(rFouling)
+        XCTAssertEqual(uFouled.value(in: .wPerM2K), 1.0 / (0.001 + 0.00004), accuracy: 1e-9)
+        XCTAssertThrowsError(try ThermalResistance.m2KPerWatt(-0.0001))
     }
 
     func testAdditionalModuleQuantitiesAndValidation() throws {

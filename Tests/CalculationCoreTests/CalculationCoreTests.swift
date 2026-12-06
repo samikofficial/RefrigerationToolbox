@@ -102,7 +102,6 @@ private final class StubCycleCoolPropBridge: CoolPropBridgeProtocol, @unchecked 
         let sat = try saturationTemperatures(coolPropFluidName: coolPropFluidName, at: pressure)
         let tC = temperature.value(in: .celsius)
         let tDewC = sat.dew.value(in: .celsius)
-        let tBubC = sat.bubble.value(in: .celsius)
         let pBar = pressure.value(in: .bar)
 
         if temperature >= sat.dew {

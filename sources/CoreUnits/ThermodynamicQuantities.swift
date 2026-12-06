@@ -274,6 +274,55 @@ public struct SpecificHeatCapacity: PhysicalQuantity, Comparable {
     }
 }
 
+/// Area-specific thermal resistance / fouling factor (`m²·K/W`, `m²·h·°C/kcal`), `>= 0`.
+public struct ThermalResistance: PhysicalQuantity, Comparable {
+    public enum Unit: String, QuantityUnit {
+        case squareMeterKelvinPerWatt = "m²·K/W"
+        case squareMeterHourCelsiusPerKcal = "m²·h·°C/kcal"
+
+        public var symbol: String { rawValue }
+
+        fileprivate var siPerUnit: Double {
+            switch self {
+            case .squareMeterKelvinPerWatt: return 1.0
+            case .squareMeterHourCelsiusPerKcal: return 3_600.0 / 4_186.8 // International Table kcal (GOST 8.417-2002)
+            }
+        }
+    }
+
+    internal let siValue: Double // m²·K/W
+
+    internal init(uncheckedSI: Double) {
+        self.siValue = uncheckedSI
+    }
+
+    public init(value: Double, unit: Unit) throws {
+        self.siValue = try UnitValidation.convertNonNegative(value, factor: unit.siPerUnit, quantity: "ThermalResistance")
+    }
+
+    public func value(in unit: Unit) -> Double {
+        siValue / unit.siPerUnit
+    }
+
+    public static func m2KPerWatt(_ value: Double) throws -> ThermalResistance {
+        try ThermalResistance(value: value, unit: .squareMeterKelvinPerWatt)
+    }
+
+    public static let zero = ThermalResistance(uncheckedSI: 0.0)
+
+    public static func < (lhs: ThermalResistance, rhs: ThermalResistance) -> Bool {
+        lhs.siValue < rhs.siValue
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try QuantityCoding.encode(self, unit: .squareMeterKelvinPerWatt, to: encoder)
+    }
+
+    public init(from decoder: Decoder) throws {
+        self = try QuantityCoding.decode(ThermalResistance.self, from: decoder)
+    }
+}
+
 /// Two-phase vapor mass fraction strictly bounded to `[0.0, 1.0]`.
 public struct VaporQuality: Sendable, Hashable, Codable, Comparable {
     public let fraction: Double
