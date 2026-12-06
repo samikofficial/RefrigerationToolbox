@@ -1,0 +1,16 @@
+# Python / venv
+.venv*/
+__pycache__/
+*.py[cod]
+
+# OS / IDE temp
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+
+# Extracted scratch & heavy binary originals (tracked via SHA-256 in sources/manifest.json + backups)
+sources/originals/*
+!sources/originals/.gitkeep
+!sources/originals/README.md
+# sources/extracted/  # Раскомментировать, если выгрузки станут слишком большими для Git

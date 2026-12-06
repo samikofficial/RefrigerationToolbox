@@ -1,0 +1,16 @@
+{
+  "files.encoding": "utf8",
+  "markdown.preview.breaks": true,
+  "markdown.preview.typographer": true,
+  "explorer.compactFolders": false,
+  "git.enableSmartCommit": false,
+  "git.autofetch": false,
+  "files.readonlyInclude": {
+    "sources/originals/**": true,
+    "data/golden/**": true
+  },
+  "search.exclude": {
+    "**/.venv*": true,
+    "**/__pycache__": true
+  }
+}

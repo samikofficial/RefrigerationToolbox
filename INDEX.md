@@ -1,0 +1,31 @@
+# Refrigeration Toolbox — Навигационный индекс (`INDEX.md`)
+
+Компактная карта проекта. Агенты читают этот файл первым, чтобы загружать **только релевантные фрагменты** вместо обхода всего репозитория.
+
+## 1. Правила и регламенты
+* [AGENTS.md](AGENTS.md) — обязательные инженерные инварианты, профиль РФ, список 9 хладагентов, критерии `APPROVED`.
+* [.agents/skills/cross-review/SKILL.md](.agents/skills/cross-review/SKILL.md) — чек-лист независимого аудита.
+* [.agents/skills/swarm-team/SKILL.md](.agents/skills/swarm-team/SKILL.md) — предварительная матрица ролей и моделей для `/swarm`.
+* [.agents/skills/token-discipline/SKILL.md](.agents/skills/token-discipline/SKILL.md) — экономия токенов, поиск по индексу и маршрутизация субагентов.
+* [.agents/skills/doc-extract/SKILL.md](.agents/skills/doc-extract/SKILL.md) — извлечение данных из PDF/XLSX в `.venv-docs`.
+* [.agents/hooks.json](.agents/hooks.json) — `PreToolUse`-защита оригиналов и проверенных данных.
+
+## 2. Документация и спецификации
+* [docs/README.md](docs/README.md) — обзор технической документации.
+* [docs/context-and-workflow.md](docs/context-and-workflow.md) — правила `checkpoints/`, `/context`, `/btw`, `/compact`, субагентов.
+* [docs/coolprop-verification-plan.md](docs/coolprop-verification-plan.md) — план верификации CoolProp на 9 хладагентах для iOS.
+* [architecture/README.md](architecture/README.md) — архитектурные решения (ADR), схемы SPM и SQLite.
+
+## 3. База знаний и источники данных
+* [references/README.md](references/README.md) — компактные проверенные выдержки из нормативов РФ и справочников.
+* [sources/README.md](sources/README.md) — правила работы с первоисточниками (`originals/`, `extracted/`, `manifest.json`).
+* [sources/manifest.json](sources/manifest.json) — реестр источников, версий, дат и `SHA-256`.
+* [data/README.md](data/README.md) — разделение `verified/` (проверенные таблицы) и `golden/` (эталонные тесты).
+* [audit/README.md](audit/README.md) — отчёты независимых технических проверок.
+* [checkpoints/README.md](checkpoints/README.md) — компактные снимки состояния этапов.
+
+## 4. Скрипты обслуживания
+* `scripts/verify_sources.ps1` — проверка целостности `SHA-256` по `sources/manifest.json`.
+* `scripts/add_source.ps1` — безопасное добавление нового оригинала в `sources/originals/` с расчётом `SHA-256` и установкой `+R`.
+* `scripts/backup_knowledge.ps1` — резервное копирование оригиналов и проверенных данных.
+* `scripts/kb_search.py` — локальный SQLite FTS5-поиск по базе знаний и `sources/extracted/` (возвращает точные диапазоны строк).
