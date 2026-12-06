@@ -1,0 +1,16 @@
+Compressor model,Displacement at 50 Hz in m³/h,Heating cap Qo in kW,acity Oil charge in dm³ C,Weight in kg,Electrical data
+,,R515B to/tC = 30°C/85°,,,Max. operating current in A 
+,,,,,Δ / Y Motor
+2EESH-3Y,11.4,,9.49 1.5,77,13.0 / 7.5
+2DESH-3Y,13.4,,11.07 1.5,77,15.0 / 8.6
+2CESH-4Y,16.2,,14.07 1.5,76,17.4 / 10.0
+,,,,,
+4FESH-5Y,18.1,,14.55 2.0,95,18.0 / 10.8
+4EESH-6Y,22.7,,18.98 2.0,95,23.7 / 13.6
+4DESH-7Y,26.8,,21.50 2.0,100,28.7 / 16.5
+4CESH-9Y,32.5,,27.60 2.0,99,35.1 / 20.2
+,,,,,PW Motor
+4VEH-10Y,34.7,,28.30 2.6,149,19.9
+4TEH-12Y,41.3,,34.70 2.6,148,25.1
+4PEH-15Y,48.5,,39.20 2.6,156,28.2
+4NEH-20Y,56.2,,47.10 2.6,159,33.2

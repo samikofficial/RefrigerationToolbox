@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0",
+  "module": "M03",
+  "dataset_id": "m03_bitzer_hhk_en12900",
+  "status": "golden_candidate_pending_promotion",
+  "source": {
+    "tool": "BITZER SOFTWARE Web",
+    "version": "7.2.1.4",
+    "endpoint": "https://www.bitzer.de/websoftware/calculate/HHK/",
+    "observed_at": "2026-12-06",
+    "evidence_file": "research/rea/web-apps-report.md"
+  },
+  "operating_point": {
+    "refrigerant": "R134a",
+    "rating_standard": "EN12900",
+    "reference_temperature_type": "dew_point",
+    "sst_c": -10.0,
+    "sdt_c": 45.0,
+    "suction_gas_temp_c": 20.0,
+    "liquid_subcooling_k": 0.0,
+    "supply_frequency_hz": 50,
+    "supply_voltage_v": 400,
+    "capacity_control": "without",
+    "operating_mode": "Auto"
+  },
+  "cases": [
+    {
+      "id": "bitzer_hhk_r134a_4ces_6y_40s",
+      "manufacturer": "BITZER",
+      "series": "HHK",
+      "model": "4CES-6Y-40S",
+      "expected": {
+        "cooling_capacity_kw": 9.73,
+        "evaporator_capacity_kw": null,
+        "power_input_kw": 4.01,
+        "condenser_capacity_kw": null,
+        "cop_eer": 2.43,
+        "mass_flow_kg_h": 228.0,
+        "discharge_gas_temp_wo_cooling_c": 98.6,
+        "current_a": null
+      },
+      "note": "Verified directly in bitzer.de/websoftware/calculate/HHK/ (v7.2.1.4); fields not recorded in web-apps-report.md are set to null."
+    },
+    {
+      "id": "bitzer_hhk_r134a_4ves_6y_40p",
+      "manufacturer": "BITZER",
+      "series": "HHK",
+      "model": "4VES-6Y-40P",
+      "expected": {
+        "cooling_capacity_kw": 10.09,
+        "evaporator_capacity_kw": null,
+        "power_input_kw": 3.98,
+        "condenser_capacity_kw": null,
+        "cop_eer": 2.53,
+        "mass_flow_kg_h": 236.0,
+        "discharge_gas_temp_wo_cooling_c": 96.2,
+        "current_a": null
+      },
+      "note": "Verified directly in bitzer.de/websoftware/calculate/HHK/ (v7.2.1.4); fields not recorded in web-apps-report.md are set to null."
+    }
+  ]
+}

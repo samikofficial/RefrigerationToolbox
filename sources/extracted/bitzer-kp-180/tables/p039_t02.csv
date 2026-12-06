@@ -1,0 +1,10 @@
+Compressor model,Displacement at 50 Hz in m³/h,,Refrigerating capacity Qo in kW,Oil charge in dm³,Weight in kg,Electrical data
+,,,R448A/449A to/tC = –35°C/40°C,,,Max. operating current in A 
+,Low pressure stage,High pressure stage,,,,
+S4T,19.7,12.6,4.56,3.0,136,14
+S4N,28.0,17.9,6.48,3.0,141,17
+S4G,42.3,27.0,9.78,4.5,180,24
+S6J,63.5,31.8,14.69,4.75,209,31
+S6H,73.6,36.9,17.02,4.75,220,37
+S6G,84.5,42.3,19.54,4.75,233,43
+S6F,101.1,50.5,23.40,4.75,234,51

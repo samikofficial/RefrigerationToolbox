@@ -1,0 +1,12 @@
+Compres­ sor model,Motor version,Displace­ ment,Refrigerating capacity Qo in kW,,Oil charge in dm³,Weight in kg,Motor,Electrical data
+,,at 50 Hz in m³/h,to / tc = –35°C/–5°C,to / tc = –10°C/20°C,,,,Max. operating current in A 
+6TME­35K,2,54.57,100.40,,2.8,232.0,PW (40P),67.9
+6TME­50K,1,54.57,,,2.8,238.0,PW (40P),88
+6PME­40K,2,64.94,122.00,,2.8,237.0,PW (40P),82.8
+6PME­50K,1,64.94,,,2.8,238.0,PW (40P),88
+,,,,,,,,
+8VME­100K,2,138.60,255.8,,5.5,705.0,Δ/Y (40D),168
+8VME­120K,1,138.60,,,5.5,716.0,Δ/Y (40D),214
+8TME­100K,2,160.70,296.6,,5.5,702.0,Δ/Y (40D),201
+8TME­140K,1,160.70,,,5.5,733.0,Δ/Y (40D),254
+8PME­140K,2,199.50,368.2,,5.5,729.0,Δ/Y (40D),253

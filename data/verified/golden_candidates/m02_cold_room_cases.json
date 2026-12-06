@@ -1,0 +1,421 @@
+{
+  "schema_version": "1.0",
+  "module": "M02",
+  "dataset_id": "m02_cold_room_cases",
+  "status": "golden_candidate_pending_promotion",
+  "source": {
+    "tool": "Coolselector 2, Cold Room Wizard",
+    "source_document": "SPEC_v2_ADDENDUM Блок 2.7",
+    "origin_file": "C:\\Users\\tursu\\Desktop\\bitzer_backup\\bot_bitzer\\docs\\calibration\\coolselector_cases.yaml",
+    "captured_at": "2026-05-29",
+    "region": "Russia & Central Asia",
+    "region_t_condensation_c": 32.0
+  },
+  "common_cycle": {
+    "superheat_useful_k": 5.4,
+    "subcooling_k": 3.0,
+    "dt1_typical_k": 8.0
+  },
+  "notes": [
+    "Q_ice_kw — малый компонент (~0.01–0.08 кВт) в расчёте Coolselector, природа не задокументирована. Пока не учитываем в нашем коде.",
+    "Q3 кратность воздухообмена по объёму: Coolselector использует более дробную таблицу, чем наши 3 ступени."
+  ],
+  "cases": [
+    {
+      "id": "case_001",
+      "name": "Холодильная камера, мясо, ручной режим",
+      "inputs": {
+        "dimensions_m": {
+          "length": 6.0,
+          "width": 5.0,
+          "height": 3.6,
+          "internal": true
+        },
+        "t_room_c": 5.0,
+        "rh_room_ratio": 0.80,
+        "work_hours_h": 17.3,
+        "t_ambient_c": 32.0,
+        "rh_ambient_ratio": 0.55,
+        "t_floor_c": 10.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 100,
+        "product": "meat",
+        "mass_per_day_kg": 4000,
+        "t_product_in_c": 10.0,
+        "total_mass_kg": 20000,
+        "light_w": 240,
+        "fans_w": 210,
+        "people_per_day": 2,
+        "defrost": "natural",
+        "defrost_count": null,
+        "defrost_min": null,
+        "defrost_power_w": null
+      },
+      "expected": {
+        "Q1_external_kw": 0.94,
+        "Q3_infiltration_kw": 0.43,
+        "Q2_product_cooling_kw": 1.04,
+        "Q2_respiration_kw": 0.0,
+        "Q4_light_kw": 0.02,
+        "Q4_people_kw": 0.02,
+        "Q4_fans_kw": 0.21,
+        "Q5_defrost_kw": 0.0,
+        "Q_total_kw": 2.715,
+        "t_evaporation_c": -3.3
+      },
+      "note": null
+    },
+    {
+      "id": "case_002",
+      "name": "Морозильная камера, рыба свежая → заморозка до -20C",
+      "inputs": {
+        "dimensions_m": {
+          "length": 10.0,
+          "width": 8.0,
+          "height": 4.0,
+          "internal": true
+        },
+        "t_room_c": -20.0,
+        "rh_room_ratio": 0.85,
+        "work_hours_h": 18.0,
+        "t_ambient_c": 28.0,
+        "rh_ambient_ratio": 0.60,
+        "t_floor_c": 10.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 150,
+        "product": "fish_frozen",
+        "mass_per_day_kg": 2000,
+        "t_product_in_c": 3.0,
+        "total_mass_kg": 0,
+        "light_w": 300,
+        "fans_w": 400,
+        "people_per_day": 1,
+        "defrost": "electric",
+        "defrost_count": 4,
+        "defrost_min": 30,
+        "defrost_power_w": 3600
+      },
+      "expected": {
+        "Q1_external_kw": 2.59,
+        "Q3_infiltration_kw": 1.31,
+        "Q2_product_cooling_kw": 9.27,
+        "Q2_respiration_kw": null,
+        "Q4_light_kw": null,
+        "Q4_people_kw": null,
+        "Q4_fans_kw": 0.40,
+        "Q5_defrost_kw": 0.08,
+        "Q_total_kw": 13.79,
+        "t_evaporation_c": -28.0
+      },
+      "note": "Coolselector использует t_product_in=+3C (свежая рыба→заморозка). Обнаружено 2026-06-01 через скриншоты: Step2 показывает t_in=t_room+5K только для уже охлаждённых продуктов; для 'рыба' в морозилке Coolselector ставит +3C (продукт приходит свежим). Q2=9.27 — полный цикл заморозки. Предыдущая запись t_product_in=-18 была ошибкой при калибровке."
+    },
+    {
+      "id": "case_003",
+      "name": "Камера фруктов, яблоки, ручной +2C, склад 90т",
+      "inputs": {
+        "dimensions_m": {
+          "length": 8.0,
+          "width": 6.0,
+          "height": 3.5,
+          "internal": true
+        },
+        "t_room_c": 2.0,
+        "rh_room_ratio": 0.90,
+        "work_hours_h": 16.0,
+        "t_ambient_c": 30.0,
+        "rh_ambient_ratio": 0.75,
+        "t_floor_c": 10.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 80,
+        "product": "fruits",
+        "mass_per_day_kg": 3000,
+        "t_product_in_c": 15.0,
+        "total_mass_kg": 90000,
+        "light_w": 200,
+        "fans_w": 250,
+        "people_per_day": 2,
+        "defrost": "electric",
+        "defrost_count": 2,
+        "defrost_min": 20,
+        "defrost_power_w": 2000
+      },
+      "expected": {
+        "Q1_external_kw": 1.81,
+        "Q3_infiltration_kw": 0.88,
+        "Q2_product_cooling_kw": 2.45,
+        "Q2_respiration_kw": 5.46,
+        "Q4_light_kw": null,
+        "Q4_people_kw": null,
+        "Q4_fans_kw": 0.25,
+        "Q5_defrost_kw": 0.02,
+        "Q_total_kw": 11.00,
+        "t_evaporation_c": -6.0
+      },
+      "note": "Respiration 5.46 кВт = 50% нагрузки. Наша БД: яблоки 18 Вт/т при +5C vs 78 Вт/т у Coolselector — ожидаем сильное расхождение."
+    },
+    {
+      "id": "case_004",
+      "name": "Маленькая камера +4C, смешанные",
+      "inputs": {
+        "dimensions_m": {
+          "length": 3.0,
+          "width": 2.0,
+          "height": 2.5,
+          "internal": true
+        },
+        "t_room_c": 4.0,
+        "rh_room_ratio": 0.80,
+        "work_hours_h": 14.0,
+        "t_ambient_c": 28.0,
+        "rh_ambient_ratio": 0.60,
+        "t_floor_c": 15.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 60,
+        "product": "mixed",
+        "mass_per_day_kg": 300,
+        "t_product_in_c": 15.0,
+        "total_mass_kg": 0,
+        "light_w": 80,
+        "fans_w": 100,
+        "people_per_day": 1,
+        "defrost": "natural",
+        "defrost_count": null,
+        "defrost_min": null,
+        "defrost_power_w": null
+      },
+      "expected": {
+        "Q1_external_kw": 0.49,
+        "Q3_infiltration_kw": 0.22,
+        "Q2_product_cooling_kw": 0.22,
+        "Q2_respiration_kw": null,
+        "Q4_light_kw": null,
+        "Q4_people_kw": null,
+        "Q4_fans_kw": 0.10,
+        "Q5_defrost_kw": 0.0,
+        "Q_total_kw": 1.074,
+        "t_evaporation_c": -4.4
+      },
+      "note": "Малая камера 15 м³. Coolselector: кратность 12.91/сут. Ожидаем расхождение Q3."
+    },
+    {
+      "id": "case_005",
+      "name": "Глубокая заморозка -25C, мороженое",
+      "inputs": {
+        "dimensions_m": {
+          "length": 6.0,
+          "width": 4.0,
+          "height": 3.0,
+          "internal": true
+        },
+        "t_room_c": -25.0,
+        "rh_room_ratio": 0.90,
+        "work_hours_h": 20.0,
+        "t_ambient_c": 30.0,
+        "rh_ambient_ratio": 0.55,
+        "t_floor_c": 10.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 150,
+        "product": "ice_cream",
+        "mass_per_day_kg": 500,
+        "t_product_in_c": -18.0,
+        "total_mass_kg": 0,
+        "light_w": 150,
+        "fans_w": 300,
+        "people_per_day": 1,
+        "defrost": "electric",
+        "defrost_count": 4,
+        "defrost_min": 30,
+        "defrost_power_w": 3000
+      },
+      "expected": {
+        "Q1_external_kw": 0.97,
+        "Q3_infiltration_kw": 0.61,
+        "Q2_product_cooling_kw": 0.13,
+        "Q2_respiration_kw": null,
+        "Q4_light_kw": null,
+        "Q4_people_kw": null,
+        "Q4_fans_kw": 0.30,
+        "Q5_defrost_kw": 0.11,
+        "Q_total_kw": 2.199,
+        "t_evaporation_c": -33.0
+      },
+      "note": null
+    },
+    {
+      "id": "case_006",
+      "name": "Мастер, смешанные продукты, дефолты Coolselector",
+      "inputs": {
+        "dimensions_m": {
+          "length": 6.0,
+          "width": 5.0,
+          "height": 3.6,
+          "internal": true
+        },
+        "t_room_c": 5.0,
+        "rh_room_ratio": 0.80,
+        "work_hours_h": 17.3,
+        "t_ambient_c": 30.0,
+        "rh_ambient_ratio": 0.60,
+        "t_floor_c": 10.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 100,
+        "product": "mixed",
+        "mass_per_day_kg": 3888,
+        "t_product_in_c": 10.0,
+        "total_mass_kg": 19440,
+        "light_w": 240,
+        "fans_w": 136,
+        "people_per_day": 2,
+        "defrost": "natural",
+        "defrost_count": null,
+        "defrost_min": null,
+        "defrost_power_w": null
+      },
+      "expected": {
+        "Q1_external_kw": 0.87,
+        "Q3_infiltration_kw": 0.52,
+        "Q2_product_cooling_kw": 1.06,
+        "Q2_respiration_kw": null,
+        "Q4_light_kw": null,
+        "Q4_people_kw": null,
+        "Q4_fans_kw": 0.13,
+        "Q5_defrost_kw": 0.0,
+        "Q_total_kw": 2.689,
+        "t_evaporation_c": -3.3
+      },
+      "note": "Эталон дефолтов мастера для смешанных продуктов."
+    },
+    {
+      "id": "case_006b",
+      "name": "Мастер, фрукты, дефолты 45/20",
+      "inputs": {
+        "dimensions_m": {
+          "length": 6.0,
+          "width": 5.0,
+          "height": 3.6,
+          "internal": true
+        },
+        "t_room_c": 5.0,
+        "rh_room_ratio": 0.80,
+        "work_hours_h": 17.3,
+        "t_ambient_c": 30.0,
+        "rh_ambient_ratio": 0.60,
+        "t_floor_c": 10.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 100,
+        "product": "fruits",
+        "mass_per_day_kg": 3402,
+        "t_product_in_c": 10.0,
+        "total_mass_kg": 17010,
+        "light_w": 240,
+        "fans_w": 205.8,
+        "people_per_day": 2,
+        "defrost": "natural",
+        "defrost_count": null,
+        "defrost_min": null,
+        "defrost_power_w": null
+      },
+      "expected": {
+        "Q1_external_kw": 0.87,
+        "Q3_infiltration_kw": 0.52,
+        "Q2_product_cooling_kw": 0.98,
+        "Q2_respiration_kw": 1.34,
+        "Q4_light_kw": null,
+        "Q4_people_kw": null,
+        "Q4_fans_kw": 0.20,
+        "Q5_defrost_kw": 0.0,
+        "Q_total_kw": 4.028,
+        "t_evaporation_c": -3.3
+      },
+      "note": "Дыхание яблок при +5C = 78 Вт/т (Coolselector). Наша БД: 18 Вт/т — сильное расхождение ожидается."
+    },
+    {
+      "id": "case_006v",
+      "name": "Мастер, фрукты, реалистичный склад 60/2",
+      "inputs": {
+        "dimensions_m": {
+          "length": 6.0,
+          "width": 5.0,
+          "height": 3.6,
+          "internal": true
+        },
+        "t_room_c": 5.0,
+        "rh_room_ratio": 0.80,
+        "work_hours_h": 17.3,
+        "t_ambient_c": 30.0,
+        "rh_ambient_ratio": 0.60,
+        "t_floor_c": 10.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 100,
+        "product": "fruits",
+        "mass_per_day_kg": 453.6,
+        "t_product_in_c": 15.0,
+        "total_mass_kg": 22680,
+        "light_w": 240,
+        "fans_w": 190.5,
+        "people_per_day": 2,
+        "defrost": "natural",
+        "defrost_count": null,
+        "defrost_min": null,
+        "defrost_power_w": null
+      },
+      "expected": {
+        "Q1_external_kw": 0.87,
+        "Q3_infiltration_kw": 0.52,
+        "Q2_product_cooling_kw": 0.26,
+        "Q2_respiration_kw": 1.78,
+        "Q4_light_kw": null,
+        "Q4_people_kw": null,
+        "Q4_fans_kw": 0.19,
+        "Q5_defrost_kw": 0.0,
+        "Q_total_kw": 3.735,
+        "t_evaporation_c": -3.3
+      },
+      "note": "Большая масса яблок (22.7 т), малая суточная загрузка. Дыхание доминирует."
+    },
+    {
+      "id": "case_007",
+      "name": "Мастер, мясо замороженное -20C, 75/20",
+      "inputs": {
+        "dimensions_m": {
+          "length": 6.0,
+          "width": 5.0,
+          "height": 3.6,
+          "internal": true
+        },
+        "t_room_c": -20.0,
+        "rh_room_ratio": 0.85,
+        "work_hours_h": 17.1,
+        "t_ambient_c": 30.0,
+        "rh_ambient_ratio": 0.60,
+        "t_floor_c": 10.0,
+        "insulated_floor": true,
+        "panel_thickness_mm": 150,
+        "product": "meat_frozen",
+        "mass_per_day_kg": 5346,
+        "t_product_in_c": -18.0,
+        "total_mass_kg": 26730,
+        "light_w": 240,
+        "fans_w": 195.0,
+        "people_per_day": 2,
+        "defrost": "electric",
+        "defrost_count": 3,
+        "defrost_min": 30,
+        "defrost_power_w": 3000
+      },
+      "expected": {
+        "Q1_external_kw": 1.32,
+        "Q3_infiltration_kw": 0.85,
+        "Q2_product_cooling_kw": 0.41,
+        "Q2_respiration_kw": null,
+        "Q4_light_kw": null,
+        "Q4_people_kw": null,
+        "Q4_fans_kw": 0.19,
+        "Q5_defrost_kw": 0.11,
+        "Q_total_kw": 3.033,
+        "t_evaporation_c": -28.0
+      },
+      "note": "Мясо замороженное. Coolselector не ставит -20C автоматически — это слабость, наш бот умнее."
+    }
+  ]
+}

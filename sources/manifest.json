@@ -1,5 +1,42 @@
-{
-  "schemaVersion": "1.0",
-  "hashAlgorithm": "SHA-256",
-  "sources": []
+﻿{
+    "schemaVersion":  "1.0",
+    "hashAlgorithm":  "SHA-256",
+    "sources":  [
+                    {
+                        "id":  "bitzer-kp-180",
+                        "title":  "BITZER Semi-hermetic Reciprocating Compressors (KP-180-0-EN)",
+                        "version":  "KP-180-0",
+                        "addedAt":  "2026-12-06",
+                        "relativePath":  "sources\\originals\\kp-180-0-en.pdf",
+                        "sha256":  "1a304a4f734050fa15659868230a4ea45c1b2ab74f2b63fb315685d03a2a4602",
+                        "notes":  "Official BITZER PDF from bitzer_backup/pdf_docs"
+                    },
+                    {
+                        "id":  "bitzer-sp-100",
+                        "title":  "BITZER Semi-hermetic Screw Compressors HS (SP-100-6-EN)",
+                        "version":  "SP-100-6",
+                        "addedAt":  "2026-12-06",
+                        "relativePath":  "sources\\originals\\sp-100-6-en.pdf",
+                        "sha256":  "368bfd496864df712de80d6f01a5ee3d9336830e39860c8c22f1b69ba07b5d85",
+                        "notes":  "Official BITZER PDF from bitzer_backup/pdf_docs"
+                    },
+                    {
+                        "id":  "bitzer-csh-csw",
+                        "title":  "BITZER Compact Screw Compressors CSH/CSW/CSVH/CSVW",
+                        "version":  "catalog",
+                        "addedAt":  "2026-12-06",
+                        "relativePath":  "sources\\originals\\bitzer_csh_csw_csvh_csvw_catalog.pdf",
+                        "sha256":  "41f75203b1c1adaf8e1be56f42bcde5f67cd59886f5d360d67d9d87b2f3d2269",
+                        "notes":  "Official BITZER PDF from bitzer_backup/pdf_docs"
+                    },
+                    {
+                        "id":  "bitzer-kp-101-rus",
+                        "title":  "BITZER ECOLINE Reciprocating Compressors (KP-101-2-RUS)",
+                        "version":  "KP-101-2",
+                        "addedAt":  "2026-12-06",
+                        "relativePath":  "sources\\originals\\kp-101-2-rus.pdf",
+                        "sha256":  "dc5458dc456ff5d29fa0e7f08129f947c0f42d326afbef5e65243487f7e40b20",
+                        "notes":  "Official BITZER Russian PDF from bitzer_backup/pdf_docs"
+                    }
+                ]
 }

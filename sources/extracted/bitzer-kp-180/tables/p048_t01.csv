@@ -1,0 +1,18 @@
+IQ MODULE CM-RC-02,,Compressor module,,Compressor module with extension board ADVANCED CM-IO-A,,Compressor module with extension board PREMIUM CM-IO-B,Compressor module with extension board Condensing Unit CM-IO-C
+,,For compressor series,,,,,
+,,Housing size 1 .. 2,Housing size 3 .. 8,Optional version 01 OLM-IQ and additional cooling,Option version 02 OLM-IQ and capacity control,Each of the available switching outputs can be assigned a peripheral device,
+,,Option,Standard scope of delivery,Periphery mounted and wired,,,
+Periphery,Description,Configuration selectable Compressor operation mode or compressor protection mode,,Configuration Compressor operation mode,,,
+Motor temperature monitoring,PTC,S,,S,S,S,S
+Opto-electronic oil level monitoring,OLC OLS,●,,●,●,●,●
+Differential oil pressure switch,DP,●,,●,●,●,●
+Oil level controller,OLM-IQ,,,●,●,●,
+Discharge gas temperature sensor,Pt1000,●,,●,●,●,●
+Oil heater,For ECOLINE,●,,●,●,●,●
+Pressure transmitter for application limit monitoring,HP and LP,,,,,●,●
+CRII VARISTEP capacity regulator Cylinder head and solenoid valve - Discharge gas temperature sensor Pt1000 mandatory,For ECOLINE,,,,●,●,●
+Start unloading Cylinder head and solenoid valve - Discharge gas temperature sensor Pt1000 mandatory,For ECOLINE,,,,,●,●
+RI system injection valve - Discharge gas temperature sensor Pt1000 mandatory,For ECOLINE,,,●,,●,●
+Additional fan - Discharge gas temperature sensor Pt1000 mandatory,For ECOLINE,,,●,,●,
+Input for Taux Pt1000 temperature sensor,Sensor not in BITZER scope of delivery,,,,,●,●
+Activation of external switching devices such as condenser fan or solenoid valve,Not in BITZER scope of delivery,,,,,,●
