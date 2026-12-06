@@ -15,6 +15,11 @@
 * [docs/context-and-workflow.md](docs/context-and-workflow.md) — правила `checkpoints/`, `/context`, `/btw`, `/compact`, субагентов.
 * [docs/coolprop-verification-plan.md](docs/coolprop-verification-plan.md) — план верификации CoolProp на 9 хладагентах для iOS.
 * [architecture/README.md](architecture/README.md) — архитектурные решения (ADR), схемы SPM и SQLite.
+* [architecture/00-system-architecture.md](architecture/00-system-architecture.md) — системная архитектура iOS (SPM-модули, строгие физические единицы `CoreUnits`, контракт `ThermoEngine`, схема SQLite `EquipmentDatabase`, трассировка `CalculationTrace`).
+* [architecture/01-ten-modules-spec.md](architecture/01-ten-modules-spec.md) — спецификация 10 инженерных модулей (`M01`–`M10`): входы, Быстрый/Подробный режимы, выходы, блокировки, Golden/Boundary тесты и композиция.
+* [architecture/agent-team.md](architecture/agent-team.md) — постоянные и специализированные роли AI-команды.
+* [architecture/model-allocation.md](architecture/model-allocation.md) — целевое распределение и фактическая проверка доступности моделей.
+* [architecture/agent-workflow.md](architecture/agent-workflow.md) — протокол взаимодействия агентов и правила валидации.
 
 ## 3. База знаний и источники данных
 * [references/README.md](references/README.md) — компактные проверенные выдержки из нормативов РФ и справочников.

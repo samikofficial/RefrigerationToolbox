@@ -13,4 +13,5 @@ Thumbs.db
 sources/originals/*
 !sources/originals/.gitkeep
 !sources/originals/README.md
+research/rea/raw/
 # sources/extracted/  # Раскомментировать, если выгрузки станут слишком большими для Git
