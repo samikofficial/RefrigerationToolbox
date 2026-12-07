@@ -171,6 +171,7 @@ public enum ThermoError: Error, Sendable, Equatable, LocalizedError {
     case invalidCompressionPressureRatio(suction: AbsolutePressure, discharge: AbsolutePressure)
     case negativeSuperheatOrSubcooling(detail: String)
     case midpointConvergenceFailed(targetTemp: Temperature, iterations: Int)
+    case missingTransportProperty(refrigerant: Refrigerant, property: String, detail: String)
     case unavailableBackend(detail: String)
     case bridgeError(code: Int32, message: String)
     case unitError(UnitError)
@@ -197,6 +198,8 @@ public enum ThermoError: Error, Sendable, Equatable, LocalizedError {
             return "Superheat/subcooling must be non-negative: \(detail)"
         case .midpointConvergenceFailed(let target, let iterations):
             return "Midpoint saturation solver failed to converge for \(target.value(in: .celsius)) °C in \(iterations) iterations."
+        case .missingTransportProperty(let ref, let prop, let detail):
+            return "\(ref.rawValue) missing verified transport property '\(prop)': \(detail)"
         case .unavailableBackend(let detail):
             return "Thermodynamic backend unavailable: \(detail)"
         case .bridgeError(let code, let message):
