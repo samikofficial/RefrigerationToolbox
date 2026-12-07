@@ -418,21 +418,46 @@ public struct M12ProductCoolingFreezingCalculator: Sendable {
             let hEff = 1.0 / ((1.0 / alphaAir.value(in: .wPerM2K)) + packagingR)
             let (pFactor, rFactor, dim) = geometry.plankFactors
             let dMeters = dim.value(in: .meter)
+            guard dMeters > 0.0 else {
+                trace.addBlocker(
+                    code: "M12_INVALID_GEOMETRY",
+                    message: "Product geometry characteristic dimension (thickness/diameter) must be > 0 m.",
+                    parameter: "geometry"
+                )
+                return trace.build(output: nil)
+            }
             let rho = density.value(in: .kgPerCubicMeter)
             let kVal = kFrozen.value(in: .wPerMK)
+            guard kVal > 0.0, latentJPerKg > 0.0 else {
+                trace.addBlocker(
+                    code: "M12_INVALID_PLANK_PROPERTIES",
+                    message: "Frozen thermal conductivity (> 0 W/(m·K)) and latent heat (> 0 J/kg) are required for Plank freezing time.",
+                    parameter: "product"
+                )
+                return trace.build(output: nil)
+            }
             let deltaTFreeze = tFreezeC - input.chamberAirTemp.value(in: .celsius)
 
             let plankSec = (rho * latentJPerKg / deltaTFreeze) * ((pFactor * dMeters / hEff) + (rFactor * dMeters * dMeters / kVal))
             let biVal = (hEff * dMeters) / kVal
 
-            estimatedFreezingDuration = try? TimeDuration.seconds(plankSec)
-            biotNumber = try? DimensionlessRatio(rawRatio: biVal)
-            if let cpBelow = props.cpBelowFreezing {
-                frozenDiffusivity = try? ThermalDiffusivity.from(
-                    thermalConductivity: kFrozen,
-                    density: density,
-                    specificHeatCapacity: cpBelow
+            do {
+                estimatedFreezingDuration = try TimeDuration.seconds(plankSec)
+                biotNumber = try DimensionlessRatio(rawRatio: biVal)
+                if let cpBelow = props.cpBelowFreezing, cpBelow.value(in: .joulePerKgK) > 0.0 {
+                    frozenDiffusivity = try ThermalDiffusivity.from(
+                        thermalConductivity: kFrozen,
+                        density: density,
+                        specificHeatCapacity: cpBelow
+                    )
+                }
+            } catch {
+                trace.addBlocker(
+                    code: "M12_INVALID_PLANK_PROPERTIES",
+                    message: "Plank freezing calculation produced invalid physical quantity: \(error.localizedDescription)",
+                    parameter: "geometry"
                 )
+                return trace.build(output: nil)
             }
 
             trace.addStep(

@@ -598,4 +598,199 @@ final class CalculationCorePhase4Tests: XCTestCase {
         XCTAssertEqual(resR717.status, .blocked)
         XCTAssertTrue(resR717.blockers.contains { $0.code == "M15_R717_COPPER_EVAPORATOR" })
     }
+
+    func testPhase4AuditBoundaryGuards() throws {
+        let thermo = CoolPropThermoEngine(bridge: StubPhase4CoolPropBridge())
+
+        // 1. M11: AtmosphericReference mismatch on gauge pressure => M11_ATMOSPHERIC_REFERENCE_MISMATCH
+        let m11Calc = M11RefrigerantPTCalculator()
+        let gaugeStd = try GaugePressure.bar(2.0, reference: .standardSeaLevel)
+        let mountainRef = try AtmosphericReference.barAbs(0.90)
+        let resM11Mismatch = m11Calc.calculate(
+            input: M11Input(
+                mode: .detailed,
+                refrigerant: .R134a,
+                operation: .temperatureFromPressure(pressure: .gauge(gaugeStd), atmosphericReference: mountainRef)
+            ),
+            thermo: thermo
+        )
+        XCTAssertEqual(resM11Mismatch.status, .blocked)
+        XCTAssertTrue(resM11Mismatch.blockers.contains { $0.code == "M11_ATMOSPHERIC_REFERENCE_MISMATCH" })
+
+        // 2. M12: Zero geometry thickness in Plank freezing => M12_INVALID_GEOMETRY
+        let m12Calc = M12ProductCoolingFreezingCalculator()
+        let beef = M12VerifiedProductProperties(
+            productId: "beef",
+            name: "Beef",
+            cpAboveFreezing: try SpecificHeatCapacity(value: 3.5, unit: .kilojoulePerKgK),
+            cpBelowFreezing: try SpecificHeatCapacity(value: 1.9, unit: .kilojoulePerKgK),
+            latentHeatOfFreezing: try Enthalpy(value: 250.0, unit: .kilojoulePerKg),
+            freezingTemp: try .celsius(-1.0),
+            density: try Density.kgPerM3(1050.0),
+            thermalConductivityFrozen: try ThermalConductivity(value: 1.4, unit: .wPerMK),
+            sourceCitation: SourceCitation(sourceId: "vnikhi", documentCode: "VNIKhI")
+        )
+        let resM12ZeroGeom = m12Calc.calculate(
+            input: M12Input(
+                mode: .detailed,
+                product: .verified(beef),
+                batchMass: try Mass.kg(100.0),
+                initialProductTemp: try .celsius(10.0),
+                targetProductTemp: try .celsius(-18.0),
+                processDuration: try TimeDuration.hours(8.0),
+                packaging: .unpackaged,
+                chamberAirTemp: try .celsius(-25.0),
+                airHeatTransferCoeff: try HeatTransferCoeff(value: 25.0, unit: .wPerM2K),
+                geometry: .slab(thickness: try Length.meter(0.0)),
+                peakLoadFactor: try DimensionlessRatio(rawRatio: 1.0)
+            )
+        )
+        XCTAssertEqual(resM12ZeroGeom.status, .blocked)
+        XCTAssertTrue(resM12ZeroGeom.blockers.contains { $0.code == "M12_INVALID_GEOMETRY" })
+
+        // 3. M13: LP cutout never conflated with compressorMaxLP; operating P0 > compressorMaxLP => M13_LP_EXCEEDS_PS
+        let m13Calc = M13ElectricalAndAutomationCalculator()
+        let resM13LP = m13Calc.calculate(
+            input: M13Input(
+                mode: .fast,
+                supply: M13SupplySpec(
+                    phaseCount: .threePhase,
+                    motorNominalVoltage: try Voltage.volts(400.0),
+                    gridVoltage: try Voltage.volts(400.0),
+                    supplyFrequency: try Frequency.hz(50.0)
+                ),
+                loads: [
+                    M13ElectricalLoadItem(
+                        id: "c1",
+                        category: .compressor,
+                        maxOperatingCurrentMRA: try ElectricCurrent.amperes(20.0)
+                    )
+                ],
+                automationPressure: M13AutomationPressureSpec(
+                    refrigerant: .R134a,
+                    evaporatingTemp: try .celsius(5.0),
+                    condensingTemp: try .celsius(40.0),
+                    compressorMaxLP: try GaugePressure.bar(1.0, reference: .standardSeaLevel),
+                    compressorMaxHP: try GaugePressure.bar(28.0, reference: .standardSeaLevel)
+                )
+            ),
+            thermo: thermo
+        )
+        XCTAssertEqual(resM13LP.status, .blocked)
+        XCTAssertTrue(resM13LP.blockers.contains { $0.code == "M13_LP_EXCEEDS_PS" })
+
+        // 4. M14: Dynamic roll exceeds equipment rating by 0.1 deg => M14_INCLINATION_LIMIT_EXCEEDED
+        let m14Calc = M14MarineRefrigerationCalculator()
+        let rmrs = M14VerifiedMarineLimits(
+            profile: .rmrsPartXII,
+            maxStaticList: try Angle.degrees(15.0),
+            maxDynamicRoll: try Angle.degrees(22.5),
+            maxStaticTrim: try Angle.degrees(5.0),
+            maxDynamicPitch: try Angle.degrees(7.5),
+            maxDesignSeawaterTemp: try Temperature.celsius(32.0),
+            requiredStandbyCompressors: 1,
+            requiredStandbyPumps: 1,
+            sourceCitation: SourceCitation(sourceId: "rmrs", documentCode: "RMRS Part XII")
+        )
+        let resM14Roll = m14Calc.calculate(
+            input: M14Input(
+                mode: .detailed,
+                classificationProfile: .rmrsPartXII,
+                verifiedMarineLimits: rmrs,
+                vesselConditions: M14VesselDesignConditions(
+                    designSeawaterTemp: try Temperature.celsius(30.0),
+                    vesselStaticList: try Angle.degrees(15.0),
+                    vesselDynamicRoll: try Angle.degrees(22.6),
+                    vesselStaticTrim: try Angle.degrees(5.0),
+                    vesselDynamicPitch: try Angle.degrees(7.5)
+                ),
+                equipment: M14EquipmentMarineCapability(
+                    isMarineCertifiedCompressor: true,
+                    hasMarineOilManagement: true,
+                    ratedMaxStaticList: try Angle.degrees(15.0),
+                    ratedMaxDynamicRoll: try Angle.degrees(22.5),
+                    ratedMaxStaticTrim: try Angle.degrees(5.0),
+                    ratedMaxDynamicPitch: try Angle.degrees(7.5),
+                    condenserTubeMaterial: .cuNi90_10,
+                    condenserFoulingFactor: try ThermalResistance(value: 0.00009, unit: .squareMeterKelvinPerWatt),
+                    installedCompressorCount: 2,
+                    requiredOperatingCompressors: 1,
+                    installedSeawaterPumpsCount: 2,
+                    refrigerant: .R134a,
+                    machineryRoomVentilationVerified: true
+                )
+            )
+        )
+        XCTAssertEqual(resM14Roll.status, .blocked)
+        XCTAssertTrue(resM14Roll.blockers.contains { $0.code == "M14_INCLINATION_LIMIT_EXCEEDED" })
+
+        // 5. M15: Secondary fluid temp outside verified bounds & bad seasonal weights
+        let m15Calc = M15ChillerAndIndustrialCalculator()
+        let megProps = M15VerifiedSecondaryFluidPoint(
+            fluidKind: .ethyleneGlycol,
+            concentration: try Percentage(percent: 30.0),
+            density: try Density.kgPerM3(1045.0),
+            specificHeatCapacity: try SpecificHeatCapacity(value: 3.65, unit: .kilojoulePerKgK),
+            dynamicViscosity: try DynamicViscosity(value: 0.004, unit: .pascalSecond),
+            thermalConductivity: try ThermalConductivity(value: 0.45, unit: .wPerMK),
+            freezeTemp: try Temperature.celsius(-15.0),
+            minValidTemp: try Temperature.celsius(-10.0),
+            maxValidTemp: try Temperature.celsius(20.0),
+            sourceCitation: SourceCitation(sourceId: "meg-30", documentCode: "MEG 30% Table")
+        )
+        let resM15Bounds = m15Calc.calculate(
+            input: M15Input(
+                mode: .fast,
+                refrigerant: .R134a,
+                evaporatingTemp: try Temperature.celsius(-15.0),
+                condensingTemp: try Temperature.celsius(40.0),
+                secondaryFluid: M15SecondaryFluidInput(
+                    inletTemp: try Temperature.celsius(-5.0),
+                    outletTemp: try Temperature.celsius(-12.0),
+                    verifiedProperties: megProps
+                ),
+                coolingDuty: try ThermalPower(value: 20.0, unit: .kilowatt),
+                hydraulicLoop: M15HydraulicLoopInput(
+                    evaporatorPressureDrop: try PressureDelta(value: 25.0, unit: .kilopascal)
+                )
+            ),
+            thermo: thermo
+        )
+        XCTAssertEqual(resM15Bounds.status, .blocked)
+        XCTAssertTrue(resM15Bounds.blockers.contains { $0.code == "M15_FLUID_TEMP_OUT_OF_RANGE" })
+
+        let badWeights = M15SeasonalRatingSpec(
+            standardName: "EN 14825",
+            points: [
+                M15PartLoadPoint(
+                    loadFraction: try Percentage(percent: 100.0),
+                    weight: try DimensionlessRatio(rawRatio: 0.50),
+                    coolingCapacity: try ThermalPower(value: 50.0, unit: .kilowatt),
+                    totalElectricalPower: try ElectricalPower(value: 15.0, unit: .kilowatt)
+                )
+            ],
+            sourceCitation: SourceCitation(sourceId: "en-14825", documentCode: "EN 14825")
+        )
+        let resM15Weights = m15Calc.calculate(
+            input: M15Input(
+                mode: .fast,
+                refrigerant: .R134a,
+                evaporatingTemp: try Temperature.celsius(5.0),
+                condensingTemp: try Temperature.celsius(40.0),
+                secondaryFluid: M15SecondaryFluidInput(
+                    inletTemp: try Temperature.celsius(12.0),
+                    outletTemp: try Temperature.celsius(7.0),
+                    verifiedProperties: megProps
+                ),
+                coolingDuty: try ThermalPower(value: 20.0, unit: .kilowatt),
+                hydraulicLoop: M15HydraulicLoopInput(
+                    evaporatorPressureDrop: try PressureDelta(value: 25.0, unit: .kilopascal)
+                ),
+                seasonalEfficiencySpec: badWeights
+            ),
+            thermo: thermo
+        )
+        XCTAssertEqual(resM15Weights.status, .blocked)
+        XCTAssertTrue(resM15Weights.blockers.contains { $0.code == "M15_INVALID_SEASONAL_WEIGHTS" })
+    }
 }

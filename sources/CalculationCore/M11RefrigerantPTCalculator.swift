@@ -433,20 +433,8 @@ public struct M11RefrigerantPTCalculator: Sendable {
         trace.addInput("liquidPressure", label: "Liquid Pressure", value: String(format: "%.4f bar(a)", liquidAbs.value(in: .bar)))
         trace.addInput("liquidTemp", label: "Liquid Line Temp", value: String(format: "%.2f °C", liquidTemp.value(in: .celsius)))
 
-        if case .gauge = suctionPressure, atmosphericReference == nil, input.mode == .detailed {
-            trace.addBlocker(
-                code: "M11_MISSING_ATMOSPHERIC_REFERENCE",
-                message: "Explicit AtmosphericReference is required for gauge pressure diagnostics in .detailed mode.",
-                parameter: "atmosphericReference"
-            )
-            return trace.build(output: nil)
-        }
-        if case .gauge = liquidPressure, atmosphericReference == nil, input.mode == .detailed {
-            trace.addBlocker(
-                code: "M11_MISSING_ATMOSPHERIC_REFERENCE",
-                message: "Explicit AtmosphericReference is required for gauge pressure diagnostics in .detailed mode.",
-                parameter: "atmosphericReference"
-            )
+        guard validateGaugePressureReference(suctionPressure, atmosphericReference: atmosphericReference, mode: input.mode, parameter: "suctionPressure", trace: &trace),
+              validateGaugePressureReference(liquidPressure, atmosphericReference: atmosphericReference, mode: input.mode, parameter: "liquidPressure", trace: &trace) else {
             return trace.build(output: nil)
         }
 
@@ -683,6 +671,44 @@ public struct M11RefrigerantPTCalculator: Sendable {
         return nil
     }
 
+    private func validateGaugePressureReference(
+        _ pressure: Pressure,
+        atmosphericReference: AtmosphericReference?,
+        mode: CalculationMode,
+        parameter: String,
+        trace: inout TraceBuilder
+    ) -> Bool {
+        guard case .gauge(let g) = pressure else {
+            return true
+        }
+        if let explicitRef = atmosphericReference {
+            if g.reference != explicitRef {
+                trace.addBlocker(
+                    code: "M11_ATMOSPHERIC_REFERENCE_MISMATCH",
+                    message: String(format: "Gauge pressure %@ carries atmospheric reference %.5f bar(a), which differs from explicit atmosphericReference %.5f bar(a).", parameter, g.reference.pressure.value(in: .bar), explicitRef.pressure.value(in: .bar)),
+                    parameter: parameter
+                )
+                return false
+            }
+            return true
+        }
+        if mode == .detailed {
+            trace.addBlocker(
+                code: "M11_MISSING_ATMOSPHERIC_REFERENCE",
+                message: "Explicit AtmosphericReference is required for gauge pressure diagnostics in .detailed mode.",
+                parameter: "atmosphericReference"
+            )
+            return false
+        }
+        trace.addAssumption(
+            parameter: "atmosphericReference",
+            value: String(format: "%.5f bar(a)", g.reference.pressure.value(in: .bar)),
+            justification: "Using gauge pressure's embedded atmospheric reference in .fast mode.",
+            normativeBasis: "Standard barometric conversion"
+        )
+        return true
+    }
+
     private func resolveAtmosphericReference(
         _ atmosphericReference: AtmosphericReference?,
         pressure: Pressure?,
@@ -690,6 +716,14 @@ public struct M11RefrigerantPTCalculator: Sendable {
         trace: inout TraceBuilder
     ) -> AtmosphericReference? {
         if let atmosphericReference {
+            if case .gauge(let g) = pressure, g.reference != atmosphericReference {
+                trace.addBlocker(
+                    code: "M11_ATMOSPHERIC_REFERENCE_MISMATCH",
+                    message: String(format: "Gauge pressure carries atmospheric reference %.5f bar(a), which differs from explicit atmosphericReference %.5f bar(a).", g.reference.pressure.value(in: .bar), atmosphericReference.pressure.value(in: .bar)),
+                    parameter: "atmosphericReference"
+                )
+                return nil
+            }
             return atmosphericReference
         }
         if case .gauge(let g) = pressure {

@@ -170,6 +170,7 @@ public struct M13AutomationPressureSpec: Sendable, Hashable, Codable {
     public let compressorMaxHP: GaugePressure
     public let vesselPS: GaugePressure?
     public let proposedHPCutout: GaugePressure?
+    public let proposedLPCutout: GaugePressure?
     public let oilPumpType: M13OilPumpType
     public let atmosphericReference: AtmosphericReference
     public let compressorSeriesFamily: M13CompressorSeriesFamily?
@@ -183,6 +184,7 @@ public struct M13AutomationPressureSpec: Sendable, Hashable, Codable {
         compressorMaxHP: GaugePressure,
         vesselPS: GaugePressure? = nil,
         proposedHPCutout: GaugePressure? = nil,
+        proposedLPCutout: GaugePressure? = nil,
         oilPumpType: M13OilPumpType = .centrifugal,
         atmosphericReference: AtmosphericReference = .standardSeaLevel,
         compressorSeriesFamily: M13CompressorSeriesFamily? = nil
@@ -195,6 +197,7 @@ public struct M13AutomationPressureSpec: Sendable, Hashable, Codable {
         self.compressorMaxHP = compressorMaxHP
         self.vesselPS = vesselPS
         self.proposedHPCutout = proposedHPCutout
+        self.proposedLPCutout = proposedLPCutout
         self.oilPumpType = oilPumpType
         self.atmosphericReference = atmosphericReference
         self.compressorSeriesFamily = compressorSeriesFamily
@@ -363,12 +366,13 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
         var totalRunningA = 0.0
         var totalPowerW = 0.0
         var maxInrushDeltaA = 0.0
-        var representativeCosPhi: Double = input.supply.powerFactor?.rawValue ?? 1.0
+        var weightedCosPhiSum = 0.0
 
         for load in input.loads {
             let loadCosPhi = load.powerFactor ?? input.supply.powerFactor
             let runningA: Double
             let loadPowerW: Double
+            let loadPfVal: Double
 
             if let mra = load.maxOperatingCurrentMRA {
                 // MRA is NEVER derated downward at lower voltage (BITZER KP-101-2-RUS p.6 Footnote 4).
@@ -385,16 +389,16 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                     let flaA = pEl.value(in: .watt) / (phaseFactor * uGrid * pf.rawValue)
                     runningA = max(mraA, flaA)
                     loadPowerW = pEl.value(in: .watt)
-                    representativeCosPhi = pf.rawValue
+                    loadPfVal = pf.rawValue
                 } else {
                     runningA = mraA
-                    let pfVal = loadCosPhi?.rawValue ?? 1.0
-                    loadPowerW = phaseFactor * uGrid * runningA * pfVal
+                    loadPfVal = loadCosPhi?.rawValue ?? 1.0
+                    loadPowerW = phaseFactor * uGrid * runningA * loadPfVal
                 }
             } else if let pEl = load.electricalPower {
                 if load.category == .defrostHeater {
-                    let pfVal = loadCosPhi?.rawValue ?? 1.0
-                    runningA = pEl.value(in: .watt) / (phaseFactor * uGrid * pfVal)
+                    loadPfVal = loadCosPhi?.rawValue ?? 1.0
+                    runningA = pEl.value(in: .watt) / (phaseFactor * uGrid * loadPfVal)
                     loadPowerW = pEl.value(in: .watt)
                 } else {
                     guard let pf = loadCosPhi else {
@@ -408,7 +412,7 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                     // FLA scales inversely with voltage: I = P / (sqrt(3)*U*cosφ)
                     runningA = pEl.value(in: .watt) / (phaseFactor * uGrid * pf.rawValue)
                     loadPowerW = pEl.value(in: .watt)
-                    representativeCosPhi = pf.rawValue
+                    loadPfVal = pf.rawValue
                 }
             } else {
                 trace.addBlocker(
@@ -467,6 +471,14 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                 contactorCount = 1
 
             case .externalVFD(let minHz, let maxHz, let seriesMinHz, let seriesMaxHz):
+                if minHz > maxHz {
+                    trace.addBlocker(
+                        code: "M13_VFD_FREQ_OUT_OF_RANGE",
+                        message: String(format: "VFD min frequency (%.1f Hz) cannot exceed max frequency (%.1f Hz).", minHz.value(in: .hertz), maxHz.value(in: .hertz)),
+                        parameter: "startingMethod"
+                    )
+                    return trace.build(output: nil)
+                }
                 if load.seriesFamily == .ecoline && load.hasMechanicalCR {
                     trace.addBlocker(
                         code: "M13_VFD_CR_INTERLOCK",
@@ -475,10 +487,10 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                     )
                     return trace.build(output: nil)
                 }
-                if load.seriesFamily == .screwCS && load.hasSlideValveCR && load.hasCMSW01 {
+                if (load.seriesFamily == .screwCS || load.seriesFamily == .screwCSH) && load.hasSlideValveCR && load.hasCMSW01 {
                     trace.addBlocker(
                         code: "M13_VFD_SLIDE_INTERLOCK",
-                        message: "BITZER interlock: part-load slide valve operation is prohibited on CS with CM-SW-01 in External FI (VFD) mode.",
+                        message: "BITZER interlock: part-load slide valve operation is prohibited on CS/CSH with CM-SW-01 in External FI (VFD) mode.",
                         parameter: "startingMethod"
                     )
                     return trace.build(output: nil)
@@ -513,6 +525,7 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
 
             totalRunningA += runningA
             totalPowerW += loadPowerW
+            weightedCosPhiSum += runningA * loadPfVal
             maxInrushDeltaA = max(maxInrushDeltaA, max(0.0, effectiveStartA - runningA))
 
             guard let runCurr = try? ElectricCurrent.amperes(runningA),
@@ -537,9 +550,19 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
 
         let peakInrushA = totalRunningA + maxInrushDeltaA
 
+        let representativeCosPhi = totalRunningA > 0.0 ? (weightedCosPhiSum / totalRunningA) : (input.supply.powerFactor?.rawValue ?? 1.0)
+
         // Cable Sizing (PUE-7 / GOST 31996)
         var cableResult: M13CableResult? = nil
         if let cable = input.cableSizing {
+            guard cable.lineLength.value(in: .meter) > 0.0 else {
+                trace.addBlocker(
+                    code: "M13_INVALID_LINE_LENGTH",
+                    message: "Cable lineLength must be > 0 m.",
+                    parameter: "lineLength"
+                )
+                return trace.build(output: nil)
+            }
             guard !cable.verifiedConductorTable.isEmpty else {
                 trace.addBlocker(
                     code: "M13_MISSING_CONDUCTOR_TABLE",
@@ -571,6 +594,14 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
 
             let tempFactor: Double
             if let tf = cable.tempCorrectionFactor {
+                guard tf.rawRatio > 0.0 else {
+                    trace.addBlocker(
+                        code: "M13_INVALID_TEMP_CORRECTION",
+                        message: "Ambient temperature correction factor must be > 0.",
+                        parameter: "tempCorrectionFactor"
+                    )
+                    return trace.build(output: nil)
+                }
                 tempFactor = tf.rawRatio
             } else if input.mode == .fast {
                 trace.addAssumption(
@@ -676,6 +707,15 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                     return trace.build(output: nil)
                 }
 
+                if evapGauge.absolute > auto.compressorMaxLP.absolute {
+                    trace.addBlocker(
+                        code: "M13_LP_EXCEEDS_PS",
+                        message: String(format: "Operating evaporating pressure (%.2f bar(g)) exceeds compressor LP standstill PS limit (%.2f bar(g)).", evapGauge.value(in: .bar), auto.compressorMaxLP.value(in: .bar)),
+                        parameter: "evaporatingTemp"
+                    )
+                    return trace.build(output: nil)
+                }
+
                 if let proposed = auto.proposedHPCutout, proposed.absolute > maxAllowedHP.absolute {
                     trace.addBlocker(
                         code: "M13_HP_SETPOINT_EXCEEDS_LIMIT",
@@ -683,6 +723,29 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                         parameter: "proposedHPCutout"
                     )
                     return trace.build(output: nil)
+                }
+
+                let resolvedLPCutout: GaugePressure
+                if let proposedLP = auto.proposedLPCutout {
+                    if proposedLP.absolute > auto.compressorMaxLP.absolute {
+                        trace.addBlocker(
+                            code: "M13_LP_SETPOINT_EXCEEDS_LIMIT",
+                            message: String(format: "Proposed LP cutout (%.2f bar(g)) exceeds compressor LP PS limit (%.2f bar(g)).", proposedLP.value(in: .bar), auto.compressorMaxLP.value(in: .bar)),
+                            parameter: "proposedLPCutout"
+                        )
+                        return trace.build(output: nil)
+                    }
+                    if proposedLP.absolute > evapGauge.absolute {
+                        trace.addBlocker(
+                            code: "M13_LP_SETPOINT_ABOVE_OPERATING",
+                            message: String(format: "Proposed LP cutout (%.2f bar(g)) cannot exceed operating evaporating pressure (%.2f bar(g)).", proposedLP.value(in: .bar), evapGauge.value(in: .bar)),
+                            parameter: "proposedLPCutout"
+                        )
+                        return trace.build(output: nil)
+                    }
+                    resolvedLPCutout = proposedLP
+                } else {
+                    resolvedLPCutout = evapGauge
                 }
 
                 var modules = ["INT69 / SE-B Motor Protection", "HP/LP Pressure Switch"]
@@ -702,7 +765,7 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                     operatingEvapPressure: evapGauge,
                     operatingCondPressure: condGauge,
                     hpCutoutMaxAllowed: maxAllowedHP,
-                    lpSafetyMinimum: auto.compressorMaxLP,
+                    lpSafetyMinimum: resolvedLPCutout,
                     protectionModules: modules
                 )
             } catch {

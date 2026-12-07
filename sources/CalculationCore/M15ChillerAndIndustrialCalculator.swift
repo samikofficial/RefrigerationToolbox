@@ -265,6 +265,15 @@ public struct M15ChillerAndIndustrialCalculator: Sendable {
             return trace.build(output: nil)
         }
 
+        guard input.condensingTemp > input.evaporatingTemp else {
+            trace.addBlocker(
+                code: "M15_INVALID_TEMP_ORDER",
+                message: String(format: "Condensing temperature (%.2f °C) must be strictly greater than evaporating temperature (%.2f °C).", input.condensingTemp.value(in: .celsius), input.evaporatingTemp.value(in: .celsius)),
+                parameter: "condensingTemp"
+            )
+            return trace.build(output: nil)
+        }
+
         // Secondary fluid inlet > outlet and within verified table bounds (no extrapolation)
         guard input.secondaryFluid.inletTemp > input.secondaryFluid.outletTemp else {
             trace.addBlocker(
@@ -308,6 +317,14 @@ public struct M15ChillerAndIndustrialCalculator: Sendable {
         // Resolve freeze margin
         let resolvedFreezeMargin: TemperatureDelta
         if let margin = input.requiredFreezeMargin {
+            guard margin >= .zero else {
+                trace.addBlocker(
+                    code: "M15_INVALID_FREEZE_MARGIN",
+                    message: "Required freeze margin must be >= 0 ΔK.",
+                    parameter: "requiredFreezeMargin"
+                )
+                return trace.build(output: nil)
+            }
             resolvedFreezeMargin = margin
         } else if input.mode == .fast {
             trace.addAssumption(
@@ -404,6 +421,15 @@ public struct M15ChillerAndIndustrialCalculator: Sendable {
             return trace.build(output: nil)
         }
 
+        guard input.hydraulicLoop.evaporatorPressureDrop >= .zero, externalDrop >= .zero else {
+            trace.addBlocker(
+                code: "M15_INVALID_PRESSURE_DROP",
+                message: "Evaporator and external loop pressure drops must be >= 0 Pa.",
+                parameter: "evaporatorPressureDrop"
+            )
+            return trace.build(output: nil)
+        }
+
         let totalDrop = input.hydraulicLoop.evaporatorPressureDrop + externalDrop
         let totalDropPa = totalDrop.value(in: .pascal)
         let deltaTFluid = (input.secondaryFluid.inletTemp - input.secondaryFluid.outletTemp).value(in: .kelvinDelta)
@@ -412,25 +438,23 @@ public struct M15ChillerAndIndustrialCalculator: Sendable {
         let qUserW = input.coolingDuty.value(in: .watt)
 
         // Pump efficiency resolution
-        let etaPump: Double?
-        let etaMotor: Double?
-        if let ep = input.hydraulicLoop.pumpEfficiency, let em = input.hydraulicLoop.motorEfficiency {
-            guard ep.fraction > 0.0, em.fraction > 0.0 else {
-                trace.addBlocker(code: "M15_INVALID_PUMP_EFFICIENCY", message: "Pump and motor efficiencies must be > 0%.", parameter: "pumpEfficiency")
-                return trace.build(output: nil)
-            }
-            etaPump = ep.fraction
-            etaMotor = em.fraction
-        } else if input.mode == .detailed {
+        let etaPump: Double? = input.hydraulicLoop.pumpEfficiency?.fraction
+        let etaMotor: Double? = input.hydraulicLoop.motorEfficiency?.fraction
+        if let ep = etaPump, ep <= 0.0 {
+            trace.addBlocker(code: "M15_INVALID_PUMP_EFFICIENCY", message: "Pump efficiency must be > 0%.", parameter: "pumpEfficiency")
+            return trace.build(output: nil)
+        }
+        if let em = etaMotor, em <= 0.0 {
+            trace.addBlocker(code: "M15_INVALID_PUMP_EFFICIENCY", message: "Motor efficiency must be > 0%.", parameter: "motorEfficiency")
+            return trace.build(output: nil)
+        }
+        if input.mode == .detailed && (etaPump == nil || etaMotor == nil) {
             trace.addBlocker(
                 code: "M15_MISSING_PUMP_EFFICIENCY",
                 message: "Explicit pumpEfficiency and motorEfficiency are required in .detailed mode.",
                 parameter: "pumpEfficiency"
             )
             return trace.build(output: nil)
-        } else {
-            etaPump = input.hydraulicLoop.pumpEfficiency?.fraction
-            etaMotor = input.hydraulicLoop.motorEfficiency?.fraction
         }
 
         // Closed-form thermal-hydraulic balance including pump heat if enabled:
@@ -489,6 +513,14 @@ public struct M15ChillerAndIndustrialCalculator: Sendable {
             var weightedSum = 0.0
             var pointCOPs: [COP] = []
             for pt in spec.points {
+                guard pt.weight.rawRatio > 0.0, pt.coolingCapacity.value(in: .watt) > 0.0 else {
+                    trace.addBlocker(
+                        code: "M15_INVALID_SEASONAL_POINT",
+                        message: "Part-load point weight and coolingCapacity must be > 0.",
+                        parameter: "seasonalEfficiencySpec"
+                    )
+                    return trace.build(output: nil)
+                }
                 let pEl = pt.totalElectricalPower.value(in: .watt)
                 guard pEl > 0.0 else {
                     trace.addBlocker(code: "M15_INVALID_SEASONAL_POWER", message: "Part-load electrical power must be > 0 W.", parameter: "seasonalEfficiencySpec")

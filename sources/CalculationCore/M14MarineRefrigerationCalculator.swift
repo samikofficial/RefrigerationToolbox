@@ -258,6 +258,39 @@ public struct M14MarineRefrigerationCalculator: Sendable {
         }
         trace.addSource(limits.sourceCitation)
 
+        guard limits.profile == input.classificationProfile else {
+            trace.addBlocker(
+                code: "M14_PROFILE_MISMATCH",
+                message: "Verified marine limits profile (\(limits.profile.rawValue)) does not match requested classificationProfile (\(input.classificationProfile.rawValue)).",
+                parameter: "classificationProfile"
+            )
+            return trace.build(output: nil)
+        }
+
+        guard input.equipment.installedCompressorCount >= 1,
+              input.equipment.requiredOperatingCompressors >= 1,
+              input.equipment.installedSeawaterPumpsCount >= 1,
+              input.equipment.requiredOperatingSeawaterPumps >= 1,
+              limits.requiredStandbyCompressors >= 0,
+              limits.requiredStandbyPumps >= 0 else {
+            trace.addBlocker(
+                code: "M14_INVALID_EQUIPMENT_COUNTS",
+                message: "Installed/operating compressor and seawater pump counts must be >= 1, and required standby counts >= 0.",
+                parameter: "installedCompressorCount"
+            )
+            return trace.build(output: nil)
+        }
+
+        if let condTemp = input.vesselConditions.designCondensingTemp,
+           condTemp <= input.vesselConditions.designSeawaterTemp {
+            trace.addBlocker(
+                code: "M14_INVALID_CONDENSING_APPROACH",
+                message: String(format: "Design condensing temperature (%.1f °C) must be strictly greater than design seawater temperature (%.1f °C) — 2nd Law of Thermodynamics.", condTemp.value(in: .celsius), input.vesselConditions.designSeawaterTemp.value(in: .celsius)),
+                parameter: "designCondensingTemp"
+            )
+            return trace.build(output: nil)
+        }
+
         // Seawater tube material check
         guard input.equipment.condenserTubeMaterial.isSeawaterResistant else {
             trace.addBlocker(
