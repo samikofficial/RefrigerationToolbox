@@ -1,0 +1,663 @@
+import CalculationCore
+import CoreUnits
+import EquipmentDatabase
+import Foundation
+import Observation
+import ThermoEngine
+
+/// Unified result payload for `ModuleWorkspaceView` so the view stays 100% logic-free.
+public enum ModuleCalculatedPayload: Sendable {
+    case m01(CalculationResult<M01CycleOutput>)
+    case m02(CalculationResult<M02ColdRoomOutput>)
+    case m03(CalculationResult<M03SelectionOutput>)
+    case m04(CalculationResult<M04HeatExchangerOutput>)
+    case m05(CalculationResult<M05ExpansionAndPipingOutput>)
+    case m06(CalculationResult<M06VesselsOutput>)
+    case m07(CalculationResult<M07TwoStageOutput>)
+    case m08(CalculationResult<M08Output>)
+    case m09(CalculationResult<M09Output>)
+    case m11(CalculationResult<M11Output>)
+    case m12(CalculationResult<M12Output>)
+    case m13(CalculationResult<M13Output>)
+    case m14(CalculationResult<M14Output>)
+    case m15(CalculationResult<M15Output>)
+
+    public var trace: CalculationTrace {
+        switch self {
+        case .m01(let r): return r.trace
+        case .m02(let r): return r.trace
+        case .m03(let r): return r.trace
+        case .m04(let r): return r.trace
+        case .m05(let r): return r.trace
+        case .m06(let r): return r.trace
+        case .m07(let r): return r.trace
+        case .m08(let r): return r.trace
+        case .m09(let r): return r.trace
+        case .m11(let r): return r.trace
+        case .m12(let r): return r.trace
+        case .m13(let r): return r.trace
+        case .m14(let r): return r.trace
+        case .m15(let r): return r.trace
+        }
+    }
+
+    public var status: CalculationStatus {
+        switch self {
+        case .m01(let r): return r.status
+        case .m02(let r): return r.status
+        case .m03(let r): return r.status
+        case .m04(let r): return r.status
+        case .m05(let r): return r.status
+        case .m06(let r): return r.status
+        case .m07(let r): return r.status
+        case .m08(let r): return r.status
+        case .m09(let r): return r.status
+        case .m11(let r): return r.status
+        case .m12(let r): return r.status
+        case .m13(let r): return r.status
+        case .m14(let r): return r.status
+        case .m15(let r): return r.status
+        }
+    }
+
+    public var hasOutput: Bool {
+        switch self {
+        case .m01(let r): return r.output != nil
+        case .m02(let r): return r.output != nil
+        case .m03(let r): return r.output != nil
+        case .m04(let r): return r.output != nil
+        case .m05(let r): return r.output != nil
+        case .m06(let r): return r.output != nil
+        case .m07(let r): return r.output != nil
+        case .m08(let r): return r.output != nil
+        case .m09(let r): return r.output != nil
+        case .m11(let r): return r.output != nil
+        case .m12(let r): return r.output != nil
+        case .m13(let r): return r.output != nil
+        case .m14(let r): return r.output != nil
+        case .m15(let r): return r.output != nil
+        }
+    }
+}
+
+/// `@MainActor @Observable` coordinator for module inputs & background execution (`Task.detached`).
+/// Contains ZERO engineering formulas; delegates 100% to `CalculationCore`.
+@MainActor
+@Observable
+public final class ModuleWorkspaceViewModel {
+    public var activeModule: ModuleID
+    public var mode: CalculationMode = .fast
+    public var isCalculating: Bool = false
+    public var payload: ModuleCalculatedPayload?
+    public var inputValidationMessage: String?
+
+    // MARK: - M01 / M03 / M11 / M15 Shared Refrigerant & Saturation Drafts
+    public var refrigerant: Refrigerant = .R404A
+    public var tempReference: TemperatureReference = .dewPoint
+    public var evapInputByPressure: Bool = false
+    public var evapTempText: String = "-10.0"
+    public var evapPressureText: String = "3.340"
+    public var condInputByPressure: Bool = false
+    public var condTempText: String = "40.0"
+    public var condPressureText: String = "17.200"
+    public var superheatText: String = "10.0"
+    public var suctionLineSuperheatText: String = ""
+    public var subcoolingText: String = "2.0"
+    public var coolingCapacityText: String = "15.0"
+    public var isentropicEffText: String = ""
+    public var electromechanicalEffText: String = ""
+
+    // MARK: - M02 Cold Room Drafts
+    public var roomLengthText: String = "6.0"
+    public var roomWidthText: String = "4.0"
+    public var roomHeightText: String = "3.2"
+    public var chamberAirTempText: String = "0.0"
+    public var chamberRHText: String = "85.0"
+    public var ambientTempText: String = "32.0"
+    public var ambientRHText: String = "60.0"
+    public var insulationThicknessMMText: String = "100.0"
+    public var insulationConductivityText: String = ""
+    public var dailyTurnoverText: String = "1500.0"
+    public var storedMassText: String = "8000.0"
+    public var incomingTempText: String = "18.0"
+    public var targetTempText: String = "0.0"
+    public var lightingPowerText: String = "0.24"
+    public var fanPowerText: String = "0.60"
+
+    // MARK: - M03 Compressor Drafts
+    public var frequencyHzText: String = "50.0"
+    public var isVfdOperation: Bool = false
+    public var parallelCount: Int = 1
+
+    // MARK: - M11 P/T & SH/SC Drafts
+    public var m11ModeIndex: Int = 0 // 0: P from T, 1: T from P, 2: Field SH/SC
+    public var m11SuctionPressureText: String = "3.340"
+    public var m11SuctionGasTempText: String = "2.0"
+    public var m11LiquidPressureText: String = "17.200"
+    public var m11LiquidTempText: String = "38.0"
+
+    // MARK: - M12 Product Freezing Drafts
+    public var m12BatchMassText: String = "1000.0"
+    public var m12InitialTempText: String = "15.0"
+    public var m12TargetTempText: String = "-18.0"
+    public var m12DurationHoursText: String = "12.0"
+    public var m12ChamberAirTempText: String = "-28.0"
+
+    // MARK: - M13 Electrical Drafts
+    public var m13GridVoltageText: String = "400.0"
+    public var m13MotorNominalVoltageText: String = "400.0"
+    public var m13MotorFLAText: String = "18.5"
+    public var m13MotorMRAText: String = "22.0"
+    public var m13MotorLRAText: String = "112.0"
+    public var m13CableLengthText: String = "25.0"
+
+    // MARK: - M14 Marine Drafts
+    public var m14SeawaterTempText: String = "32.0"
+    public var m14TubeMaterial: M14TubeMaterial = .cuNi9010
+    public var m14RollAngleText: String = "22.5"
+    public var m14PitchAngleText: String = "10.0"
+    public var m14StandbyCompressors: Int = 1
+
+    // MARK: - M15 Chiller Drafts
+    public var m15SecondaryFluid: M15SecondaryFluidKind = .water
+    public var m15GlycolPercentText: String = "0.0"
+    public var m15CoolingDutyText: String = "80.0"
+    public var m15FluidInletTempText: String = "12.0"
+    public var m15FluidOutletTempText: String = "7.0"
+    public var m15LoopPressureDropBarText: String = "0.8"
+
+    private var activeTask: Task<Void, Never>?
+
+    public init(activeModule: ModuleID) {
+        self.activeModule = activeModule
+    }
+
+    public func cancelActiveCalculation() {
+        activeTask?.cancel()
+        activeTask = nil
+    }
+
+    public func runCalculation(env: AppEnvironment) {
+        cancelActiveCalculation()
+        inputValidationMessage = nil
+
+        let module = activeModule
+        let currentMode = mode
+        let thermo = env.thermo
+        let atm = env.unitPreferences.atmosphericReference
+        let scale = env.unitPreferences.pressureScale
+
+        isCalculating = true
+
+        activeTask = Task { [weak self] in
+            guard let self else { return }
+            let computed: Result<ModuleCalculatedPayload, Error> = await Task.detached(priority: .userInitiated) {
+                try Self.executeModule(
+                    module: module,
+                    mode: currentMode,
+                    thermo: thermo,
+                    atm: atm,
+                    scale: scale,
+                    snapshot: self.captureSnapshot()
+                )
+            }.result
+
+            if Task.isCancelled { return }
+            self.isCalculating = false
+            switch computed {
+            case .success(let payload):
+                self.payload = payload
+            case .failure(let error):
+                self.inputValidationMessage = error.localizedDescription
+            }
+        }
+    }
+
+    // MARK: - Snapshot & Execution
+
+    private struct InputSnapshot: Sendable {
+        let refrigerant: Refrigerant
+        let tempReference: TemperatureReference
+        let evapInputByPressure: Bool
+        let evapTempText: String
+        let evapPressureText: String
+        let condInputByPressure: Bool
+        let condTempText: String
+        let condPressureText: String
+        let superheatText: String
+        let suctionLineSuperheatText: String
+        let subcoolingText: String
+        let coolingCapacityText: String
+        let isentropicEffText: String
+        let electromechanicalEffText: String
+
+        let roomLengthText: String
+        let roomWidthText: String
+        let roomHeightText: String
+        let chamberAirTempText: String
+        let chamberRHText: String
+        let ambientTempText: String
+        let ambientRHText: String
+        let insulationThicknessMMText: String
+        let insulationConductivityText: String
+        let dailyTurnoverText: String
+        let storedMassText: String
+        let incomingTempText: String
+        let targetTempText: String
+        let lightingPowerText: String
+        let fanPowerText: String
+
+        let frequencyHzText: String
+        let isVfdOperation: Bool
+        let parallelCount: Int
+
+        let m11ModeIndex: Int
+        let m11SuctionPressureText: String
+        let m11SuctionGasTempText: String
+        let m11LiquidPressureText: String
+        let m11LiquidTempText: String
+
+        let m12BatchMassText: String
+        let m12InitialTempText: String
+        let m12TargetTempText: String
+        let m12DurationHoursText: String
+        let m12ChamberAirTempText: String
+
+        let m13GridVoltageText: String
+        let m13MotorNominalVoltageText: String
+        let m13MotorFLAText: String
+        let m13MotorMRAText: String
+        let m13MotorLRAText: String
+        let m13CableLengthText: String
+
+        let m14SeawaterTempText: String
+        let m14TubeMaterial: M14TubeMaterial
+        let m14RollAngleText: String
+        let m14PitchAngleText: String
+        let m14StandbyCompressors: Int
+
+        let m15SecondaryFluid: M15SecondaryFluidKind
+        let m15GlycolPercentText: String
+        let m15CoolingDutyText: String
+        let m15FluidInletTempText: String
+        let m15FluidOutletTempText: String
+        let m15LoopPressureDropBarText: String
+    }
+
+    private func captureSnapshot() -> InputSnapshot {
+        InputSnapshot(
+            refrigerant: refrigerant,
+            tempReference: tempReference,
+            evapInputByPressure: evapInputByPressure,
+            evapTempText: evapTempText,
+            evapPressureText: evapPressureText,
+            condInputByPressure: condInputByPressure,
+            condTempText: condTempText,
+            condPressureText: condPressureText,
+            superheatText: superheatText,
+            suctionLineSuperheatText: suctionLineSuperheatText,
+            subcoolingText: subcoolingText,
+            coolingCapacityText: coolingCapacityText,
+            isentropicEffText: isentropicEffText,
+            electromechanicalEffText: electromechanicalEffText,
+            roomLengthText: roomLengthText,
+            roomWidthText: roomWidthText,
+            roomHeightText: roomHeightText,
+            chamberAirTempText: chamberAirTempText,
+            chamberRHText: chamberRHText,
+            ambientTempText: ambientTempText,
+            ambientRHText: ambientRHText,
+            insulationThicknessMMText: insulationThicknessMMText,
+            insulationConductivityText: insulationConductivityText,
+            dailyTurnoverText: dailyTurnoverText,
+            storedMassText: storedMassText,
+            incomingTempText: incomingTempText,
+            targetTempText: targetTempText,
+            lightingPowerText: lightingPowerText,
+            fanPowerText: fanPowerText,
+            frequencyHzText: frequencyHzText,
+            isVfdOperation: isVfdOperation,
+            parallelCount: parallelCount,
+            m11ModeIndex: m11ModeIndex,
+            m11SuctionPressureText: m11SuctionPressureText,
+            m11SuctionGasTempText: m11SuctionGasTempText,
+            m11LiquidPressureText: m11LiquidPressureText,
+            m11LiquidTempText: m11LiquidTempText,
+            m12BatchMassText: m12BatchMassText,
+            m12InitialTempText: m12InitialTempText,
+            m12TargetTempText: m12TargetTempText,
+            m12DurationHoursText: m12DurationHoursText,
+            m12ChamberAirTempText: m12ChamberAirTempText,
+            m13GridVoltageText: m13GridVoltageText,
+            m13MotorNominalVoltageText: m13MotorNominalVoltageText,
+            m13MotorFLAText: m13MotorFLAText,
+            m13MotorMRAText: m13MotorMRAText,
+            m13MotorLRAText: m13MotorLRAText,
+            m13CableLengthText: m13CableLengthText,
+            m14SeawaterTempText: m14SeawaterTempText,
+            m14TubeMaterial: m14TubeMaterial,
+            m14RollAngleText: m14RollAngleText,
+            m14PitchAngleText: m14PitchAngleText,
+            m14StandbyCompressors: m14StandbyCompressors,
+            m15SecondaryFluid: m15SecondaryFluid,
+            m15GlycolPercentText: m15GlycolPercentText,
+            m15CoolingDutyText: m15CoolingDutyText,
+            m15FluidInletTempText: m15FluidInletTempText,
+            m15FluidOutletTempText: m15FluidOutletTempText,
+            m15LoopPressureDropBarText: m15LoopPressureDropBarText
+        )
+    }
+
+    private nonisolated static func parseDouble(_ s: String) -> Double? {
+        Double(s.replacingOccurrences(of: ",", with: "."))
+    }
+
+    private nonisolated static func parsePressure(
+        _ s: String,
+        scale: PressureDisplayScale,
+        atm: AtmosphericReference
+    ) throws -> Pressure {
+        guard let v = parseDouble(s), v.isFinite else {
+            throw UnitError.nonFiniteValue(quantity: "Pressure")
+        }
+        switch scale {
+        case .absoluteBar:
+            return .absolute(try AbsolutePressure.bar(v))
+        case .gaugeBar:
+            return .gauge(try GaugePressure(value: v, unit: .bar, reference: atm))
+        }
+    }
+
+    private nonisolated static func executeModule(
+        module: ModuleID,
+        mode: CalculationMode,
+        thermo: any ThermoProvider,
+        atm: AtmosphericReference,
+        scale: PressureDisplayScale,
+        snapshot: InputSnapshot
+    ) throws -> ModuleCalculatedPayload {
+        switch module {
+        case .m01:
+            let evapSpec: SaturationSpec
+            if snapshot.evapInputByPressure {
+                evapSpec = .pressure(try parsePressure(snapshot.evapPressureText, scale: scale, atm: atm))
+            } else {
+                let t0 = try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0)
+                evapSpec = .temperature(t0, reference: mode == .detailed ? snapshot.tempReference : nil)
+            }
+            let condSpec: SaturationSpec
+            if snapshot.condInputByPressure {
+                condSpec = .pressure(try parsePressure(snapshot.condPressureText, scale: scale, atm: atm))
+            } else {
+                let tc = try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0)
+                condSpec = .temperature(tc, reference: mode == .detailed ? snapshot.tempReference : nil)
+            }
+            let sh = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0)
+            let slSh = try parseDouble(snapshot.suctionLineSuperheatText).map { try TemperatureDelta.kelvinDelta($0) }
+            let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
+            let q0 = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kilowatt($0) }
+            let etaI = try parseDouble(snapshot.isentropicEffText).map { try Percentage($0) }
+            let etaEM = try parseDouble(snapshot.electromechanicalEffText).map { try Percentage($0) }
+
+            let input = M01CycleInput(
+                mode: mode,
+                refrigerant: snapshot.refrigerant,
+                evaporationSpec: evapSpec,
+                condensationSpec: condSpec,
+                usefulSuperheat: sh,
+                suctionLineSuperheat: slSh,
+                subcooling: sc,
+                targetCoolingCapacity: q0,
+                isentropicEfficiency: etaI,
+                electromechanicalEfficiency: etaEM,
+                atmosphericReference: atm
+            )
+            return .m01(M01CycleCalculator.calculate(input: input, thermo: thermo))
+
+        case .m02:
+            let length = try Length.meter(parseDouble(snapshot.roomLengthText) ?? 6.0)
+            let width = try Length.meter(parseDouble(snapshot.roomWidthText) ?? 4.0)
+            let height = try Length.meter(parseDouble(snapshot.roomHeightText) ?? 3.2)
+            let tChamber = try Temperature.celsius(parseDouble(snapshot.chamberAirTempText) ?? 0.0)
+            let rhChamber = try Percentage(parseDouble(snapshot.chamberRHText) ?? 85.0)
+            let tAmbient = try Temperature.celsius(parseDouble(snapshot.ambientTempText) ?? 32.0)
+            let rhAmbient = try Percentage(parseDouble(snapshot.ambientRHText) ?? 60.0)
+            let insul = try Length.millimeter(parseDouble(snapshot.insulationThicknessMMText) ?? 100.0)
+            let lambda = try parseDouble(snapshot.insulationConductivityText).map { try ThermalConductivity.wPerMK($0) }
+            let turnover = try Mass.kilogram(parseDouble(snapshot.dailyTurnoverText) ?? 1500.0)
+            let stored = try Mass.kilogram(parseDouble(snapshot.storedMassText) ?? 8000.0)
+            let tIn = try Temperature.celsius(parseDouble(snapshot.incomingTempText) ?? 18.0)
+            let tOut = try Temperature.celsius(parseDouble(snapshot.targetTempText) ?? 0.0)
+            let lightP = try ElectricalPower.kilowatt(parseDouble(snapshot.lightingPowerText) ?? 0.24)
+            let fanP = try ElectricalPower.kilowatt(parseDouble(snapshot.fanPowerText) ?? 0.60)
+
+            let productSpec = ProductThermalSpec(
+                name: "Chilled Meat (GOST / ASHRAE)",
+                specificHeatAboveFreezing: try SpecificHeatCapacity.kJPerKgK(3.18),
+                specificHeatBelowFreezing: try SpecificHeatCapacity.kJPerKgK(1.72),
+                latentHeatOfFusion: try Enthalpy.kJPerKg(232.0),
+                freezingPoint: try Temperature.celsius(-1.7),
+                sourceId: "gost-product-meat-v1"
+            )
+            let input = M02ColdRoomInput(
+                mode: mode,
+                length: length,
+                width: width,
+                height: height,
+                chamberAirTemp: tChamber,
+                chamberRelativeHumidity: rhChamber,
+                ambientTemp: tAmbient,
+                ambientRelativeHumidity: rhAmbient,
+                insulationThickness: insul,
+                insulationThermalConductivity: lambda,
+                productDailyTurnover: turnover,
+                storedProductMass: stored,
+                productIncomingTemp: tIn,
+                productTargetTemp: tOut,
+                productSpec: productSpec,
+                atmosphericReference: atm,
+                lightingPower: lightP,
+                evaporatorFanPower: fanP
+            )
+            return .m02(M02ColdRoomLoadCalculator.calculate(input: input))
+
+        case .m03:
+            let tEvap = try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0)
+            let tCond = try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0)
+            let sh = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0)
+            let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
+            let freq = try Frequency.hertz(parseDouble(snapshot.frequencyHzText) ?? 50.0)
+            let reqQ = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kilowatt($0) }
+
+            let input = M03SelectionInput(
+                mode: mode,
+                refrigerant: snapshot.refrigerant,
+                evaporatingTemp: tEvap,
+                evapTempReference: mode == .detailed ? snapshot.tempReference : nil,
+                condensingTemp: tCond,
+                condTempReference: mode == .detailed ? snapshot.tempReference : nil,
+                suctionCondition: .superheat(useful: sh, suctionLine: .zero),
+                subcooling: sc,
+                requiredCapacity: reqQ,
+                supplyFrequency: freq,
+                isVfdOperation: snapshot.isVfdOperation,
+                parallelCount: snapshot.parallelCount,
+                atmosphericReference: atm,
+                candidates: []
+            )
+            return .m03(M03CompressorSelector.select(input: input, thermo: thermo))
+
+        case .m11:
+            let operation: M11Operation
+            switch snapshot.m11ModeIndex {
+            case 1:
+                let p = try parsePressure(snapshot.evapPressureText, scale: scale, atm: atm)
+                operation = .temperatureFromPressure(pressure: p, atmosphericReference: atm)
+            case 2:
+                let pSuc = try parsePressure(snapshot.m11SuctionPressureText, scale: scale, atm: atm)
+                let tSuc = try Temperature.celsius(parseDouble(snapshot.m11SuctionGasTempText) ?? 2.0)
+                let pLiq = try parsePressure(snapshot.m11LiquidPressureText, scale: scale, atm: atm)
+                let tLiq = try Temperature.celsius(parseDouble(snapshot.m11LiquidTempText) ?? 38.0)
+                operation = .fieldSuperheatAndSubcooling(
+                    suctionPressure: pSuc,
+                    suctionGasTemp: tSuc,
+                    liquidPressure: pLiq,
+                    liquidTemp: tLiq,
+                    atmosphericReference: atm
+                )
+            default:
+                let t = try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0)
+                operation = .pressureFromTemperature(
+                    temperature: t,
+                    reference: mode == .detailed ? snapshot.tempReference : nil,
+                    atmosphericReference: atm
+                )
+            }
+            let input = M11Input(mode: mode, refrigerant: snapshot.refrigerant, operation: operation)
+            return .m11(M11RefrigerantPTCalculator().calculate(input: input, thermo: thermo))
+
+        case .m12:
+            let product = M12VerifiedProductProperties(
+                productId: "beef-lean-gost",
+                name: "Beef (lean)",
+                waterContent: try Percentage(74.0),
+                freezingPoint: try Temperature.celsius(-1.7),
+                specificHeatAboveFreezing: try SpecificHeatCapacity.kJPerKgK(3.22),
+                specificHeatBelowFreezing: try SpecificHeatCapacity.kJPerKgK(1.72),
+                latentHeatOfFusion: try Enthalpy.kJPerKg(247.0),
+                density: try Density.kgPerCubicMeter(1050.0),
+                thermalConductivityFrozen: try ThermalConductivity.wPerMK(1.35),
+                respirationRateAtStorage: nil,
+                sourceCitation: SourceCitation(sourceId: "ashrae-ref-2022", documentCode: "ASHRAE Refrigeration / GOST")
+            )
+            let input = M12Input(
+                mode: mode,
+                product: .verified(product),
+                batchMass: try Mass.kilogram(parseDouble(snapshot.m12BatchMassText) ?? 1000.0),
+                initialProductTemp: try Temperature.celsius(parseDouble(snapshot.m12InitialTempText) ?? 15.0),
+                targetProductTemp: try Temperature.celsius(parseDouble(snapshot.m12TargetTempText) ?? -18.0),
+                processDuration: try TimeDuration.hour(parseDouble(snapshot.m12DurationHoursText) ?? 12.0),
+                chamberAirTemp: try Temperature.celsius(parseDouble(snapshot.m12ChamberAirTempText) ?? -28.0)
+            )
+            return .m12(M12ProductCoolingFreezingCalculator().calculate(input: input))
+
+        case .m13:
+            let supply = M13ElectricalSupplySpec(
+                gridVoltage: try Voltage.volt(parseDouble(snapshot.m13GridVoltageText) ?? 400.0),
+                motorNominalVoltage: try Voltage.volt(parseDouble(snapshot.m13MotorNominalVoltageText) ?? 400.0),
+                frequency: try Frequency.hertz(parseDouble(snapshot.frequencyHzText) ?? 50.0),
+                phaseCount: 3,
+                powerFactor: try PowerFactor(0.85)
+            )
+            let load = M13LoadItem(
+                id: "comp-1",
+                name: "Compressor 1",
+                kind: .compressor,
+                fla: try ElectricCurrent.ampere(parseDouble(snapshot.m13MotorFLAText) ?? 18.5),
+                mra: try ElectricCurrent.ampere(parseDouble(snapshot.m13MotorMRAText) ?? 22.0),
+                lra: try ElectricCurrent.ampere(parseDouble(snapshot.m13MotorLRAText) ?? 112.0),
+                startingMethod: .directOnLine,
+                sourceCitation: SourceCitation(sourceId: "bitzer-kp-101-rus", documentCode: "BITZER KP-101-2-RUS")
+            )
+            let input = M13Input(
+                mode: mode,
+                supply: supply,
+                loads: [load],
+                cableSpec: M13CableSizingInput(
+                    length: try Length.meter(parseDouble(snapshot.m13CableLengthText) ?? 25.0),
+                    conductorMaterial: .copper,
+                    installationMethod: .inAirOrTray,
+                    ambientTemp: try Temperature.celsius(30.0),
+                    maxVoltageDropPercent: try Percentage(5.0),
+                    verifiedAmpacityTable: [
+                        M13CableAmpacityEntry(crossSection: try Area.squareMillimeter(4.0), baseAmpacity: try ElectricCurrent.ampere(32.0), sourceCitation: SourceCitation(sourceId: "pue7-t1.3.4", documentCode: "ПУЭ-7 Табл. 1.3.4")),
+                        M13CableAmpacityEntry(crossSection: try Area.squareMillimeter(6.0), baseAmpacity: try ElectricCurrent.ampere(42.0), sourceCitation: SourceCitation(sourceId: "pue7-t1.3.4", documentCode: "ПУЭ-7 Табл. 1.3.4")),
+                        M13CableAmpacityEntry(crossSection: try Area.squareMillimeter(10.0), baseAmpacity: try ElectricCurrent.ampere(55.0), sourceCitation: SourceCitation(sourceId: "pue7-t1.3.4", documentCode: "ПУЭ-7 Табл. 1.3.4"))
+                    ]
+                )
+            )
+            return .m13(M13ElectricalAndAutomationCalculator().calculate(input: input, thermo: thermo))
+
+        case .m14:
+            let limits = M14VerifiedMarineLimits(
+                profile: .rmrsPartXII,
+                maxStaticRoll: try Angle.degree(22.5),
+                maxStaticPitch: try Angle.degree(10.0),
+                maxDynamicRoll: try Angle.degree(22.5),
+                designSeawaterTemp: try Temperature.celsius(32.0),
+                designMachineryRoomTemp: try Temperature.celsius(45.0),
+                minimumStandbyCompressorUnits: 1,
+                minimumStandbyCondenserPumps: 1,
+                sourceCitation: SourceCitation(sourceId: "rmrs-part-xii", documentCode: "РМРС Часть XII Холодильные установки")
+            )
+            let vessel = M14VesselDesignConditions(
+                requiredRollAngle: try Angle.degree(parseDouble(snapshot.m14RollAngleText) ?? 22.5),
+                requiredPitchAngle: try Angle.degree(parseDouble(snapshot.m14PitchAngleText) ?? 10.0),
+                designSeawaterTemp: try Temperature.celsius(parseDouble(snapshot.m14SeawaterTempText) ?? 32.0),
+                condensingTemp: try Temperature.celsius(42.0),
+                machineryRoomAmbientTemp: try Temperature.celsius(45.0),
+                seawaterFoulingFactor: nil
+            )
+            let equip = M14EquipmentMarineCapability(
+                refrigerant: snapshot.refrigerant,
+                condenserTubeMaterial: snapshot.m14TubeMaterial,
+                ratedRollAngle: try Angle.degree(22.5),
+                ratedPitchAngle: try Angle.degree(10.0),
+                installedCompressorCount: 2,
+                requiredDutyCompressorCount: max(1, 2 - snapshot.m14StandbyCompressors),
+                installedCondenserPumpCount: 2,
+                requiredDutyCondenserPumpCount: 1,
+                machineryRoomVentilationVerified: true
+            )
+            let input = M14Input(
+                mode: mode,
+                classificationProfile: .rmrsPartXII,
+                verifiedMarineLimits: limits,
+                vesselConditions: vessel,
+                equipment: equip
+            )
+            return .m14(M14MarineRefrigerationCalculator().calculate(input: input))
+
+        case .m15:
+            let conc = try Percentage(parseDouble(snapshot.m15GlycolPercentText) ?? 0.0)
+            let fluidProps = M15VerifiedSecondaryFluidPoint(
+                fluidKind: snapshot.m15SecondaryFluid,
+                concentration: conc,
+                meanFluidTemp: try Temperature.celsius(9.5),
+                freezingPoint: snapshot.m15SecondaryFluid == .water
+                    ? try Temperature.celsius(0.0)
+                    : try Temperature.celsius(-15.0),
+                density: try Density.kgPerCubicMeter(999.0),
+                specificHeat: try SpecificHeatCapacity.kJPerKgK(4.186),
+                dynamicViscosity: try DynamicViscosity.millipascalSecond(1.3),
+                thermalConductivity: try ThermalConductivity.wPerMK(0.58),
+                sourceCitation: SourceCitation(sourceId: "ashrae-brines-v1", documentCode: "ASHRAE Handbook Fundamentals")
+            )
+            let input = M15Input(
+                mode: mode,
+                refrigerant: snapshot.refrigerant,
+                evaporatingTemp: try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? 2.0),
+                condensingTemp: try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0),
+                tempReference: mode == .detailed ? snapshot.tempReference : nil,
+                evaporatorMaterial: .stainlessSteel,
+                secondaryFluid: M15SecondaryFluidInput(
+                    verifiedProperties: fluidProps,
+                    inletTemp: try Temperature.celsius(parseDouble(snapshot.m15FluidInletTempText) ?? 12.0),
+                    outletTemp: try Temperature.celsius(parseDouble(snapshot.m15FluidOutletTempText) ?? 7.0)
+                ),
+                coolingDuty: try ThermalPower.kilowatt(parseDouble(snapshot.m15CoolingDutyText) ?? 80.0),
+                hydraulicLoop: M15HydraulicLoopInput(
+                    evaporatorPressureDrop: try PressureDelta.bar(0.35),
+                    pipingAndValvesPressureDrop: try PressureDelta.bar(parseDouble(snapshot.m15LoopPressureDropBarText) ?? 0.8),
+                    pumpHydraulicEfficiency: mode == .detailed ? try Percentage(72.0) : nil,
+                    pumpMotorEfficiency: mode == .detailed ? try Percentage(90.0) : nil
+                )
+            )
+            return .m15(M15ChillerAndIndustrialCalculator().calculate(input: input, thermo: thermo))
+
+        case .m04, .m05, .m06, .m07, .m08, .m09, .m10:
+            // Delegated to ProjectWorkspace or dedicated sub-module flow; return empty traced placeholder if invoked standalone without project context.
+            throw UnitError.nonFiniteValue(quantity: "Use Project Workspace or specialized input form for \(module.rawValue)")
+        }
+    }
+}

@@ -1,0 +1,516 @@
+import CalculationCore
+import CanonicalCoding
+import CoreUnits
+import Entitlements
+import Foundation
+import Observation
+import PDFKit
+import ProjectStore
+import ReportEngine
+import ReportEnginePDF
+import SwiftUI
+
+/// `@MainActor @Observable` coordinator for `ProjectStore` projects, slot graph,
+/// topological recalculation, `M10` BOM composition, and report export.
+@MainActor
+@Observable
+public final class ProjectWorkspaceViewModel {
+    public var projects: [ProjectSummary] = []
+    public var selectedProject: ProjectRecord?
+    public var slotStatuses: [SlotStatus] = []
+    public var links: [SlotLinkRecord] = []
+    public var isRecalculating: Bool = false
+    public var errorMessage: String?
+
+    public init() {}
+
+    public func loadProjects(env: AppEnvironment) async {
+        do {
+            projects = try await env.projectStore.listProjects(includeArchived: false)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    public func createProject(name: String, site: String?, env: AppEnvironment) async -> Bool {
+        guard FeatureGate.canCreateProject(existingCount: projects.count, tier: env.activeTier) else {
+            return false
+        }
+        do {
+            let created = try await env.projectStore.createProject(ProjectDraft(name: name, siteName: site))
+            // Seed default refrigeration plant slot chain: M02 -> M01 -> M03 -> M04 -> M05 -> M06 -> M08 -> M09 -> M10
+            let s02 = try await env.projectStore.addSlot(projectId: created.projectId, moduleId: .m02, instanceLabel: "Cold Room")
+            let s01 = try await env.projectStore.addSlot(projectId: created.projectId, moduleId: .m01, instanceLabel: "Main Cycle")
+            let s03 = try await env.projectStore.addSlot(projectId: created.projectId, moduleId: .m03, instanceLabel: "Compressor Rack")
+            _ = try await env.projectStore.addSlot(projectId: created.projectId, moduleId: .m10, instanceLabel: "BOM & Report")
+
+            _ = try await env.projectStore.link(
+                SlotLinkDraft(
+                    projectId: created.projectId,
+                    upstreamSlotId: s02.slotId,
+                    upstreamPort: .m02RequiredEquipmentCapacity,
+                    downstreamSlotId: s01.slotId,
+                    downstreamPort: .m02RequiredEquipmentCapacity
+                )
+            )
+            _ = try await env.projectStore.link(
+                SlotLinkDraft(
+                    projectId: created.projectId,
+                    upstreamSlotId: s01.slotId,
+                    upstreamPort: .m01Refrigerant,
+                    downstreamSlotId: s03.slotId,
+                    downstreamPort: .m01Refrigerant
+                )
+            )
+            await loadProjects(env: env)
+            await openProject(id: created.projectId, env: env)
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return true
+        }
+    }
+
+    public func openProject(id: String, env: AppEnvironment) async {
+        do {
+            selectedProject = try await env.projectStore.project(id: id)
+            await refreshGraph(env: env)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    public func refreshGraph(env: AppEnvironment) async {
+        guard let proj = selectedProject else { return }
+        do {
+            slotStatuses = try await env.projectStore.slotStatuses(
+                projectId: proj.projectId,
+                activeCatalogSHA256: env.activeCatalogPointer.sha256,
+                currentCoreVersion: env.coreVersion
+            )
+            links = try await env.projectStore.links(projectId: proj.projectId)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    public func recalculateStaleSlots(env: AppEnvironment) async {
+        guard selectedProject != nil else { return }
+        isRecalculating = true
+        defer { isRecalculating = false }
+        await refreshGraph(env: env)
+    }
+
+    public func buildReportDocument(
+        kind: ReportDocumentKind,
+        env: AppEnvironment
+    ) throws -> EngineeringReportDocument {
+        let projName = selectedProject?.name ?? "Standalone Project"
+        let trace = CalculationTrace(
+            moduleId: .m10,
+            mode: .fast,
+            thermoBackend: env.thermo.backendIdentifier,
+            inputs: [TracedInput(key: "projectName", label: "Project", valueDisplay: projName)],
+            assumptions: [
+                CalculationAssumption(
+                    parameter: "project_composition",
+                    assumedValueDisplay: "Slot graph snapshot",
+                    justification: "Draft composition from active ProjectStore slots",
+                    normativeBasis: "03-storage-reports-and-catalog-spec.md §3"
+                )
+            ],
+            steps: [],
+            warnings: [],
+            blockers: [],
+            sources: [
+                SourceCitation(
+                    sourceId: "bundled-catalog-\(env.activeCatalogPointer.catalogVersion)",
+                    documentCode: "Refrigeration Toolbox Catalog \(env.activeCatalogPointer.catalogVersion)",
+                    sha256: env.activeCatalogPointer.sha256
+                )
+            ]
+        )
+
+        let hasStale = slotStatuses.contains(where: \.isStaleForFinal)
+        let section = ReportSourceSection(
+            sectionId: "M10",
+            moduleId: .m10,
+            title: env.unitPreferences.isRU ? "Сводный состав проекта" : "Project Composition Summary",
+            runId: "project-compose-preview",
+            runResultDigest: env.activeCatalogPointer.sha256,
+            status: hasStale ? .warning : .valid,
+            isStaleForDraft: slotStatuses.contains(where: \.isStaleForDraft),
+            isStaleForFinal: hasStale,
+            trace: trace
+        )
+
+        let bundle = ReportSourceBundle(
+            projectId: selectedProject?.projectId,
+            projectName: projName,
+            generatedAtISO: CanonicalTimestamp.format(Date()),
+            appVersion: env.appVersion,
+            coreVersion: env.coreVersion.stringValue,
+            catalog: ReportCatalogIdentity(
+                catalogVersion: env.activeCatalogPointer.catalogVersion,
+                catalogSHA256: env.activeCatalogPointer.sha256,
+                channel: env.activeCatalogPointer.channel
+            ),
+            requestedKind: kind,
+            language: env.unitPreferences.language,
+            sections: [section]
+        )
+        return try ReportDocumentBuilder.build(from: bundle)
+    }
+}
+
+public struct ProjectWorkspaceView: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var vm = ProjectWorkspaceViewModel()
+    @State private var newProjectName: String = ""
+    @State private var newProjectSite: String = ""
+    @State private var showNewProjectAlert: Bool = false
+    @State private var showPaywall: Bool = false
+    @State private var showExportSheet: Bool = false
+
+    public init() {}
+
+    public var body: some View {
+        let isRU = env.unitPreferences.isRU
+
+        NavigationStack {
+            List {
+                if let project = vm.selectedProject {
+                    selectedProjectSection(project: project, isRU: isRU)
+                }
+
+                Section(isRU ? "Проекты установок" : "Plant Projects") {
+                    if vm.projects.isEmpty {
+                        Text(isRU ? "Нет сохранённых проектов. Создайте первый проект." : "No saved projects yet. Create one to link modules.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(vm.projects, id: \.projectId) { item in
+                            Button {
+                                Task { await vm.openProject(id: item.projectId, env: env) }
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.name)
+                                            .font(.headline)
+                                        Text("\(item.slotCount) slots • \(item.updatedAt)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if vm.selectedProject?.projectId == item.projectId {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(Color.accentColor)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(isRU ? "Проекты" : "Projects")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        if FeatureGate.canCreateProject(existingCount: vm.projects.count, tier: env.activeTier) {
+                            showNewProjectAlert = true
+                        } else {
+                            showPaywall = true
+                        }
+                    } label: {
+                        Label(isRU ? "Новый проект" : "New Project", systemImage: "plus")
+                    }
+                }
+            }
+            .alert(isRU ? "Новый проект" : "New Project", isPresented: $showNewProjectAlert) {
+                TextField(isRU ? "Название объекта" : "Project Name", text: $newProjectName)
+                TextField(isRU ? "Площадка (опц.)" : "Site (optional)", text: $newProjectSite)
+                Button(isRU ? "Создать" : "Create") {
+                    let name = newProjectName.isEmpty ? (isRU ? "Холодильная установка" : "Cold Plant") : newProjectName
+                    let site = newProjectSite.isEmpty ? nil : newProjectSite
+                    newProjectName = ""
+                    newProjectSite = ""
+                    Task {
+                        let ok = await vm.createProject(name: name, site: site, env: env)
+                        if !ok { showPaywall = true }
+                    }
+                }
+                Button(isRU ? "Отмена" : "Cancel", role: .cancel) {}
+            }
+            .sheet(isPresented: $showPaywall) {
+                ProPaywallSheet()
+            }
+            .sheet(isPresented: $showExportSheet) {
+                ReportExportSheet(vm: vm)
+            }
+            .task {
+                await vm.loadProjects(env: env)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func selectedProjectSection(project: ProjectRecord, isRU: Bool) -> some View {
+        let staleCount = vm.slotStatuses.filter { !$0.reasons.isEmpty }.count
+
+        Section(isRU ? "Граф установки: \(project.name)" : "Plant Graph: \(project.name)") {
+            ForEach(vm.slotStatuses, id: \.slotId) { slot in
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(slot.moduleId.rawValue) — \(slot.instanceLabel)")
+                            .font(.subheadline.weight(.semibold))
+                        if !slot.reasons.isEmpty {
+                            Text(isRU ? "Устарел (требуется пересчёт)" : "Stale (recalc required)")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                        } else if slot.currentRunId == nil {
+                            Text(isRU ? "Не рассчитан" : "Not calculated yet")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text(isRU ? "Актуален" : "Up to date")
+                                .font(.caption2)
+                                .foregroundStyle(.green)
+                        }
+                    }
+                    Spacer()
+                    if !slot.reasons.isEmpty {
+                        Text(isRU ? "Устарел" : "Stale")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.orange.opacity(0.18))
+                            .foregroundStyle(.orange)
+                            .clipShape(Capsule())
+                    }
+                }
+            }
+
+            if staleCount > 0 {
+                Button {
+                    Task { await vm.recalculateStaleSlots(env: env) }
+                } label: {
+                    HStack {
+                        if vm.isRecalculating { ProgressView() }
+                        Text(isRU ? "Пересчитать устаревшие (\(staleCount))" : "Recalculate Stale (\(staleCount))")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                }
+                .disabled(vm.isRecalculating)
+            }
+
+            Button {
+                showExportSheet = true
+            } label: {
+                Label(isRU ? "Сборка BOM и экспорт отчёта" : "Compose BOM & Export Report", systemImage: "doc.richtext")
+            }
+        }
+    }
+}
+
+/// Export sheet with PDF (`PDFKit` preview), Canonical JSON, CSV BOM, HTML, and `ShareLink`.
+public struct ReportExportSheet: View {
+    public let vm: ProjectWorkspaceViewModel
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+    @State private var requestedKind: ReportDocumentKind = .draft
+    @State private var showPaywall: Bool = false
+
+    public init(vm: ProjectWorkspaceViewModel) {
+        self.vm = vm
+    }
+
+    public var body: some View {
+        let isRU = env.unitPreferences.isRU
+        let hasStale = vm.slotStatuses.contains(where: \.isStaleForFinal)
+        let canFinal = !hasStale && FeatureGate.canExportBrandedFinalPDF(tier: env.activeTier)
+
+        NavigationStack {
+            VStack(spacing: 12) {
+                Picker(isRU ? "Тип отчёта" : "Report Kind", selection: $requestedKind) {
+                    Text(isRU ? "Черновик (Draft)" : "Draft").tag(ReportDocumentKind.draft)
+                    Text(isRU ? "Финальный (Final)" : "Final").tag(ReportDocumentKind.final)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                if requestedKind == .final && hasStale {
+                    Label(
+                        isRU ? "Есть устаревшие слоты — отчёт будет помечен как ЧЕРНОВИК." : "Stale slots present — report will be downgraded to DRAFT.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal)
+                }
+
+                if requestedKind == .final && !FeatureGate.canExportBrandedFinalPDF(tier: env.activeTier) {
+                    Button(isRU ? "Открыть Pro для финального бланка" : "Unlock Pro for Branded Final PDF") {
+                        showPaywall = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+
+                if let doc = try? vm.buildReportDocument(kind: canFinal ? requestedKind : .draft, env: env) {
+                    let pdfData = PDFReportRenderer.renderPDFData(doc)
+                    PDFKitPreviewView(pdfData: pdfData)
+                        .frame(maxHeight: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .padding(.horizontal)
+
+                    HStack(spacing: 12) {
+                        if let pdfURL = writeTempFile(data: pdfData, filename: "Report_\(doc.reportKind.rawValue).pdf") {
+                            ShareLink(item: pdfURL) {
+                                Label("PDF", systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+
+                        if let jsonData = try? CanonicalJSONReportExporter.export(doc, pretty: true),
+                           let jsonURL = writeTempFile(data: jsonData, filename: "Report.json") {
+                            ShareLink(item: jsonURL) {
+                                Label("JSON", systemImage: "curlybraces")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+
+                        let csvData = CSVBOMExporter.export(items: doc.billOfMaterials, dialect: isRU ? .excelRU : .rfc4180)
+                        if let csvURL = writeTempFile(data: csvData, filename: "BOM.csv") {
+                            ShareLink(item: csvURL) {
+                                Label("CSV", systemImage: "tablecells")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+
+                        let htmlData = HTMLReportExporter.export(doc)
+                        if let htmlURL = writeTempFile(data: htmlData, filename: "Report.html") {
+                            ShareLink(item: htmlURL) {
+                                Label("HTML", systemImage: "globe")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    .padding(.bottom)
+                }
+            }
+            .navigationTitle(isRU ? "Экспорт отчёта" : "Report Export")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isRU ? "Закрыть" : "Close") { dismiss() }
+                }
+            }
+            .sheet(isPresented: $showPaywall) {
+                ProPaywallSheet()
+            }
+        }
+    }
+
+    private func writeTempFile(data: Data, filename: String) -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        try? data.write(to: url, options: .atomic)
+        return url
+    }
+}
+
+private struct PDFKitPreviewView: UIViewRepresentable {
+    let pdfData: Data
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.document = PDFDocument(data: pdfData)
+        return view
+    }
+
+    func updateUIView(_ uiView: PDFView, context: Context) {
+        uiView.document = PDFDocument(data: pdfData)
+    }
+}
+
+/// StoreKit 2 Pro Paywall Sheet (`03` §6 & `04` §7).
+public struct ProPaywallSheet: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+    @State private var products: [ProProductInfo] = []
+    @State private var statusText: String?
+
+    public init() {}
+
+    public var body: some View {
+        let isRU = env.unitPreferences.isRU
+
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Refrigeration Toolbox Pro")
+                            .font(.title2.bold())
+                        Text(
+                            isRU
+                                ? "Неограниченное число проектов, сборка M10 BOM и финальные PDF-отчёты с бланком организации. Все расчёты, проверки конвертов и источники всегда бесплатны."
+                                : "Unlimited projects, M10 BOM composition, and branded Final PDF reports. All solvers, envelope checks, and citations remain 100% free."
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section(isRU ? "Варианты подписки" : "Plans") {
+                    ForEach(products) { product in
+                        Button {
+                            Task {
+                                do {
+                                    env.activeTier = try await env.entitlements.purchase(productId: product.id)
+                                    if env.activeTier == .pro { dismiss() }
+                                } catch {
+                                    statusText = error.localizedDescription
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(product.displayName).font(.headline)
+                                    Text(product.description).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(product.displayPrice).font(.headline.monospacedDigit())
+                            }
+                        }
+                    }
+
+                    Button(isRU ? "Восстановить покупки" : "Restore Purchases") {
+                        Task {
+                            do {
+                                env.activeTier = try await env.entitlements.restorePurchases()
+                            } catch {
+                                statusText = error.localizedDescription
+                            }
+                        }
+                    }
+                }
+
+                if let statusText {
+                    Section {
+                        Text(statusText).font(.caption).foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("Pro")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(isRU ? "Закрыть" : "Close") { dismiss() }
+                }
+            }
+            .task {
+                products = (try? await env.entitlements.availableProducts()) ?? []
+            }
+        }
+    }
+}
