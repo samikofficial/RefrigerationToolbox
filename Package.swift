@@ -23,6 +23,22 @@ let package = Package(
         .library(
             name: "CalculationCore",
             targets: ["CalculationCore"]
+        ),
+        .library(
+            name: "CanonicalCoding",
+            targets: ["CanonicalCoding"]
+        ),
+        .library(
+            name: "ProjectStore",
+            targets: ["ProjectStore"]
+        ),
+        .library(
+            name: "ReportEngine",
+            targets: ["ReportEngine"]
+        ),
+        .library(
+            name: "CatalogUpdate",
+            targets: ["CatalogUpdate"]
         )
     ],
     targets: [
@@ -46,6 +62,26 @@ let package = Package(
             dependencies: ["CoreUnits", "ThermoEngine", "EquipmentDatabase"],
             path: "sources/CalculationCore"
         ),
+        .target(
+            name: "CanonicalCoding",
+            dependencies: ["CoreUnits"],
+            path: "sources/CanonicalCoding"
+        ),
+        .target(
+            name: "ProjectStore",
+            dependencies: ["CoreUnits", "CalculationCore", "CanonicalCoding"],
+            path: "sources/ProjectStore"
+        ),
+        .target(
+            name: "ReportEngine",
+            dependencies: ["CoreUnits", "ThermoEngine", "CalculationCore", "CanonicalCoding"],
+            path: "sources/ReportEngine"
+        ),
+        .target(
+            name: "CatalogUpdate",
+            dependencies: ["EquipmentDatabase", "CanonicalCoding"],
+            path: "sources/CatalogUpdate"
+        ),
         .testTarget(
             name: "CoreUnitsTests",
             dependencies: ["CoreUnits"],
@@ -65,6 +101,26 @@ let package = Package(
             name: "CalculationCoreTests",
             dependencies: ["CalculationCore", "CoreUnits", "ThermoEngine", "EquipmentDatabase"],
             path: "Tests/CalculationCoreTests"
+        ),
+        .testTarget(
+            name: "CanonicalCodingTests",
+            dependencies: ["CanonicalCoding", "CoreUnits", "CalculationCore"],
+            path: "Tests/CanonicalCodingTests"
+        ),
+        .testTarget(
+            name: "ProjectStoreTests",
+            dependencies: ["ProjectStore", "CalculationCore", "CanonicalCoding", "CoreUnits"],
+            path: "Tests/ProjectStoreTests"
+        ),
+        .testTarget(
+            name: "ReportEngineTests",
+            dependencies: ["ReportEngine", "CalculationCore", "CanonicalCoding", "ThermoEngine", "CoreUnits"],
+            path: "Tests/ReportEngineTests"
+        ),
+        .testTarget(
+            name: "CatalogUpdateTests",
+            dependencies: ["CatalogUpdate", "EquipmentDatabase", "CanonicalCoding"],
+            path: "Tests/CatalogUpdateTests"
         )
     ]
 )
