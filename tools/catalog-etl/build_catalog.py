@@ -1,0 +1,491 @@
+#!/usr/bin/env python3
+"""
+Offline deterministic ETL for Refrigeration Toolbox verified BITZER catalog.
+Reads ONLY data/verified/ and sources/manifest.json; never modifies sources/originals/ or data/golden/.
+Generates:
+  - data/verified/equipment_catalog_v1.sqlite
+  - data/verified/catalog_manifest_v1.json
+"""
+
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA_VERIFIED = ROOT / "data" / "verified"
+SOURCES_MANIFEST = ROOT / "sources" / "manifest.json"
+SQLITE_OUT = DATA_VERIFIED / "equipment_catalog_v1.sqlite"
+MANIFEST_OUT = DATA_VERIFIED / "catalog_manifest_v1.json"
+
+V1_REFRIGERANTS = {"R404A", "R134a", "R507", "R448A", "R449A", "R32", "R410A", "R290", "R717"}
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def map_compressor_type(series: str) -> str:
+    if series in {"ECOLINE_HFC_HFO", "ECOLINE_H_HEAT_PUMP", "ECOLINE_PRO_HYDROCARBONS", "ECOLINE_R410A"}:
+        return "reciprocating_semihermetic"
+    if series == "TWO_STAGE_RECIPROCATING":
+        return "two_stage_reciprocating"
+    if series == "NH3_OPEN_WA":
+        return "reciprocating_open"
+    if series in {"HS", "HS_R448A_LT", "CSH", "CSW", "CSVH_CSVW"}:
+        return "screw_semihermetic"
+    raise ValueError(f"Unsupported series for v1 compressor_type mapping: {series}")
+
+
+def map_motor_version(raw) -> str:
+    if raw in (1, "1", "M1"):
+        return "M1"
+    if raw in (2, "2", "M2"):
+        return "M2"
+    if raw in (3, "3", "M3"):
+        return "M3"
+    return "standard"
+
+
+def parse_dual_current_400v(raw_str: str | None) -> tuple[float | None, float | None]:
+    """Parses '4.9 / 2.8' (230V / 400V) or single float string -> (i_230v, i_400v)."""
+    if not raw_str:
+        return None, None
+    s = str(raw_str).strip()
+    if "/" in s:
+        parts = [p.strip() for p in s.split("/") if p.strip()]
+        if len(parts) == 2:
+            try:
+                return float(parts[0]), float(parts[1])
+            except ValueError:
+                return None, None
+    try:
+        val = float(s)
+        return None, val
+    except ValueError:
+        return None, None
+
+
+def create_schema(conn: sqlite3.Connection) -> None:
+    conn.executescript(
+        """
+        PRAGMA foreign_keys = ON;
+
+        CREATE TABLE data_sources (
+            source_id           TEXT PRIMARY KEY NOT NULL,
+            title               TEXT NOT NULL,
+            publisher           TEXT NOT NULL,
+            document_code       TEXT NOT NULL,
+            version             TEXT NOT NULL,
+            published_date      TEXT,
+            retrieved_date      TEXT NOT NULL,
+            sha256              TEXT NOT NULL CHECK (length(sha256) = 64),
+            verification_status TEXT NOT NULL CHECK (verification_status IN ('verified', 'pending_verification', 'deprecated')),
+            notes               TEXT
+        );
+
+        CREATE TABLE compressors (
+            compressor_id             TEXT PRIMARY KEY NOT NULL,
+            manufacturer              TEXT NOT NULL CHECK (manufacturer IN ('BITZER', 'Dorin', 'Copeland', 'Frascold')),
+            series                    TEXT NOT NULL,
+            model                     TEXT NOT NULL,
+            compressor_type           TEXT NOT NULL CHECK (compressor_type IN (
+                                          'reciprocating_semihermetic', 'reciprocating_open',
+                                          'two_stage_reciprocating', 'screw_semihermetic',
+                                          'screw_open', 'scroll'
+                                      )),
+            motor_version             TEXT NOT NULL CHECK (motor_version IN ('M1', 'M2', 'M3', 'standard')),
+            displacement_m3_h_50hz    REAL CHECK (displacement_m3_h_50hz IS NULL OR displacement_m3_h_50hz > 0),
+            displacement_m3_h_60hz    REAL CHECK (displacement_m3_h_60hz IS NULL OR displacement_m3_h_60hz > 0),
+            cylinder_count            INTEGER,
+            bore_mm                   REAL,
+            stroke_mm                 REAL,
+            max_lp_bar_g              REAL,
+            max_hp_bar_g              REAL,
+            oil_type                  TEXT,
+            oil_charge_dm3            REAL,
+            weight_kg                 REAL,
+            nominal_voltage_v         INTEGER,
+            max_operating_current_a   REAL,
+            suction_connection_mm     REAL,
+            discharge_connection_mm   REAL,
+            capacity_control_json     TEXT,
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id),
+            UNIQUE (manufacturer, model, motor_version)
+        );
+
+        CREATE TABLE en12900_polynomials (
+            polynomial_id             TEXT PRIMARY KEY NOT NULL,
+            compressor_id             TEXT NOT NULL REFERENCES compressors(compressor_id) ON DELETE CASCADE,
+            refrigerant_code          TEXT NOT NULL CHECK (refrigerant_code IN (
+                                          'R404A', 'R134a', 'R507', 'R448A', 'R449A', 'R32', 'R410A', 'R290', 'R717'
+                                      )),
+            nominal_frequency_hz      INTEGER NOT NULL CHECK (nominal_frequency_hz > 0),
+            operating_mode            TEXT NOT NULL DEFAULT 'standard' CHECK (operating_mode IN (
+                                          'standard', 'economizer', 'subcooler', 'part_load', 'vfd_curve'
+                                      )),
+            rating_standard           TEXT NOT NULL CHECK (rating_standard IN ('EN12900', 'AHRI540', 'Manufacturer')),
+            rating_condition_code     TEXT NOT NULL,
+            ref_temp_type             TEXT NOT NULL CHECK (ref_temp_type IN ('dew_point', 'bubble_point', 'midpoint')),
+            poly_temp_unit            TEXT NOT NULL CHECK (poly_temp_unit IN ('C', 'F')),
+            poly_output_unit          TEXT NOT NULL CHECK (poly_output_unit IN ('W', 'kW', 'BTU_h', 'A', 'kg_h', 'lb_h')),
+            rating_suction_gas_temp_c REAL,
+            rating_superheat_k        REAL,
+            rating_subcooling_k       REAL NOT NULL,
+            metric_type               TEXT NOT NULL CHECK (metric_type IN (
+                                          'cooling_capacity', 'power_input', 'current', 'mass_flow'
+                                      )),
+            c1 REAL NOT NULL, c2 REAL NOT NULL, c3 REAL NOT NULL, c4 REAL NOT NULL, c5 REAL NOT NULL,
+            c6 REAL NOT NULL, c7 REAL NOT NULL, c8 REAL NOT NULL, c9 REAL NOT NULL, c10 REAL NOT NULL,
+            poly_t_evap_min_c         REAL NOT NULL,
+            poly_t_evap_max_c         REAL NOT NULL,
+            poly_t_cond_min_c         REAL NOT NULL,
+            poly_t_cond_max_c         REAL NOT NULL,
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id),
+            CHECK (
+                (rating_suction_gas_temp_c IS NOT NULL AND rating_superheat_k IS NULL)
+                OR (rating_suction_gas_temp_c IS NULL AND rating_superheat_k IS NOT NULL)
+            ),
+            CHECK (poly_t_evap_min_c < poly_t_evap_max_c AND poly_t_cond_min_c < poly_t_cond_max_c),
+            UNIQUE (
+                compressor_id, refrigerant_code, nominal_frequency_hz,
+                operating_mode, rating_standard, rating_condition_code, metric_type
+            )
+        );
+
+        CREATE TABLE operating_envelopes (
+            envelope_id               TEXT PRIMARY KEY NOT NULL,
+            compressor_id             TEXT NOT NULL REFERENCES compressors(compressor_id) ON DELETE CASCADE,
+            refrigerant_code          TEXT NOT NULL CHECK (refrigerant_code IN (
+                                          'R404A', 'R134a', 'R507', 'R448A', 'R449A', 'R32', 'R410A', 'R290', 'R717'
+                                      )),
+            nominal_frequency_hz      INTEGER NOT NULL CHECK (nominal_frequency_hz > 0),
+            operating_mode            TEXT NOT NULL DEFAULT 'standard' CHECK (operating_mode IN (
+                                          'standard', 'economizer', 'subcooler', 'part_load', 'vfd_curve'
+                                      )),
+            ref_temp_type             TEXT NOT NULL CHECK (ref_temp_type IN ('dew_point', 'bubble_point', 'midpoint')),
+            min_suction_superheat_k   REAL NOT NULL CHECK (min_suction_superheat_k >= 0),
+            max_suction_gas_temp_c    REAL,
+            max_discharge_temp_c      REAL,
+            min_pressure_diff_bar     REAL CHECK (min_pressure_diff_bar IS NULL OR min_pressure_diff_bar >= 0),
+            max_pressure_diff_bar     REAL CHECK (max_pressure_diff_bar IS NULL OR max_pressure_diff_bar > 0),
+            min_pressure_ratio        REAL CHECK (min_pressure_ratio IS NULL OR min_pressure_ratio >= 1.0),
+            max_pressure_ratio        REAL CHECK (max_pressure_ratio IS NULL OR max_pressure_ratio > 1.0),
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id),
+            UNIQUE (compressor_id, refrigerant_code, nominal_frequency_hz, operating_mode)
+        );
+
+        CREATE TABLE envelope_zones (
+            zone_id                   TEXT PRIMARY KEY NOT NULL,
+            envelope_id               TEXT NOT NULL REFERENCES operating_envelopes(envelope_id) ON DELETE CASCADE,
+            zone_kind                 TEXT NOT NULL CHECK (zone_kind IN (
+                                          'unrestricted',
+                                          'additional_cooling_required',
+                                          'minimum_superheat_required',
+                                          'additional_cooling_and_min_superheat',
+                                          'discharge_temp_protection',
+                                          'limited_capacity_control'
+                                      )),
+            required_cooling_method   TEXT,
+            min_required_superheat_k  REAL CHECK (min_required_superheat_k IS NULL OR min_required_superheat_k >= 0),
+            min_superheat_strict_gt   INTEGER NOT NULL DEFAULT 0 CHECK (min_superheat_strict_gt IN (0, 1)),
+            note                      TEXT
+        );
+
+        CREATE TABLE envelope_vertices (
+            zone_id                   TEXT NOT NULL REFERENCES envelope_zones(zone_id) ON DELETE CASCADE,
+            vertex_order              INTEGER NOT NULL,
+            t_evap_c                  REAL NOT NULL,
+            t_cond_c                  REAL NOT NULL,
+            PRIMARY KEY (zone_id, vertex_order)
+        );
+
+        -- Extension tables per architecture/03-storage-reports-and-catalog-spec.md §5.2
+        CREATE TABLE compressor_electrical (
+            electrical_id             TEXT PRIMARY KEY NOT NULL,
+            compressor_id             TEXT NOT NULL REFERENCES compressors(compressor_id) ON DELETE CASCADE,
+            voltage_v                 INTEGER NOT NULL CHECK (voltage_v > 0),
+            frequency_hz              INTEGER NOT NULL CHECK (frequency_hz > 0),
+            start_type                TEXT NOT NULL,
+            max_operating_current_a   REAL CHECK (max_operating_current_a IS NULL OR max_operating_current_a > 0),
+            locked_rotor_current_a    REAL CHECK (locked_rotor_current_a IS NULL OR locked_rotor_current_a > 0),
+            motor_version             TEXT NOT NULL,
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id)
+        );
+
+        CREATE TABLE rating_grid_points (
+            point_id                  TEXT PRIMARY KEY NOT NULL,
+            model                     TEXT NOT NULL,
+            refrigerant_code          TEXT NOT NULL CHECK (refrigerant_code IN (
+                                          'R404A', 'R134a', 'R507', 'R448A', 'R449A', 'R32', 'R410A', 'R290', 'R717'
+                                      )),
+            frequency_hz              INTEGER NOT NULL CHECK (frequency_hz > 0),
+            suction_gas_temp_c        REAL NOT NULL,
+            subcooling_k              REAL NOT NULL,
+            to_c                      REAL NOT NULL,
+            tc_c                      REAL NOT NULL,
+            cooling_capacity_w        REAL NOT NULL CHECK (cooling_capacity_w > 0),
+            power_input_kw            REAL NOT NULL CHECK (power_input_kw > 0),
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id),
+            page                      INTEGER,
+            table_ref                 TEXT
+        );
+        """
+    )
+
+
+def main() -> int:
+    manifest_data = json.loads(SOURCES_MANIFEST.read_text(encoding="utf-8-sig"))
+    ecoline_data = json.loads((DATA_VERIFIED / "bitzer_ecoline_full_catalog.json").read_text(encoding="utf-8"))
+    screw_data = json.loads((DATA_VERIFIED / "bitzer_screw_full_catalog.json").read_text(encoding="utf-8"))
+    r410a_data = json.loads((DATA_VERIFIED / "bitzer_r410a_rating_grid.json").read_text(encoding="utf-8"))
+
+    ecoline_v1 = [r for r in ecoline_data["records"] if r.get("v1_refrigerant_scope") is True]
+    screw_v1 = [r for r in screw_data["records"] if r.get("v1_refrigerant_scope") is True]
+    r410a_points = r410a_data["points"]
+
+    if SQLITE_OUT.exists():
+        SQLITE_OUT.unlink()
+
+    conn = sqlite3.connect(str(SQLITE_OUT))
+    try:
+        create_schema(conn)
+
+        # 1. Insert data_sources
+        catalog_sources = []
+        for s in manifest_data["sources"]:
+            sid = s["id"]
+            sha = s["sha256"].lower()
+            if len(sha) != 64:
+                raise ValueError(f"Invalid SHA-256 for source {sid}")
+            conn.execute(
+                """
+                INSERT INTO data_sources (
+                    source_id, title, publisher, document_code, version,
+                    published_date, retrieved_date, sha256, verification_status, notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    sid,
+                    s["title"],
+                    "BITZER Kühlmaschinenbau GmbH",
+                    s["version"],
+                    s["version"],
+                    None,
+                    s["addedAt"],
+                    sha,
+                    "verified",
+                    s.get("notes"),
+                ),
+            )
+            catalog_sources.append(
+                {
+                    "sourceId": sid,
+                    "sha256": sha,
+                    "verificationStatus": "verified",
+                    "licenseStatus": "manufacturer_public_catalog",
+                }
+            )
+
+        # 2. Insert compressors + compressor_electrical
+        seen_keys: set[tuple[str, str, str]] = set()
+        comp_count = 0
+        elec_count = 0
+
+        for idx, rec in enumerate(ecoline_v1 + screw_v1):
+            model = rec["model"]
+            series = rec["series"]
+            motor_ver = map_motor_version(rec.get("motor_version"))
+            comp_type = map_compressor_type(series)
+            key = ("BITZER", model, motor_ver)
+            if key in seen_keys:
+                # Same physical compressor appears in both HS (p.16) and HS_R448A_LT (p.17) tables
+                continue
+            seen_keys.add(key)
+
+            comp_id = f"bitzer_{series.lower()}_{re.sub(r'[^a-zA-Z0-9]+', '_', model).strip('_').lower()}_{motor_ver.lower()}"
+            disp_50 = rec.get("displacement_50hz_m3_h")
+            disp_60 = rec.get("displacement_60hz_m3_h")
+            if disp_50 is not None and disp_50 <= 0:
+                disp_50 = None
+            if disp_60 is not None and disp_60 <= 0:
+                disp_60 = None
+
+            i_230, i_400 = parse_dual_current_400v(rec.get("max_operating_current_a_raw"))
+            if i_400 is None and rec.get("max_operating_current_a") is not None:
+                i_400 = float(rec["max_operating_current_a"])
+
+            cap_ctrl = None
+            if rec.get("capacity_steps_raw"):
+                cap_ctrl = json.dumps({"capacity_steps_raw": rec["capacity_steps_raw"]}, ensure_ascii=False)
+
+            conn.execute(
+                """
+                INSERT INTO compressors (
+                    compressor_id, manufacturer, series, model, compressor_type, motor_version,
+                    displacement_m3_h_50hz, displacement_m3_h_60hz, cylinder_count, bore_mm, stroke_mm,
+                    max_lp_bar_g, max_hp_bar_g, oil_type, oil_charge_dm3, weight_kg,
+                    nominal_voltage_v, max_operating_current_a, suction_connection_mm,
+                    discharge_connection_mm, capacity_control_json, source_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    comp_id,
+                    "BITZER",
+                    series,
+                    model,
+                    comp_type,
+                    motor_ver,
+                    disp_50,
+                    disp_60,
+                    None,
+                    None,
+                    None,
+                    rec.get("max_lp_bar_g"),
+                    rec.get("max_hp_bar_g"),
+                    None,
+                    rec.get("oil_charge_dm3"),
+                    rec.get("weight_kg"),
+                    400 if i_400 is not None else None,
+                    i_400,
+                    None,
+                    None,
+                    cap_ctrl,
+                    rec["source_id"],
+                ),
+            )
+            comp_count += 1
+
+            lra_val = rec.get("locked_rotor_current_a")
+            if i_400 is not None or lra_val is not None:
+                conn.execute(
+                    """
+                    INSERT INTO compressor_electrical (
+                        electrical_id, compressor_id, voltage_v, frequency_hz, start_type,
+                        max_operating_current_a, locked_rotor_current_a, motor_version, source_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        f"{comp_id}_400v_50hz",
+                        comp_id,
+                        400,
+                        50,
+                        "DOL_or_PW",
+                        i_400,
+                        float(lra_val) if lra_val is not None else None,
+                        motor_ver,
+                        rec["source_id"],
+                    ),
+                )
+                elec_count += 1
+            if i_230 is not None:
+                conn.execute(
+                    """
+                    INSERT INTO compressor_electrical (
+                        electrical_id, compressor_id, voltage_v, frequency_hz, start_type,
+                        max_operating_current_a, locked_rotor_current_a, motor_version, source_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        f"{comp_id}_230v_50hz",
+                        comp_id,
+                        230,
+                        50,
+                        "DOL_or_PW",
+                        i_230,
+                        None,
+                        motor_ver,
+                        rec["source_id"],
+                    ),
+                )
+                elec_count += 1
+
+        # 3. Insert R410A rating_grid_points
+        grid_count = 0
+        for idx, pt in enumerate(r410a_points):
+            ref = pt["refrigerant"]
+            if ref not in V1_REFRIGERANTS:
+                raise ValueError(f"Out-of-scope refrigerant in rating grid: {ref}")
+            pt_id = f"r410a_{pt['model']}_tc{int(pt['tc_c'])}_to{pt['to_c']}_{idx}"
+            conn.execute(
+                """
+                INSERT INTO rating_grid_points (
+                    point_id, model, refrigerant_code, frequency_hz,
+                    suction_gas_temp_c, subcooling_k, to_c, tc_c,
+                    cooling_capacity_w, power_input_kw, source_id, page, table_ref
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    pt_id,
+                    pt["model"],
+                    ref,
+                    int(pt["frequency_hz"]),
+                    float(pt["suction_gas_temp_c"]),
+                    float(pt["subcooling_k"]),
+                    float(pt["to_c"]),
+                    float(pt["tc_c"]),
+                    float(pt["cooling_capacity_w"]),
+                    float(pt["power_input_kw"]),
+                    pt["source_id"],
+                    pt.get("page"),
+                    pt.get("table"),
+                ),
+            )
+            grid_count += 1
+
+        conn.commit()
+
+        # Integrity & FK checks
+        ic = conn.execute("PRAGMA integrity_check").fetchone()
+        if not ic or ic[0] != "ok":
+            raise RuntimeError(f"SQLite integrity_check failed: {ic}")
+        fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if fk_errors:
+            raise RuntimeError(f"SQLite foreign_key_check failed: {fk_errors}")
+    finally:
+        conn.close()
+
+    sqlite_sha = sha256_file(SQLITE_OUT)
+    sqlite_size = SQLITE_OUT.stat().st_size
+
+    bundle_manifest = {
+        "manifestVersion": 1,
+        "catalogVersion": "1.0.0",
+        "schemaVersion": 1,
+        "channel": "release",
+        "minAppVersion": "1.0.0",
+        "createdAt": "2026-12-07T00:00:00Z",
+        "file": {
+            "name": SQLITE_OUT.name,
+            "sizeBytes": sqlite_size,
+            "sha256": sqlite_sha,
+        },
+        "contentDigest": sqlite_sha,
+        "sources": catalog_sources,
+        "recordCounts": {
+            "data_sources": len(catalog_sources),
+            "ecoline_v1_models": len(ecoline_v1),
+            "screw_v1_models": len(screw_v1),
+            "compressors_unique": comp_count,
+            "compressor_electrical": elec_count,
+            "rating_grid_points": grid_count,
+        },
+        "revokedCatalogVersions": [],
+        "signingKeyId": "offline-dev-pending-signing",
+    }
+
+    MANIFEST_OUT.write_text(json.dumps(bundle_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Built {SQLITE_OUT.relative_to(ROOT)} ({sqlite_size} bytes, sha256={sqlite_sha})")
+    print(f"Counts: ecoline_v1={len(ecoline_v1)}, screw_v1={len(screw_v1)}, total={comp_count}, electrical={elec_count}, r410a_points={grid_count}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
