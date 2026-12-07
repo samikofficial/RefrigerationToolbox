@@ -1,7 +1,7 @@
 import CoreUnits
 import Foundation
 
-/// Engineering module identifier (`M01`..`M10` per `architecture/01-ten-modules-spec.md`).
+/// Engineering module identifier (`M01`..`M15` per `01-ten-modules-spec.md` & `02-extended-modules-spec.md`).
 public enum ModuleID: String, Sendable, Hashable, Codable, CaseIterable {
     case m01 = "M01"
     case m02 = "M02"
@@ -13,6 +13,11 @@ public enum ModuleID: String, Sendable, Hashable, Codable, CaseIterable {
     case m08 = "M08"
     case m09 = "M09"
     case m10 = "M10"
+    case m11 = "M11"
+    case m12 = "M12"
+    case m13 = "M13"
+    case m14 = "M14"
+    case m15 = "M15"
 }
 
 /// Calculation mode: `.fast` applies explicitly logged standard assumptions;

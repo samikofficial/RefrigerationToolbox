@@ -209,4 +209,43 @@ final class CoreUnitsTests: XCTestCase {
         let overflowPowerJSON = Data(#"{"value": 1e308, "unit": "kW"}"#.utf8)
         XCTAssertThrowsError(try JSONDecoder().decode(ElectricalPower.self, from: overflowPowerJSON))
     }
+
+    // MARK: - Extended Quantities (Phase 4: M11-M15)
+
+    func testExtendedQuantitiesConversionsAndValidation() throws {
+        // Angle
+        let listAngle = try Angle.degrees(15.0)
+        XCTAssertEqual(listAngle.value(in: .radian), .pi / 12.0, accuracy: 1e-9)
+        XCTAssertThrowsError(try Angle.degrees(-0.1))
+        XCTAssertThrowsError(try Angle.radians(.nan))
+
+        // KinematicViscosity
+        let oilVisc = try KinematicViscosity.cSt(32.0)
+        XCTAssertEqual(oilVisc.value(in: .squareMeterPerSecond), 32e-6, accuracy: 1e-12)
+        XCTAssertEqual(oilVisc.value(in: .squareMillimeterPerSecond), 32.0, accuracy: 1e-9)
+        XCTAssertThrowsError(try KinematicViscosity.cSt(0.0))
+        XCTAssertThrowsError(try KinematicViscosity.cSt(-5.0))
+
+        // PowerFactor
+        let pf = try PowerFactor(rawValue: 0.85)
+        XCTAssertEqual(pf.rawValue, 0.85, accuracy: 1e-9)
+        XCTAssertThrowsError(try PowerFactor(rawValue: 0.0))
+        XCTAssertThrowsError(try PowerFactor(rawValue: -0.5))
+        XCTAssertThrowsError(try PowerFactor(rawValue: 1.01))
+        let invalidPFJSON = Data("1.05".utf8)
+        XCTAssertThrowsError(try JSONDecoder().decode(PowerFactor.self, from: invalidPFJSON))
+
+        // ElectricalResistivity
+        let cuRes = try ElectricalResistivity.ohmSquareMillimeterPerMeter(0.0175)
+        XCTAssertEqual(cuRes.value(in: .ohmMeter), 1.75e-8, accuracy: 1e-15)
+        XCTAssertThrowsError(try ElectricalResistivity.ohmMeter(0.0))
+
+        // ThermalDiffusivity
+        let k = try ThermalConductivity(value: 1.5, unit: .wPerMK)
+        let rho = try Density.kgPerM3(1000.0)
+        let cp = try SpecificHeatCapacity(value: 2.0, unit: .kilojoulePerKgK)
+        let alpha = try ThermalDiffusivity.from(thermalConductivity: k, density: rho, specificHeatCapacity: cp)
+        XCTAssertEqual(alpha.value(in: .squareMeterPerSecond), 7.5e-7, accuracy: 1e-13)
+        XCTAssertThrowsError(try ThermalDiffusivity.squareMeterPerSecond(0.0))
+    }
 }
