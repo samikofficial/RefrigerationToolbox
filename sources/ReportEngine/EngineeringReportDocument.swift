@@ -109,6 +109,11 @@ public enum ReportValue: Sendable, Hashable, Codable {
     case percentage(Percentage)
     case currency(CurrencyAmount)
     case energyCostRate(EnergyCostRate)
+    case angle(Angle)
+    case kinematicViscosity(KinematicViscosity)
+    case powerFactor(PowerFactor)
+    case electricalResistivity(ElectricalResistivity)
+    case thermalDiffusivity(ThermalDiffusivity)
     case text(String)
 
     public func formatted(language: ReportLanguage) -> String {
@@ -194,6 +199,16 @@ public enum ReportValue: Sendable, Hashable, Codable {
             return formatNum(c.amount, decimals: 2, language: language) + " \(c.currency.rawValue)"
         case .energyCostRate(let r):
             return formatNum(r.perKWh, decimals: 4, language: language) + " \(r.currency.rawValue)/kWh"
+        case .angle(let a):
+            return formatNum(a.value(in: .degree), decimals: 2, language: language) + " °"
+        case .kinematicViscosity(let nu):
+            return formatNum(nu.value(in: .centistokes), decimals: 2, language: language) + " cSt"
+        case .powerFactor(let pf):
+            return formatNum(pf.rawValue, decimals: 3, language: language)
+        case .electricalResistivity(let rho):
+            return formatNum(rho.value(in: .ohmSquareMillimeterPerMeter), decimals: 4, language: language) + " Ω·mm²/m"
+        case .thermalDiffusivity(let alpha):
+            return formatNum(alpha.value(in: .squareMillimeterPerSecond), decimals: 4, language: language) + " mm²/s"
         case .text(let s):
             return s
         }

@@ -87,7 +87,12 @@ final class ReportEngineTests: XCTestCase {
             trace: trace,
             typedResults: [
                 ReportValueRow(key: "requiredCapacity", label: "Required Cooling Capacity", typedValue: .thermalPower(try ThermalPower.kW(12.5))),
-                ReportValueRow(key: "pressure", label: "Suction Pressure", typedValue: .pressure(.gauge(statePoint.pressureGauge)))
+                ReportValueRow(key: "pressure", label: "Suction Pressure", typedValue: .pressure(.gauge(statePoint.pressureGauge))),
+                ReportValueRow(key: "rollLimit", label: "Marine Roll Limit", typedValue: .angle(try Angle.degrees(22.5))),
+                ReportValueRow(key: "oilViscosity", label: "Oil Viscosity", typedValue: .kinematicViscosity(try KinematicViscosity.cSt(68.0))),
+                ReportValueRow(key: "powerFactor", label: "Power Factor", typedValue: .powerFactor(try PowerFactor(rawValue: 0.85))),
+                ReportValueRow(key: "cableResistivity", label: "Copper Resistivity", typedValue: .electricalResistivity(try ElectricalResistivity.ohmSquareMillimeterPerMeter(0.0175))),
+                ReportValueRow(key: "productDiffusivity", label: "Thermal Diffusivity", typedValue: .thermalDiffusivity(try ThermalDiffusivity(value: 0.14, unit: .squareMillimeterPerSecond)))
             ],
             statePoints: [statePoint],
             lineage: [],

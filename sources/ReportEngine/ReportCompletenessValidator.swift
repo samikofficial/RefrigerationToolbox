@@ -143,7 +143,8 @@ public enum ReportValidationError: Error, Sendable, Equatable, LocalizedError {
 public enum ReportDocumentBuilder {
     private static let fixedModuleOrder: [ModuleID: Int] = [
         .m02: 1, .m01: 2, .m03: 3, .m04: 4, .m05: 5,
-        .m06: 6, .m07: 7, .m08: 8, .m09: 9, .m10: 10
+        .m06: 6, .m07: 7, .m08: 8, .m09: 9, .m11: 10,
+        .m12: 11, .m13: 12, .m14: 13, .m15: 14, .m10: 15
     ]
 
     public static func build(from bundle: ReportSourceBundle) throws -> EngineeringReportDocument {
