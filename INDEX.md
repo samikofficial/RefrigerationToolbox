@@ -17,6 +17,8 @@
 * [architecture/README.md](architecture/README.md) — архитектурные решения (ADR), схемы SPM и SQLite.
 * [architecture/00-system-architecture.md](architecture/00-system-architecture.md) — системная архитектура iOS (SPM-модули, строгие физические единицы `CoreUnits`, контракт `ThermoEngine`, схема SQLite `EquipmentDatabase`, трассировка `CalculationTrace`).
 * [architecture/01-ten-modules-spec.md](architecture/01-ten-modules-spec.md) — спецификация 10 инженерных модулей (`M01`–`M10`): входы, Быстрый/Подробный режимы, выходы, блокировки, Golden/Boundary тесты и композиция.
+* [architecture/02-extended-modules-spec.md](architecture/02-extended-modules-spec.md) — спецификация расширенных модулей (`M11`–`M15`: хладагенты `P/T` + SH/SC, охлаждение/заморозка продуктов, электрика/автоматика ПУЭ-7 + BITZER, судовые установки РМРС, чиллеры/гликоли/SEER-IPLV) и карта соответствия 10 модулям iOS.
+* [architecture/03-storage-reports-and-catalog-spec.md](architecture/03-storage-reports-and-catalog-spec.md) — спецификация `CanonicalCoding`, `ProjectStore` (`projects.sqlite`, граф портов, кодеки, устаревание), `ReportEngine` / `ReportEnginePDF`, офлайн-ETL каталога (`data/verified/` → `equipment_catalog.sqlite`), OTA `CatalogUpdate` и `Entitlements` (StoreKit 2).
 * [architecture/agent-team.md](architecture/agent-team.md) — постоянные и специализированные роли AI-команды.
 * [architecture/model-allocation.md](architecture/model-allocation.md) — целевое распределение и фактическая проверка доступности моделей.
 * [architecture/agent-workflow.md](architecture/agent-workflow.md) — протокол взаимодействия агентов и правила валидации.

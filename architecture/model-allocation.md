@@ -33,12 +33,12 @@
 
 ---
 
-## 3. Утверждаемая схема назначения в `/swarm`
+## 3. Утверждённая гибридная схема назначения в `/swarm`
 
 | Роль | Модель в `/swarm` | Режим workspace |
 | :--- | :--- | :--- |
-| **Coordinator / Orchestrator** | `gemini-pro-orchestrator-neon` (или `gemini-4-neon-high`) | Основной |
+| **Coordinator / Orchestrator** | `gemini-pro-orchestrator-neon` | Основной |
 | **Chief Architect** (`architect`) | `claude-opus-5-5-high` | `inherit` |
-| **Core Developer** (`core-dev`) | `claude-sonnet-5-5-high` | `share` |
+| **Core Developer** (`core-dev`) | `claude-sonnet-5-5-medium` | `share` |
 | **Independent Auditor** (`auditor`) | `gemini-4-neon-high` | `inherit` |
-| **UI Developer** (`ui-dev`) | `gemini-4-hydrogen-high` (или `medium`) | `share` |
+| **UI Developer** (`ui-dev`) | `gemini-4-hydrogen-medium` | `share` |
