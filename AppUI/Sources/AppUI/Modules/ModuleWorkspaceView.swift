@@ -279,8 +279,8 @@ public struct ModuleWorkspaceView: View {
                         LabeledContent("Glide ΔT", value: String(format: "%.2f ΔK", sat.glide.value(in: .kelvinDelta))).monospacedDigit()
                     }
                     if let diag = out.fieldDiagnostics {
-                        LabeledContent("Superheat (dew)", value: String(format: "%.2f ΔK", diag.superheat.value(in: .kelvinDelta))).monospacedDigit()
-                        LabeledContent("Subcooling (bubble)", value: String(format: "%.2f ΔK", diag.subcooling.value(in: .kelvinDelta))).monospacedDigit()
+                        LabeledContent("Superheat (dew)", value: String(format: "%.2f ΔK", diag.superheatVsDew.value(in: .kelvinDelta))).monospacedDigit()
+                        LabeledContent("Subcooling (bubble)", value: String(format: "%.2f ΔK", diag.subcoolingVsBubble.value(in: .kelvinDelta))).monospacedDigit()
                     }
                 }
             }

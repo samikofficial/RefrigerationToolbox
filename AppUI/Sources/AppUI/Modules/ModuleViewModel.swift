@@ -153,7 +153,7 @@ public final class ModuleWorkspaceViewModel {
 
     // MARK: - M14 Marine Drafts
     public var m14SeawaterTempText: String = "32.0"
-    public var m14TubeMaterial: M14TubeMaterial = .cuNi9010
+    public var m14TubeMaterial: M14TubeMaterial = .cuNi90_10
     public var m14RollAngleText: String = "22.5"
     public var m14PitchAngleText: String = "10.0"
     public var m14StandbyCompressors: Int = 1
@@ -186,6 +186,7 @@ public final class ModuleWorkspaceViewModel {
         let thermo = env.thermo
         let atm = env.unitPreferences.atmosphericReference
         let scale = env.unitPreferences.pressureScale
+        let snapshot = captureSnapshot()
 
         isCalculating = true
 
@@ -198,7 +199,7 @@ public final class ModuleWorkspaceViewModel {
                     thermo: thermo,
                     atm: atm,
                     scale: scale,
-                    snapshot: self.captureSnapshot()
+                    snapshot: snapshot
                 )
             }.result
 
@@ -395,9 +396,9 @@ public final class ModuleWorkspaceViewModel {
             let sh = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0)
             let slSh = try parseDouble(snapshot.suctionLineSuperheatText).map { try TemperatureDelta.kelvinDelta($0) }
             let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
-            let q0 = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kilowatt($0) }
-            let etaI = try parseDouble(snapshot.isentropicEffText).map { try Percentage($0) }
-            let etaEM = try parseDouble(snapshot.electromechanicalEffText).map { try Percentage($0) }
+            let q0 = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kW($0) }
+            let etaI = try parseDouble(snapshot.isentropicEffText).map { try Percentage(percent: $0) }
+            let etaEM = try parseDouble(snapshot.electromechanicalEffText).map { try Percentage(percent: $0) }
 
             let input = M01CycleInput(
                 mode: mode,
@@ -419,22 +420,22 @@ public final class ModuleWorkspaceViewModel {
             let width = try Length.meter(parseDouble(snapshot.roomWidthText) ?? 4.0)
             let height = try Length.meter(parseDouble(snapshot.roomHeightText) ?? 3.2)
             let tChamber = try Temperature.celsius(parseDouble(snapshot.chamberAirTempText) ?? 0.0)
-            let rhChamber = try Percentage(parseDouble(snapshot.chamberRHText) ?? 85.0)
+            let rhChamber = try Percentage(percent: parseDouble(snapshot.chamberRHText) ?? 85.0)
             let tAmbient = try Temperature.celsius(parseDouble(snapshot.ambientTempText) ?? 32.0)
-            let rhAmbient = try Percentage(parseDouble(snapshot.ambientRHText) ?? 60.0)
+            let rhAmbient = try Percentage(percent: parseDouble(snapshot.ambientRHText) ?? 60.0)
             let insul = try Length.millimeter(parseDouble(snapshot.insulationThicknessMMText) ?? 100.0)
             let lambda = try parseDouble(snapshot.insulationConductivityText).map { try ThermalConductivity.wPerMK($0) }
-            let turnover = try Mass.kilogram(parseDouble(snapshot.dailyTurnoverText) ?? 1500.0)
-            let stored = try Mass.kilogram(parseDouble(snapshot.storedMassText) ?? 8000.0)
+            let turnover = try Mass.kg(parseDouble(snapshot.dailyTurnoverText) ?? 1500.0)
+            let stored = try Mass.kg(parseDouble(snapshot.storedMassText) ?? 8000.0)
             let tIn = try Temperature.celsius(parseDouble(snapshot.incomingTempText) ?? 18.0)
             let tOut = try Temperature.celsius(parseDouble(snapshot.targetTempText) ?? 0.0)
-            let lightP = try ElectricalPower.kilowatt(parseDouble(snapshot.lightingPowerText) ?? 0.24)
-            let fanP = try ElectricalPower.kilowatt(parseDouble(snapshot.fanPowerText) ?? 0.60)
+            let lightP = try ElectricalPower.kW(parseDouble(snapshot.lightingPowerText) ?? 0.24)
+            let fanP = try ElectricalPower.kW(parseDouble(snapshot.fanPowerText) ?? 0.60)
 
             let productSpec = ProductThermalSpec(
                 name: "Chilled Meat (GOST / ASHRAE)",
-                specificHeatAboveFreezing: try SpecificHeatCapacity.kJPerKgK(3.18),
-                specificHeatBelowFreezing: try SpecificHeatCapacity.kJPerKgK(1.72),
+                specificHeatAboveFreezing: try SpecificHeatCapacity(value: 3.18, unit: .kilojoulePerKgK),
+                specificHeatBelowFreezing: try SpecificHeatCapacity(value: 1.72, unit: .kilojoulePerKgK),
                 latentHeatOfFusion: try Enthalpy.kJPerKg(232.0),
                 freezingPoint: try Temperature.celsius(-1.7),
                 sourceId: "gost-product-meat-v1"
@@ -466,8 +467,8 @@ public final class ModuleWorkspaceViewModel {
             let tCond = try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0)
             let sh = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0)
             let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
-            let freq = try Frequency.hertz(parseDouble(snapshot.frequencyHzText) ?? 50.0)
-            let reqQ = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kilowatt($0) }
+            let freq = try Frequency.hz(parseDouble(snapshot.frequencyHzText) ?? 50.0)
+            let reqQ = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kW($0) }
 
             let input = M03SelectionInput(
                 mode: mode,
@@ -520,93 +521,97 @@ public final class ModuleWorkspaceViewModel {
             let product = M12VerifiedProductProperties(
                 productId: "beef-lean-gost",
                 name: "Beef (lean)",
-                waterContent: try Percentage(74.0),
-                freezingPoint: try Temperature.celsius(-1.7),
-                specificHeatAboveFreezing: try SpecificHeatCapacity.kJPerKgK(3.22),
-                specificHeatBelowFreezing: try SpecificHeatCapacity.kJPerKgK(1.72),
-                latentHeatOfFusion: try Enthalpy.kJPerKg(247.0),
-                density: try Density.kgPerCubicMeter(1050.0),
+                cpAboveFreezing: try SpecificHeatCapacity(value: 3.22, unit: .kilojoulePerKgK),
+                cpBelowFreezing: try SpecificHeatCapacity(value: 1.72, unit: .kilojoulePerKgK),
+                latentHeatOfFreezing: try Enthalpy.kJPerKg(247.0),
+                freezingTemp: try Temperature.celsius(-1.7),
+                density: try Density.kgPerM3(1050.0),
                 thermalConductivityFrozen: try ThermalConductivity.wPerMK(1.35),
-                respirationRateAtStorage: nil,
                 sourceCitation: SourceCitation(sourceId: "ashrae-ref-2022", documentCode: "ASHRAE Refrigeration / GOST")
             )
             let input = M12Input(
                 mode: mode,
                 product: .verified(product),
-                batchMass: try Mass.kilogram(parseDouble(snapshot.m12BatchMassText) ?? 1000.0),
+                batchMass: try Mass.kg(parseDouble(snapshot.m12BatchMassText) ?? 1000.0),
                 initialProductTemp: try Temperature.celsius(parseDouble(snapshot.m12InitialTempText) ?? 15.0),
                 targetProductTemp: try Temperature.celsius(parseDouble(snapshot.m12TargetTempText) ?? -18.0),
-                processDuration: try TimeDuration.hour(parseDouble(snapshot.m12DurationHoursText) ?? 12.0),
+                processDuration: try TimeDuration.hours(parseDouble(snapshot.m12DurationHoursText) ?? 12.0),
                 chamberAirTemp: try Temperature.celsius(parseDouble(snapshot.m12ChamberAirTempText) ?? -28.0)
             )
             return .m12(M12ProductCoolingFreezingCalculator().calculate(input: input))
 
         case .m13:
-            let supply = M13ElectricalSupplySpec(
-                gridVoltage: try Voltage.volt(parseDouble(snapshot.m13GridVoltageText) ?? 400.0),
-                motorNominalVoltage: try Voltage.volt(parseDouble(snapshot.m13MotorNominalVoltageText) ?? 400.0),
-                frequency: try Frequency.hertz(parseDouble(snapshot.frequencyHzText) ?? 50.0),
-                phaseCount: 3,
-                powerFactor: try PowerFactor(0.85)
+            let supply = M13SupplySpec(
+                phaseCount: .threePhase,
+                motorNominalVoltage: try Voltage.volts(parseDouble(snapshot.m13MotorNominalVoltageText) ?? 400.0),
+                gridVoltage: try Voltage.volts(parseDouble(snapshot.m13GridVoltageText) ?? 400.0),
+                supplyFrequency: try Frequency.hz(parseDouble(snapshot.frequencyHzText) ?? 50.0),
+                powerFactor: try PowerFactor(rawValue: 0.85)
             )
-            let load = M13LoadItem(
+            let load = M13ElectricalLoadItem(
                 id: "comp-1",
-                name: "Compressor 1",
-                kind: .compressor,
-                fla: try ElectricCurrent.ampere(parseDouble(snapshot.m13MotorFLAText) ?? 18.5),
-                mra: try ElectricCurrent.ampere(parseDouble(snapshot.m13MotorMRAText) ?? 22.0),
-                lra: try ElectricCurrent.ampere(parseDouble(snapshot.m13MotorLRAText) ?? 112.0),
-                startingMethod: .directOnLine,
-                sourceCitation: SourceCitation(sourceId: "bitzer-kp-101-rus", documentCode: "BITZER KP-101-2-RUS")
+                category: .compressor,
+                maxOperatingCurrentMRA: try ElectricCurrent.amperes(parseDouble(snapshot.m13MotorMRAText) ?? 22.0),
+                lockedRotorCurrentLRA: try ElectricCurrent.amperes(parseDouble(snapshot.m13MotorLRAText) ?? 112.0),
+                powerFactor: try PowerFactor(rawValue: 0.85),
+                startingMethod: .directOnLine
+            )
+            let cuRho = try ElectricalResistivity.ohmSquareMillimeterPerMeter(0.0175)
+            let pueCitation = SourceCitation(sourceId: "pue7-t1.3.4", documentCode: "ПУЭ-7 Табл. 1.3.4")
+            let cable = M13CableSizingSpec(
+                lineLength: try Length.meter(parseDouble(snapshot.m13CableLengthText) ?? 25.0),
+                material: .copper,
+                maxAllowedVoltageDrop: try Percentage(percent: 5.0),
+                ambientTemp: try Temperature.celsius(30.0),
+                verifiedConductorTable: [
+                    M13VerifiedConductorRow(crossSection: try Area(value: 4.0, unit: .squareMillimeter), material: .copper, maxAmpacity: try ElectricCurrent.amperes(32.0), resistivity: cuRho, sourceCitation: pueCitation),
+                    M13VerifiedConductorRow(crossSection: try Area(value: 6.0, unit: .squareMillimeter), material: .copper, maxAmpacity: try ElectricCurrent.amperes(42.0), resistivity: cuRho, sourceCitation: pueCitation),
+                    M13VerifiedConductorRow(crossSection: try Area(value: 10.0, unit: .squareMillimeter), material: .copper, maxAmpacity: try ElectricCurrent.amperes(55.0), resistivity: cuRho, sourceCitation: pueCitation)
+                ]
             )
             let input = M13Input(
                 mode: mode,
                 supply: supply,
                 loads: [load],
-                cableSpec: M13CableSizingInput(
-                    length: try Length.meter(parseDouble(snapshot.m13CableLengthText) ?? 25.0),
-                    conductorMaterial: .copper,
-                    installationMethod: .inAirOrTray,
-                    ambientTemp: try Temperature.celsius(30.0),
-                    maxVoltageDropPercent: try Percentage(5.0),
-                    verifiedAmpacityTable: [
-                        M13CableAmpacityEntry(crossSection: try Area.squareMillimeter(4.0), baseAmpacity: try ElectricCurrent.ampere(32.0), sourceCitation: SourceCitation(sourceId: "pue7-t1.3.4", documentCode: "ПУЭ-7 Табл. 1.3.4")),
-                        M13CableAmpacityEntry(crossSection: try Area.squareMillimeter(6.0), baseAmpacity: try ElectricCurrent.ampere(42.0), sourceCitation: SourceCitation(sourceId: "pue7-t1.3.4", documentCode: "ПУЭ-7 Табл. 1.3.4")),
-                        M13CableAmpacityEntry(crossSection: try Area.squareMillimeter(10.0), baseAmpacity: try ElectricCurrent.ampere(55.0), sourceCitation: SourceCitation(sourceId: "pue7-t1.3.4", documentCode: "ПУЭ-7 Табл. 1.3.4"))
-                    ]
-                )
+                cableSizing: cable
             )
             return .m13(M13ElectricalAndAutomationCalculator().calculate(input: input, thermo: thermo))
 
         case .m14:
             let limits = M14VerifiedMarineLimits(
                 profile: .rmrsPartXII,
-                maxStaticRoll: try Angle.degree(22.5),
-                maxStaticPitch: try Angle.degree(10.0),
-                maxDynamicRoll: try Angle.degree(22.5),
-                designSeawaterTemp: try Temperature.celsius(32.0),
-                designMachineryRoomTemp: try Temperature.celsius(45.0),
-                minimumStandbyCompressorUnits: 1,
-                minimumStandbyCondenserPumps: 1,
+                maxStaticList: try Angle.degrees(22.5),
+                maxDynamicRoll: try Angle.degrees(22.5),
+                maxStaticTrim: try Angle.degrees(10.0),
+                maxDynamicPitch: try Angle.degrees(10.0),
+                maxDesignSeawaterTemp: try Temperature.celsius(32.0),
+                requiredStandbyCompressors: 1,
+                requiredStandbyPumps: 1,
                 sourceCitation: SourceCitation(sourceId: "rmrs-part-xii", documentCode: "РМРС Часть XII Холодильные установки")
             )
+            let roll = try Angle.degrees(parseDouble(snapshot.m14RollAngleText) ?? 22.5)
+            let pitch = try Angle.degrees(parseDouble(snapshot.m14PitchAngleText) ?? 10.0)
             let vessel = M14VesselDesignConditions(
-                requiredRollAngle: try Angle.degree(parseDouble(snapshot.m14RollAngleText) ?? 22.5),
-                requiredPitchAngle: try Angle.degree(parseDouble(snapshot.m14PitchAngleText) ?? 10.0),
                 designSeawaterTemp: try Temperature.celsius(parseDouble(snapshot.m14SeawaterTempText) ?? 32.0),
-                condensingTemp: try Temperature.celsius(42.0),
-                machineryRoomAmbientTemp: try Temperature.celsius(45.0),
-                seawaterFoulingFactor: nil
+                designCondensingTemp: try Temperature.celsius(42.0),
+                vesselStaticList: roll,
+                vesselDynamicRoll: roll,
+                vesselStaticTrim: pitch,
+                vesselDynamicPitch: pitch
             )
             let equip = M14EquipmentMarineCapability(
-                refrigerant: snapshot.refrigerant,
+                isMarineCertifiedCompressor: true,
+                hasMarineOilManagement: true,
+                ratedMaxStaticList: try Angle.degrees(22.5),
+                ratedMaxDynamicRoll: try Angle.degrees(22.5),
+                ratedMaxStaticTrim: try Angle.degrees(10.0),
+                ratedMaxDynamicPitch: try Angle.degrees(10.0),
                 condenserTubeMaterial: snapshot.m14TubeMaterial,
-                ratedRollAngle: try Angle.degree(22.5),
-                ratedPitchAngle: try Angle.degree(10.0),
                 installedCompressorCount: 2,
-                requiredDutyCompressorCount: max(1, 2 - snapshot.m14StandbyCompressors),
-                installedCondenserPumpCount: 2,
-                requiredDutyCondenserPumpCount: 1,
+                requiredOperatingCompressors: max(1, 2 - snapshot.m14StandbyCompressors),
+                installedSeawaterPumpsCount: 2,
+                requiredOperatingSeawaterPumps: 1,
+                refrigerant: snapshot.refrigerant,
                 machineryRoomVentilationVerified: true
             )
             let input = M14Input(
@@ -619,19 +624,17 @@ public final class ModuleWorkspaceViewModel {
             return .m14(M14MarineRefrigerationCalculator().calculate(input: input))
 
         case .m15:
-            let conc = try Percentage(parseDouble(snapshot.m15GlycolPercentText) ?? 0.0)
             let fluidProps = M15VerifiedSecondaryFluidPoint(
-                fluidKind: snapshot.m15SecondaryFluid,
-                concentration: conc,
-                meanFluidTemp: try Temperature.celsius(9.5),
-                freezingPoint: snapshot.m15SecondaryFluid == .water
-                    ? try Temperature.celsius(0.0)
-                    : try Temperature.celsius(-15.0),
-                density: try Density.kgPerCubicMeter(999.0),
-                specificHeat: try SpecificHeatCapacity.kJPerKgK(4.186),
-                dynamicViscosity: try DynamicViscosity.millipascalSecond(1.3),
-                thermalConductivity: try ThermalConductivity.wPerMK(0.58),
-                sourceCitation: SourceCitation(sourceId: "ashrae-brines-v1", documentCode: "ASHRAE Handbook Fundamentals")
+                fluidKind: .water,
+                concentration: try Percentage(percent: 0.0),
+                density: try Density.kgPerM3(999.7),
+                specificHeatCapacity: try SpecificHeatCapacity(value: 4.192, unit: .kilojoulePerKgK),
+                dynamicViscosity: try DynamicViscosity(value: 1.307, unit: .millipascalSecond),
+                thermalConductivity: try ThermalConductivity.wPerMK(0.580),
+                freezeTemp: try Temperature.celsius(0.0),
+                minValidTemp: try Temperature.celsius(0.0),
+                maxValidTemp: try Temperature.celsius(40.0),
+                sourceCitation: SourceCitation(sourceId: "ashrae-water-10c", documentCode: "ASHRAE Handbook Fundamentals — Pure Water @ 10 °C")
             )
             let input = M15Input(
                 mode: mode,
@@ -641,16 +644,16 @@ public final class ModuleWorkspaceViewModel {
                 tempReference: mode == .detailed ? snapshot.tempReference : nil,
                 evaporatorMaterial: .stainlessSteel,
                 secondaryFluid: M15SecondaryFluidInput(
-                    verifiedProperties: fluidProps,
                     inletTemp: try Temperature.celsius(parseDouble(snapshot.m15FluidInletTempText) ?? 12.0),
-                    outletTemp: try Temperature.celsius(parseDouble(snapshot.m15FluidOutletTempText) ?? 7.0)
+                    outletTemp: try Temperature.celsius(parseDouble(snapshot.m15FluidOutletTempText) ?? 7.0),
+                    verifiedProperties: fluidProps
                 ),
-                coolingDuty: try ThermalPower.kilowatt(parseDouble(snapshot.m15CoolingDutyText) ?? 80.0),
+                coolingDuty: try ThermalPower.kW(parseDouble(snapshot.m15CoolingDutyText) ?? 80.0),
                 hydraulicLoop: M15HydraulicLoopInput(
                     evaporatorPressureDrop: try PressureDelta.bar(0.35),
-                    pipingAndValvesPressureDrop: try PressureDelta.bar(parseDouble(snapshot.m15LoopPressureDropBarText) ?? 0.8),
-                    pumpHydraulicEfficiency: mode == .detailed ? try Percentage(72.0) : nil,
-                    pumpMotorEfficiency: mode == .detailed ? try Percentage(90.0) : nil
+                    externalLoopPressureDrop: try PressureDelta.bar(parseDouble(snapshot.m15LoopPressureDropBarText) ?? 0.8),
+                    pumpEfficiency: mode == .detailed ? try Percentage(percent: 72.0) : nil,
+                    motorEfficiency: mode == .detailed ? try Percentage(percent: 90.0) : nil
                 )
             )
             return .m15(M15ChillerAndIndustrialCalculator().calculate(input: input, thermo: thermo))

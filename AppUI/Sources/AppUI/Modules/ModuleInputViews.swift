@@ -239,10 +239,11 @@ public struct ModuleInputViews: View {
         Section(isRU ? "Судовые условия РМРС (M14)" : "Marine Conditions RMRS (M14)") {
             refrigerantPicker(isRU: isRU)
             Picker(isRU ? "Материал трубок конд." : "Condenser Tube Material", selection: $vm.m14TubeMaterial) {
-                Text("CuNi 90/10").tag(M14TubeMaterial.cuNi9010)
-                Text("CuNi 70/30").tag(M14TubeMaterial.cuNi7030)
+                Text("CuNi 90/10").tag(M14TubeMaterial.cuNi90_10)
+                Text("CuNi 70/30").tag(M14TubeMaterial.cuNi70_30)
                 Text("Titanium").tag(M14TubeMaterial.titanium)
-                Text("Copper (blocked)").tag(M14TubeMaterial.plainCopper)
+                Text("Copper (blocked)").tag(M14TubeMaterial.copper)
+                Text("Carbon Steel (blocked)").tag(M14TubeMaterial.carbonSteel)
             }
             NumericQuantityField(label: isRU ? "Т забортной воды" : "Seawater Temp", unit: "°C", text: $vm.m14SeawaterTempText)
             NumericQuantityField(label: isRU ? "Крен расчётный" : "Roll Angle", unit: "°", text: $vm.m14RollAngleText)
@@ -262,11 +263,15 @@ public struct ModuleInputViews: View {
             refrigerantPicker(isRU: isRU)
             TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.refrigerant, isRU: isRU)
             Picker(isRU ? "Хладоноситель" : "Secondary Fluid", selection: $vm.m15SecondaryFluid) {
-                Text("Water").tag(M15SecondaryFluidKind.water)
-                Text("MEG (Ethylene Glycol)").tag(M15SecondaryFluidKind.ethyleneGlycol)
-                Text("MPG (Propylene Glycol)").tag(M15SecondaryFluidKind.propyleneGlycol)
+                Text("Water (verified @ 10 °C)").tag(M15SecondaryFluidKind.water)
             }
-            NumericQuantityField(label: isRU ? "Концентрация гликоля" : "Glycol Conc.", unit: "%", text: $vm.m15GlycolPercentText)
+            Text(
+                isRU
+                    ? "Для гликолей (MEG/MPG) и рассолов требуется таблица свойств из каталога."
+                    : "Glycol (MEG/MPG) & brine loops require verified catalog fluid tables."
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
             NumericQuantityField(label: isRU ? "Холодопроизводительность" : "Cooling Duty", unit: "kW", text: $vm.m15CoolingDutyText)
             NumericQuantityField(label: isRU ? "Т входа носителя" : "Fluid Inlet T", unit: "°C", text: $vm.m15FluidInletTempText)
             NumericQuantityField(label: isRU ? "Т выхода носителя" : "Fluid Outlet T", unit: "°C", text: $vm.m15FluidOutletTempText)

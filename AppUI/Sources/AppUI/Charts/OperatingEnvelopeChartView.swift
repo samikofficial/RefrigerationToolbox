@@ -73,7 +73,9 @@ public struct OperatingEnvelopeChartView: View {
         case .unrestricted: return .green
         case .additionalCoolingRequired: return .yellow
         case .minimumSuperheatRequired: return .orange
-        case .limitedOperation: return .purple
+        case .additionalCoolingAndMinSuperheat: return .orange
+        case .dischargeTempProtection: return .red
+        case .limitedCapacityControl: return .purple
         }
     }
 }

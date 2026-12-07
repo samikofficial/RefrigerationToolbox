@@ -112,7 +112,7 @@ public final class AppEnvironment {
     public func bootstrap() async {
         activeTier = await entitlements.currentTier()
         catalogState = await catalogManager.state
-        activeCatalogPointer = await catalogManager.currentCatalog()
+        activeCatalogPointer = await catalogManager.currentCatalogPointer()
 
         tierObservationTask?.cancel()
         tierObservationTask = Task { [weak self] in
