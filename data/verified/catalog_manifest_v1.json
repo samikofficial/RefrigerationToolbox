@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "catalogVersion": "1.0.0",
   "schemaVersion": 1,
-  "channel": "release",
+  "channel": "dev",
   "minAppVersion": "1.0.0",
   "createdAt": "2026-12-07T00:00:00Z",
   "file": {
