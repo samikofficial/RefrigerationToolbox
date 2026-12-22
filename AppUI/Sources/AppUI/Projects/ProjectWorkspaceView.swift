@@ -9,6 +9,7 @@ import ProjectStore
 import ReportEngine
 import ReportEnginePDF
 import SwiftUI
+import ThermoEngine
 import UniformTypeIdentifiers
 
 /// `@MainActor @Observable` coordinator for `ProjectStore` projects, slot graph,
@@ -26,6 +27,8 @@ public final class ProjectWorkspaceViewModel {
     public var lastExportedArchiveURL: URL?
     public var lastExportedArchiveSHA256: String?
     public var archiveStatusMessage: String?
+    public var lastPlantResult: PlantWorkflowResult?
+    public var isRunningPlant: Bool = false
 
     public init() {}
 
@@ -104,6 +107,56 @@ public final class ProjectWorkspaceViewModel {
         isRecalculating = true
         defer { isRecalculating = false }
         await refreshGraph(env: env)
+    }
+
+    public func runEntirePlant(env: AppEnvironment) async {
+        guard let project = selectedProject else { return }
+        isRunningPlant = true
+        defer { isRunningPlant = false }
+
+        let thermo = env.thermo
+        let atm = env.unitPreferences.atmosphericReference
+        let projId = project.projectId
+        let projName = project.name
+        let lang: M10ReportLanguage = env.unitPreferences.isRU ? .ru : .en
+
+        let result: PlantWorkflowResult? = await Task.detached(priority: .userInitiated) {
+            guard let t0 = try? Temperature.celsius(-10.0),
+                  let tc = try? Temperature.celsius(40.0),
+                  let sh = try? TemperatureDelta.kelvinDelta(10.0),
+                  let sc = try? TemperatureDelta.kelvinDelta(2.0),
+                  let q0 = try? ThermalPower.kW(15.0) else {
+                return nil
+            }
+            let req = PlantWorkflowRequest(
+                mode: .fast,
+                projectId: projId,
+                projectName: projName,
+                language: lang,
+                refrigerant: .R448A,
+                evaporatingTemp: t0,
+                condensingTemp: tc,
+                usefulSuperheat: sh,
+                subcooling: sc,
+                atmosphericReference: atm,
+                fallbackCoolingCapacity: q0
+            )
+            return PlantWorkflowOrchestrator().execute(request: req, thermo: thermo)
+        }.value
+
+        lastPlantResult = result
+        if let result {
+            var nextPayloads: [ModuleCalculatedPayload] = []
+            if let m01 = result.m01Cycle { nextPayloads.append(.m01(m01)) }
+            if let m02 = result.m02ColdRoom { nextPayloads.append(.m02(m02)) }
+            if let m04 = result.m04Condenser { nextPayloads.append(.m04(m04)) }
+            if let m05 = result.m05Piping { nextPayloads.append(.m05(m05)) }
+            if let m06 = result.m06Vessels { nextPayloads.append(.m06(m06)) }
+            if let m08 = result.m08Charge { nextPayloads.append(.m08(m08)) }
+            if let m13 = result.m13Electrical { nextPayloads.append(.m13(m13)) }
+            if let m15 = result.m15Chiller { nextPayloads.append(.m15(m15)) }
+            cachedModulePayloads = nextPayloads
+        }
     }
 
     public func exportProjectArchive(env: AppEnvironment) async {
@@ -414,6 +467,36 @@ public struct ProjectWorkspaceView: View {
                     }
                 }
                 .disabled(vm.isRecalculating)
+            }
+
+            Button {
+                Task { await vm.runEntirePlant(env: env) }
+            } label: {
+                HStack {
+                    if vm.isRunningPlant { ProgressView() }
+                    Label(isRU ? "Рассчитать весь проект" : "Run Entire Plant", systemImage: "play.circle.fill")
+                }
+            }
+            .disabled(vm.isRunningPlant)
+
+            if let plant = vm.lastPlantResult {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(
+                        plant.isValid
+                            ? (isRU ? "Цепочка проекта рассчитана" : "Plant workflow valid")
+                            : (isRU ? "Остановлено на \(plant.blockedStage?.rawValue ?? "?")" : "Blocked at \(plant.blockedStage?.rawValue ?? "?")"),
+                        systemImage: plant.isValid ? "checkmark.circle.fill" : "xmark.octagon.fill"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(plant.isValid ? .green : .red)
+
+                    ForEach(plant.blockers.indices, id: \.self) { idx in
+                        Text("• [\(plant.blockers[idx].code)] \(plant.blockers[idx].message)")
+                            .font(.caption2)
+                            .foregroundStyle(.red)
+                    }
+                }
+                .padding(.vertical, 2)
             }
 
             Button {

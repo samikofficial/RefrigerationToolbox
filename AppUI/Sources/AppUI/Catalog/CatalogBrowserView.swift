@@ -20,9 +20,18 @@ public struct CatalogBrowserView: View {
     @State private var lookupResult: BitzerRatingGridEvaluationResult?
     @State private var lookupError: String?
 
+    @State private var rulesSeries: String = "ECOLINE"
+    @State private var rulesRefrigerant: CatalogRefrigerant = .r134a
+    @State private var rulesFrequencyHz: String = "50.0"
+    @State private var rulesMechanicalUnloading: Bool = false
+    @State private var rulesOilResult: BitzerOilRecommendation?
+    @State private var rulesVFDResult: BitzerVFDValidationResult?
+    @State private var rulesError: String?
+
     public enum CatalogSectionTab: String, CaseIterable, Identifiable {
         case bitzerCompressors = "BITZER"
         case r410aRating = "R410A"
+        case rules = "Rules"
         case refrigerants = "Ref"
         public var id: String { rawValue }
     }
@@ -78,9 +87,10 @@ public struct CatalogBrowserView: View {
                 // Section Picker
                 Section {
                     Picker("", selection: $selectedTab) {
-                        Text(isRU ? "BITZER v1" : "BITZER v1").tag(CatalogSectionTab.bitzerCompressors)
-                        Text("R410A Grid").tag(CatalogSectionTab.r410aRating)
-                        Text(isRU ? "Хладагенты" : "Refrigerants").tag(CatalogSectionTab.refrigerants)
+                        Text("BITZER").tag(CatalogSectionTab.bitzerCompressors)
+                        Text("R410A").tag(CatalogSectionTab.r410aRating)
+                        Text(isRU ? "Масло/ЧРП" : "Oil/VFD").tag(CatalogSectionTab.rules)
+                        Text(isRU ? "Хладаг." : "Ref").tag(CatalogSectionTab.refrigerants)
                     }
                     .pickerStyle(.segmented)
                 }
@@ -90,6 +100,8 @@ public struct CatalogBrowserView: View {
                     bitzerCompressorsSections(isRU: isRU)
                 case .r410aRating:
                     r410aRatingSection(isRU: isRU)
+                case .rules:
+                    bitzerRulesSection(isRU: isRU)
                 case .refrigerants:
                     refrigerantsSection(isRU: isRU)
                 }
@@ -273,6 +285,92 @@ public struct CatalogBrowserView: View {
                 }
             } else {
                 Text(isRU ? "Сетка R410A (bitzer_r410a_rating_grid.json) не загружена." : "R410A rating grid is not loaded.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - BITZER Oil & VFD Rules Inspector
+
+    @ViewBuilder
+    private func bitzerRulesSection(isRU: Bool) -> some View {
+        Section(isRU ? "Масло и ЧРП BITZER (bitzer_operating_rules.json)" : "BITZER Oil & VFD Rules") {
+            if let loader = env.bitzerRulesLoader {
+                Picker(isRU ? "Серия" : "Series", selection: $rulesSeries) {
+                    Text("ECOLINE").tag("ECOLINE")
+                    Text("ECOLINE PRO").tag("ECOLINE PRO")
+                    Text("HS.53").tag("HS.53")
+                    Text("CSH.6").tag("CSH.6")
+                    Text("CSW").tag("CSW")
+                    Text("CSVH").tag("CSVH")
+                }
+                Picker(isRU ? "Хладагент" : "Refrigerant", selection: $rulesRefrigerant) {
+                    ForEach(CatalogRefrigerant.allCases, id: \.self) { ref in
+                        Text(ref.rawValue).tag(ref)
+                    }
+                }
+                NumericQuantityField(label: isRU ? "Частота ЧРП (FI)" : "VFD Frequency", unit: "Hz", text: $rulesFrequencyHz)
+                Toggle(isRU ? "Одновременный мех. CR / CM-SW-01" : "Simultaneous mech. CR / CM-SW-01", isOn: $rulesMechanicalUnloading)
+
+                Button(isRU ? "Проверить масло и ЧРП" : "Check Oil & VFD Rules") {
+                    rulesOilResult = nil
+                    rulesVFDResult = nil
+                    rulesError = nil
+                    let hz = Double(rulesFrequencyHz.replacingOccurrences(of: ",", with: ".")) ?? 50.0
+                    do {
+                        rulesVFDResult = try loader.validateVFDAndCapacityControl(
+                            series: rulesSeries,
+                            frequency: try Frequency.hz(hz),
+                            hasMechanicalUnloading: rulesMechanicalUnloading
+                        )
+                        rulesOilResult = try loader.recommendOil(
+                            series: rulesSeries,
+                            refrigerant: rulesRefrigerant
+                        )
+                    } catch {
+                        rulesError = error.localizedDescription
+                    }
+                }
+
+                if let err = rulesError {
+                    Label(err, systemImage: "xmark.octagon.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                if let vfd = rulesVFDResult {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(
+                            vfd.isPermitted ? (isRU ? "ЧРП разрешён" : "VFD permitted") : (isRU ? "ЧРП заблокирован" : "VFD blocked"),
+                            systemImage: vfd.isPermitted ? "checkmark.circle.fill" : "xmark.octagon.fill"
+                        )
+                        .foregroundStyle(vfd.isPermitted ? .green : .red)
+                        .font(.subheadline.weight(.semibold))
+                        ForEach(vfd.blockers, id: \.self) { b in
+                            Text("• \(b)").font(.caption2).foregroundStyle(.red)
+                        }
+                        ForEach(vfd.warnings, id: \.self) { w in
+                            Text("• \(w)").font(.caption2).foregroundStyle(.orange)
+                        }
+                    }
+                }
+
+                if let oil = rulesOilResult {
+                    VStack(alignment: .leading, spacing: 3) {
+                        LabeledContent(isRU ? "Реком. масло" : "Recommended Oil", value: oil.recommendedOil)
+                            .font(.subheadline.weight(.semibold))
+                        if let alt = oil.alternativeOil {
+                            LabeledContent(isRU ? "Альтернатива" : "Alternative", value: alt)
+                                .font(.caption)
+                        }
+                        Text("src: \(oil.sourceId) p.\(oil.page.map(String.init) ?? "?")")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                Text(isRU ? "bitzer_operating_rules.json не загружен." : "bitzer_operating_rules.json is not loaded.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

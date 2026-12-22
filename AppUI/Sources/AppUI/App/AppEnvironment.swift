@@ -69,6 +69,7 @@ public final class AppEnvironment {
     public var bitzerCatalogBundle: VerifiedBitzerCatalogBundle?
     public var compressorQueryService: CompressorCatalogQueryService?
     public var bitzerR410AEvaluator: BitzerRatingGridEvaluator?
+    public var bitzerRulesLoader: BitzerOperatingRulesLoader?
     public var catalogManifest: CatalogBundleManifest?
     public var pue7CablesDataset: PUE7CopperCableDataset?
     public var rfClimateDataset: RFClimateStationsDataset?
@@ -150,6 +151,17 @@ public final class AppEnvironment {
             }
         } else {
             loadErrors.append("Missing one or more bundled BITZER catalog JSON resources.")
+        }
+
+        // 3b. Load verified BITZER operating rules (VFD/FI windows & oil selection).
+        if let rulesURL = resourceBundle.url(forResource: "bitzer_operating_rules", withExtension: "json") {
+            do {
+                self.bitzerRulesLoader = try BitzerOperatingRulesLoader(fileURL: rulesURL)
+            } catch {
+                loadErrors.append("bitzer_operating_rules.json: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing bundled resource: bitzer_operating_rules.json")
         }
 
         // 4. Load CatalogBundleManifest (real version, channel, SHA-256).
