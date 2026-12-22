@@ -18,6 +18,9 @@ jobs:
       - name: Run Swift package test suite
         run: swift test
 
+      - name: Run release preflight check
+        run: python3 scripts/preflight_release_check.py
+
       - name: Validate JSON schemas and verified dataset envelopes
         run: python3 tools/catalog-etl/validate_schemas.py
 
