@@ -144,6 +144,10 @@ targets:
         product: ThermoEngine
       - package: RefrigerationCore
         product: CalculationCore
+      - package: RefrigerationCore
+        product: EquipmentDatabase
+      - package: RefrigerationCore
+        product: ReportEngine
 
 schemes:
   RefrigerationToolbox:
