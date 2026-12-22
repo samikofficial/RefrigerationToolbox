@@ -2,7 +2,9 @@
 import CalculationCore
 import CoreUnits
 import Entitlements
+import EquipmentDatabase
 import Foundation
+import ReportEngine
 import SwiftUI
 import ThermoEngine
 import XCTest
@@ -126,6 +128,60 @@ final class AppUIViewModelTests: XCTestCase {
         XCTAssertEqual(resFree.trace.blockers, resPro.trace.blockers)
         XCTAssertEqual(resFree.trace.assumptions, resPro.trace.assumptions)
         XCTAssertEqual(resFree.trace.sources, resPro.trace.sources)
+    }
+
+    func testEngineeringFormattingExplicitUnitsAndPowerSuffixes() throws {
+        let pAbs = Pressure.absolute(try AbsolutePressure.bar(5.0))
+        XCTAssertTrue(
+            EngineeringFormatting.pressure(pAbs, preferredScale: .absoluteBar, atmosphericReference: .standardSeaLevel, language: .en)
+                .contains("bar(a)")
+        )
+        XCTAssertTrue(
+            EngineeringFormatting.pressure(pAbs, preferredScale: .gaugeBar, atmosphericReference: .standardSeaLevel, language: .en)
+                .contains("bar(g)")
+        )
+        XCTAssertTrue(EngineeringFormatting.thermalPower(try ThermalPower.kW(10.0), language: .en).contains("kW (th)"))
+        XCTAssertTrue(EngineeringFormatting.electricalPower(try ElectricalPower.kW(3.5), language: .en).contains("kW (el)"))
+        XCTAssertTrue(EngineeringFormatting.mechanicalPower(try MechanicalPower.kW(3.2), language: .en).contains("kW (mech)"))
+    }
+
+    func testEquipmentSearchIndexFindsVerifiedCompressorAndFluid() throws {
+        let comp = try CompressorRecord(
+            compressorId: "bitzer_ecoline_4fdc_5y_m1",
+            manufacturer: .bitzer,
+            series: "ECOLINE",
+            model: "4FDC-5Y",
+            compressorType: .reciprocatingSemihermetic,
+            motorVersion: .m1,
+            sourceId: "bitzer-kp-101-rus"
+        )
+        let index = EquipmentSearchIndex(compressors: [comp])
+        let hits = index.search(query: "4FDC", categories: [.compressor], limit: 10)
+        XCTAssertEqual(hits.count, 1)
+        XCTAssertEqual(hits.first?.sourceId, "bitzer-kp-101-rus")
+    }
+
+    func testPHDiagramSVGExporterProducesNonEmptyVectorSVG() throws {
+        guard let url = Bundle.main.url(forResource: "thermo_saturation_tables_v1", withExtension: "json") else {
+            return // Skip gracefully when running test target without copied app resources
+        }
+        let backend = try TabulatedCoolPropBackend(fileURL: url)
+        let dome = try PHCurveGenerator.generateDome(refrigerant: .R448A, thermo: backend, sampleCount: 20)
+        let input = M01CycleInput(
+            mode: .fast,
+            refrigerant: .R448A,
+            evaporationSpec: .temperature(try Temperature.celsius(-10.0), reference: .dewPoint),
+            condensationSpec: .temperature(try Temperature.celsius(40.0), reference: .dewPoint),
+            usefulSuperheat: try TemperatureDelta.kelvinDelta(10.0),
+            subcooling: try TemperatureDelta.kelvinDelta(2.0),
+            targetCoolingCapacity: try ThermalPower.kW(15.0)
+        )
+        let res = M01CycleCalculator.calculate(input: input, thermo: backend)
+        let out = try XCTUnwrap(res.output)
+        let svg = try PHDiagramSVGExporter.render(dome: dome, cycle: out, title: "R448A Test")
+        XCTAssertTrue(svg.hasPrefix("<svg"))
+        XCTAssertTrue(svg.hasSuffix("</svg>"))
+        XCTAssertFalse(svg.contains("NaN"))
     }
 }
 #endif

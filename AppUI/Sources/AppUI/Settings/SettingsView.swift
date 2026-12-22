@@ -86,6 +86,14 @@ public struct SettingsView: View {
                             systemImage: "checkmark.shield"
                         )
                     }
+                    NavigationLink {
+                        EngineeringGlossaryView()
+                    } label: {
+                        Label(
+                            isRU ? "Глоссарий инженера (ГОСТ / EN)" : "Engineering Glossary (GOST / EN)",
+                            systemImage: "book.closed"
+                        )
+                    }
                 }
             }
             .navigationTitle(isRU ? "Настройки" : "Settings")
