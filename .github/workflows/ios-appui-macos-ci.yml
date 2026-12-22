@@ -33,3 +33,11 @@ jobs:
             -scheme RefrigerationToolbox \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Run iOS AppUI XCTest suite
+        run: |
+          xcodebuild test \
+            -project AppUI/RefrigerationToolbox.xcodeproj \
+            -scheme RefrigerationToolbox \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            CODE_SIGNING_ALLOWED=NO
