@@ -18,27 +18,33 @@
 
 ## 2. Фактическая проверка доступности в текущей среде Antigravity
 
-Проверка выполнена через `swarm(action: "models", all: true)` в текущей сессии `/swarm`.
+Проверка выполнена через `swarm(action: "models", all: true)` (`2026-12-22`).
 
-| Модель | Доступность | Доступные ID и уровни рассуждений | Параллелизм и назначение | Квота (на момент проверки) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Claude Opus 5.5** | **Доступна в `/swarm`** | `claude-opus-5-5-low`, `claude-opus-5-5-medium`, `claude-opus-5-5-high` | Полный параллелизм в `/swarm` (`add{model: ...}`); в обычном `invoke_subagent` по имени не выбирается | **100%** (сброс `2026-12-06T22:29:47Z`) |
-| **Claude Sonnet 5.5** | **Доступна в `/swarm`** | `claude-sonnet-5-5-low`, `claude-sonnet-5-5-medium`, `claude-sonnet-5-5-high` | Полный параллелизм в `/swarm` (`add{model: ...}`); в обычном `invoke_subagent` по имени не выбирается | **100%** (сброс `2026-12-06T22:29:47Z`) |
-| **Gemini 4 Neon** | **Доступна в `/swarm`** | `gemini-4-neon-low`, `gemini-4-neon-medium`, `gemini-4-neon-high`, `gemini-4-neon-xhigh` (и `gemini-pro-orchestrator-neon`) | Полный параллелизм в `/swarm` (`add{model: ...}`); в обычном `invoke_subagent` по имени не выбирается | **78%** (сброс `2026-12-06T19:08:09Z`) |
-| **Gemini 4 Hydrogen** | **Доступна везде** | `gemini-4-hydrogen-low`, `gemini-4-hydrogen-medium`, `gemini-4-hydrogen-high`, `gemini-4-hydrogen-xhigh` | Доступна в `/swarm` и активна в текущей сессии (`Medium`), поддерживается в `invoke_subagent` через `inherit` | **78%** (сброс `2026-12-06T19:08:09Z`) |
+| Модель | Доступность | Доступные ID и уровни рассуждений | Квота (на момент проверки) |
+| :--- | :--- | :--- | :--- |
+| **Claude Opus 5.5** | **Доступна в `/swarm`** | `claude-opus-5-5-low`, `claude-opus-5-5-medium`, `claude-opus-5-5-high` | **100%** (сброс `2026-12-22T12:25:28Z`) |
+| **Claude Sonnet 5.5** | **Доступна в `/swarm`** | `claude-sonnet-5-5-low`, `claude-sonnet-5-5-medium`, `claude-sonnet-5-5-high` | **100%** (сброс `2026-12-22T12:25:28Z`) |
+| **Gemini Carbon** | **Доступна в `/swarm`** | `gemini-4-carbon-low`, `gemini-4-carbon-medium`, `gemini-4-carbon-high` (и `gemini-pro-orchestrator`) | **100%** (сброс `2026-12-22T12:25:28Z`) |
+| **Gemini Neon** | **Доступна в `/swarm`** | `gemini-4-neon-low`, `gemini-4-neon-medium`, `gemini-4-neon-high`, `gemini-4-neon-xhigh` (и `gemini-pro-orchestrator-neon`) | **100%** (сброс `2026-12-22T12:25:28Z`) |
+| **Gemini Hydrogen** | **Доступна в `/swarm`** | `gemini-4-hydrogen-low`, `gemini-4-hydrogen-medium`, `gemini-4-hydrogen-high`, `gemini-4-hydrogen-xhigh` | **100%** (сброс `2026-12-22T12:25:28Z`) |
+| **Gemini Helium** | **Доступна в `/swarm`** | `gemini-helium-low`, `gemini-helium-medium`, `gemini-helium-high`, `gemini-helium-xhigh` | **100%** (сброс `2026-12-22T12:25:28Z`) |
 
 ### Важный нюанс инфраструктуры Antigravity
-1. **В режиме `/swarm`:** все 4 целевые модели (`Claude Opus 5.5`, `Claude Sonnet 5.5`, `Gemini 4 Neon`, `Gemini 4 Hydrogen`) **полностью доступны**, поддерживают нужные уровни рассуждений (`Medium`/`High`/`XHigh`) и параллельную работу на общей доске.
-2. **Вне `/swarm` (`invoke_subagent`):** инструмент `invoke_subagent` принимает только абстрактные профили `inherit`, `flash_lite`, `flash`, `pro` и не позволяет явно привязать `Claude` или `Gemini 4 Neon`. Поэтому мультимодельная связка `Claude + Gemini` реализуется именно через `/swarm`.
+1. **В режиме `/swarm`:** все перечисленные модели полностью доступны, поддерживают переключение уровня рассуждений (`low`/`medium`/`high`) на лету без потери контекста (`swarm{action: "model"}`).
+2. **Вне `/swarm` (`invoke_subagent`):** инструмент принимает только абстрактные профили `inherit`, `flash_lite`, `flash`, `pro` и не позволяет явно привязать `Claude` или конкретную модель `Gemini`. Поэтому мультимодельная связка `Claude + Gemini` реализуется именно через `/swarm`.
 
 ---
 
-## 3. Утверждённая гибридная схема назначения в `/swarm`
+## 3. Экономичная схема назначения в `/swarm` (`low` / `medium` по умолчанию, `high` по требованию)
 
-| Роль | Модель в `/swarm` | Режим workspace |
-| :--- | :--- | :--- |
-| **Coordinator / Orchestrator** | `gemini-pro-orchestrator-neon` | Основной |
-| **Chief Architect** (`architect`) | `claude-opus-5-5-high` | `inherit` |
-| **Core Developer** (`core-dev`) | `claude-sonnet-5-5-medium` | `share` |
-| **Independent Auditor** (`auditor`) | `gemini-4-neon-high` | `inherit` |
-| **UI Developer** (`ui-dev`) | `gemini-4-hydrogen-medium` | `share` |
+> **Принцип экономии токенов (обновлено `2026-12-22`):** по умолчанию ни один рабочий агент не сидит постоянно на `high`. Повышение до `high` включается точечно только на одну сложную задачу и сразу откатывается обратно на `medium`/`low`.
+
+| Роль | Базовая модель в `/swarm` | Когда временно поднимать на `high` | Режим workspace |
+| :--- | :--- | :--- | :--- |
+| **Coordinator / Orchestrator** | `gemini-pro-orchestrator-neon` (или `medium` при перерасходе) | — (планирование крупного этапа) | Основной |
+| **Chief Architect** (`architect`) | `claude-opus-5-5-medium` | `claude-opus-5-5-high` — новая архитектура, сложная термодинамика / баги в 3+ файлах | `inherit` |
+| **Core Developer** (`core-dev`) | `claude-sonnet-5-5-medium` (`low` для правок/переименований/простых тестов) | `claude-sonnet-5-5-high` — редкий сложный баг с гонками/численной неустойчивостью | `share` |
+| **Independent Auditor** (`auditor`) | `gemini-4-neon-medium` | `gemini-4-neon-high` (или `gemini-4-carbon-medium/high` на финальный релиз безопасности) | `inherit` |
+| **UI Developer** (`ui-dev`) | `gemini-helium-medium` | `gemini-4-neon-medium` — если нужно отладить сложную привязку SwiftUI/графиков | `share` |
+| **Search / Research / Docs** (`rev-eng`) | `gemini-helium-low` | `gemini-helium-medium` — написание Python ETL / парсеров, `neon-medium` — глубокий синтез | `inherit` |
+| **Monitor** (`monitor`) | `gemini-helium-low` | Никогда (только проверка зависаний доски) | `inherit` |
