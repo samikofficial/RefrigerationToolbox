@@ -249,6 +249,14 @@ public enum HTMLReportExporter {
             html.append("</section>")
         }
 
+        if let phSVG = document.embeddedPHDiagramSVG,
+           (try? ReportDocumentBuilder.validateSafeSVG(phSVG)) != nil
+        {
+            html.append("<section class=\"ph-diagram\"><h2>\(isRU ? "Диаграмма lg p - h" : "lg p - h Diagram")</h2>")
+            html.append(phSVG)
+            html.append("</section>")
+        }
+
         if !document.billOfMaterials.isEmpty {
             html.append("<h2>\(isRU ? "Спецификация (BOM)" : "Bill of Materials")</h2>")
             html.append("<table><tr><th>#</th><th>Module</th><th>Name</th><th>Spec</th><th>Qty</th><th>Source</th></tr>")

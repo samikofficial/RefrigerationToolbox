@@ -79,4 +79,67 @@ final class PHDiagramSVGExporterTests: XCTestCase {
             }
         }
     }
+
+    func testEndToEndEmbedsPHSVGInHTMLReportAndRejectsScriptInjection() throws {
+        let thermo = try TabulatedCoolPropBackend(fileURL: saturationTableURL)
+        let dome = try PHCurveGenerator.generateDome(refrigerant: .R448A, thermo: thermo, sampleCount: 24)
+        let m01Res = M01CycleCalculator.calculate(
+            input: M01CycleInput(
+                mode: .fast,
+                refrigerant: .R448A,
+                evaporationSpec: .temperature(try .celsius(-10.0), reference: .dewPoint),
+                condensationSpec: .temperature(try .celsius(42.0), reference: .dewPoint),
+                usefulSuperheat: try .kelvinDelta(7.0),
+                subcooling: try .kelvinDelta(3.0)
+            ),
+            thermo: thermo
+        )
+        let cycle = try XCTUnwrap(m01Res.output)
+        let phSVG = try PHDiagramSVGExporter.render(dome: dome, cycle: cycle)
+        let section = try ReportSectionAdapter.adaptM01(
+            m01Res,
+            title: "R448A Cycle",
+            runId: "m01-svg-run",
+            atmosphericReference: .standardSeaLevel
+        )
+
+        let bundle = ReportSourceBundle(
+            projectId: "svg-proj",
+            projectName: "R448A Report with SVG",
+            generatedAtISO: "2026-12-22T18:30:00.000Z",
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            requestedKind: .draft,
+            language: .ru,
+            sections: [section],
+            embeddedPHDiagramSVG: phSVG
+        )
+        let doc1 = try ReportDocumentBuilder.build(from: bundle)
+        let doc2 = try ReportDocumentBuilder.build(from: bundle)
+        XCTAssertEqual(doc1.integrity.documentSHA256, doc2.integrity.documentSHA256)
+        XCTAssertEqual(doc1.embeddedPHDiagramSVG, phSVG)
+
+        let html = String(decoding: HTMLReportExporter.export(doc1), as: UTF8.self)
+        XCTAssertTrue(html.contains("class=\"ph-diagram\""))
+        XCTAssertTrue(html.contains("<svg "))
+        XCTAssertTrue(html.contains("bar(g)"))
+
+        // Injecting <script> into embeddedPHDiagramSVG MUST fail closed
+        let unsafeBundle = ReportSourceBundle(
+            projectId: "svg-proj",
+            projectName: "Unsafe",
+            generatedAtISO: "2026-12-22T18:30:00.000Z",
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            requestedKind: .draft,
+            language: .ru,
+            sections: [section],
+            embeddedPHDiagramSVG: "<svg><script>alert(1)</script></svg>"
+        )
+        XCTAssertThrowsError(try ReportDocumentBuilder.build(from: unsafeBundle)) { error in
+            guard case ReportValidationError.unsafeEmbeddedSVG = error else {
+                return XCTFail("Expected unsafeEmbeddedSVG, got \(error)")
+            }
+        }
+    }
 }

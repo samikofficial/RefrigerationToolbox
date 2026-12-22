@@ -429,6 +429,7 @@ public struct EngineeringReportDocument: Sendable, Hashable, Codable {
     public let diagnosticsRegister: [ReportDiagnosticEntry]
     public let sourcesRegister: [ReportSourceEntry]
     public let billOfMaterials: [M10BOMItem]
+    public let embeddedPHDiagramSVG: String?
     public let integrity: ReportIntegrity
 
     public init(
@@ -441,6 +442,7 @@ public struct EngineeringReportDocument: Sendable, Hashable, Codable {
         diagnosticsRegister: [ReportDiagnosticEntry],
         sourcesRegister: [ReportSourceEntry],
         billOfMaterials: [M10BOMItem],
+        embeddedPHDiagramSVG: String? = nil,
         integrity: ReportIntegrity
     ) {
         self.documentFormatVersion = documentFormatVersion
@@ -452,6 +454,7 @@ public struct EngineeringReportDocument: Sendable, Hashable, Codable {
         self.diagnosticsRegister = diagnosticsRegister
         self.sourcesRegister = sourcesRegister
         self.billOfMaterials = billOfMaterials
+        self.embeddedPHDiagramSVG = embeddedPHDiagramSVG
         self.integrity = integrity
     }
 }

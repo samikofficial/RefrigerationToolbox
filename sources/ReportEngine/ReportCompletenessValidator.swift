@@ -69,6 +69,7 @@ public struct ReportSourceBundle: Sendable, Hashable {
     public let missingModules: [ModuleID]
     public let billOfMaterials: [M10BOMItem]
     public let additionalSources: [ReportSourceEntry]
+    public let embeddedPHDiagramSVG: String?
 
     public init(
         projectId: String?,
@@ -82,7 +83,8 @@ public struct ReportSourceBundle: Sendable, Hashable {
         sections: [ReportSourceSection],
         missingModules: [ModuleID] = [],
         billOfMaterials: [M10BOMItem] = [],
-        additionalSources: [ReportSourceEntry] = []
+        additionalSources: [ReportSourceEntry] = [],
+        embeddedPHDiagramSVG: String? = nil
     ) {
         self.projectId = projectId
         self.projectName = projectName
@@ -96,6 +98,7 @@ public struct ReportSourceBundle: Sendable, Hashable {
         self.missingModules = missingModules
         self.billOfMaterials = billOfMaterials
         self.additionalSources = additionalSources
+        self.embeddedPHDiagramSVG = embeddedPHDiagramSVG
     }
 }
 
@@ -111,6 +114,7 @@ public enum ReportValidationError: Error, Sendable, Equatable, LocalizedError {
     case documentIntegrityMismatch(expected: String, actual: String)
     case runIntegrityMismatch(sectionId: String)
     case finalReportViolatesInvariants(reasons: [String])
+    case unsafeEmbeddedSVG(String)
 
     public var errorDescription: String? {
         switch self {
@@ -132,6 +136,8 @@ public enum ReportValidationError: Error, Sendable, Equatable, LocalizedError {
             return "RV-06 violated: section '\(sectionId)' missing matching runId/runResultDigest in integrity map."
         case .finalReportViolatesInvariants(let reasons):
             return "RV-05 violated: final report cannot be certified: \(reasons.joined(separator: "; "))."
+        case .unsafeEmbeddedSVG(let detail):
+            return "Unsafe embedded SVG rejected: \(detail)"
         }
     }
 }
@@ -307,6 +313,8 @@ public enum ReportDocumentBuilder {
             draftWatermark: watermark
         )
 
+        let validatedSVG = try bundle.embeddedPHDiagramSVG.map { try validateSafeSVG($0) }
+
         let unsignedShell = UnsignedReportPayload(
             documentFormatVersion: 1,
             reportKind: effectiveKind,
@@ -316,7 +324,8 @@ public enum ReportDocumentBuilder {
             assumptionsRegister: assumptionsRegister,
             diagnosticsRegister: diagnosticsRegister,
             sourcesRegister: sourcesRegister,
-            billOfMaterials: bundle.billOfMaterials
+            billOfMaterials: bundle.billOfMaterials,
+            embeddedPHDiagramSVG: validatedSVG
         )
         let docSHA256 = try CanonicalJSON.digest(unsignedShell)
 
@@ -330,6 +339,7 @@ public enum ReportDocumentBuilder {
             diagnosticsRegister: diagnosticsRegister,
             sourcesRegister: sourcesRegister,
             billOfMaterials: bundle.billOfMaterials,
+            embeddedPHDiagramSVG: validatedSVG,
             integrity: ReportIntegrity(
                 documentSHA256: docSHA256,
                 runResultDigests: runDigests,
@@ -434,6 +444,10 @@ public enum ReportDocumentBuilder {
             }
         }
 
+        if let svg = document.embeddedPHDiagramSVG {
+            _ = try validateSafeSVG(svg)
+        }
+
         let unsignedShell = UnsignedReportPayload(
             documentFormatVersion: document.documentFormatVersion,
             reportKind: document.reportKind,
@@ -443,7 +457,8 @@ public enum ReportDocumentBuilder {
             assumptionsRegister: document.assumptionsRegister,
             diagnosticsRegister: document.diagnosticsRegister,
             sourcesRegister: document.sourcesRegister,
-            billOfMaterials: document.billOfMaterials
+            billOfMaterials: document.billOfMaterials,
+            embeddedPHDiagramSVG: document.embeddedPHDiagramSVG
         )
         let recomputedDocSHA256 = try CanonicalJSON.digest(unsignedShell)
         if recomputedDocSHA256 != document.integrity.documentSHA256 {
@@ -452,6 +467,20 @@ public enum ReportDocumentBuilder {
                 actual: document.integrity.documentSHA256
             )
         }
+    }
+
+    /// Strict inline SVG safety check: must be `<svg>...</svg>` with zero script/event-handler injection.
+    public static func validateSafeSVG(_ rawSVG: String) throws -> String {
+        let trimmed = rawSVG.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmed.lowercased()
+        guard lower.hasPrefix("<svg") && lower.hasSuffix("</svg>") else {
+            throw ReportValidationError.unsafeEmbeddedSVG("Embedded SVG must start with '<svg' and end with '</svg>'.")
+        }
+        let forbiddenTokens = ["<script", "javascript:", "onerror=", "onload=", "onclick="]
+        for token in forbiddenTokens where lower.contains(token) {
+            throw ReportValidationError.unsafeEmbeddedSVG("Forbidden token '\(token)' found in embedded SVG.")
+        }
+        return trimmed
     }
 
     private struct UnsignedReportPayload: Encodable {
@@ -464,5 +493,6 @@ public enum ReportDocumentBuilder {
         let diagnosticsRegister: [ReportDiagnosticEntry]
         let sourcesRegister: [ReportSourceEntry]
         let billOfMaterials: [M10BOMItem]
+        let embeddedPHDiagramSVG: String?
     }
 }
