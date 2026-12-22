@@ -12,7 +12,7 @@
 - **`PRAGMA integrity_check`:** `ok`
 - **`PRAGMA foreign_key_check`:** `0 errors`
 - **PDF Originals Hashed (`sources/manifest.json`):** `4`
-- **Swift Test Files (`Tests/`):** `25`
+- **Swift Test Files (`Tests/`):** `28`
 
 | SQLite Table | Row Count |
 |---|---|
@@ -96,10 +96,12 @@
 - `Tests/CalculationCoreTests/EndToEndPlantIntegrationTests.swift`
 - `Tests/CalculationCoreTests/M03BitzerRealGridTests.swift`
 - `Tests/CalculationCoreTests/M13BitzerElectricalAdapterTests.swift`
+- `Tests/CalculationCoreTests/PlantWorkflowOrchestratorTests.swift`
 - `Tests/CanonicalCodingTests/CanonicalCodingTests.swift`
 - `Tests/CatalogUpdateTests/CatalogManifestLiveValidationTests.swift`
 - `Tests/CatalogUpdateTests/CatalogUpdateTests.swift`
 - `Tests/CoreUnitsTests/CoreUnitsTests.swift`
+- `Tests/EquipmentDatabaseTests/BitzerOperatingRulesLoaderTests.swift`
 - `Tests/EquipmentDatabaseTests/BitzerRatingGridEvaluatorTests.swift`
 - `Tests/EquipmentDatabaseTests/EquipmentDatabaseTests.swift`
 - `Tests/EquipmentDatabaseTests/NormativeReferenceLoadersTests.swift`
@@ -111,4 +113,5 @@
 - `Tests/ReportEngineTests/ReportEngineTests.swift`
 - `Tests/ThermoEngineTests/CoolPropBridgeFactoryTests.swift`
 - `Tests/ThermoEngineTests/CoolPropGoldenTests.swift`
+- `Tests/ThermoEngineTests/PHCurveGeneratorTests.swift`
 - `Tests/ThermoEngineTests/ThermoEngineTests.swift`
