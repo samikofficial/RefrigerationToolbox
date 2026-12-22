@@ -19,3 +19,9 @@ sources/originals/*
 !sources/originals/README.md
 research/rea/raw/
 # sources/extracted/  # Раскомментировать, если выгрузки станут слишком большими для Git
+
+# Private signing keys & secrets (never commit!)
+*.pem
+*.key
+*.p8
+*.p12
