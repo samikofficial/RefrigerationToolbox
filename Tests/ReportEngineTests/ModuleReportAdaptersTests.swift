@@ -1,0 +1,155 @@
+import CalculationCore
+import CoreUnits
+import Foundation
+import ReportEngine
+import ThermoEngine
+import XCTest
+
+final class ModuleReportAdaptersTests: XCTestCase {
+
+    private func loadRealCoolProp() throws -> TabulatedCoolPropBackend {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("data/verified/thermo_saturation_tables_v1.json")
+        return try TabulatedCoolPropBackend(fileURL: url)
+    }
+
+    func testM01M11M12M13AdaptersAndFullReportExportRoundTrip() throws {
+        let thermo = try loadRealCoolProp()
+
+        // M01 fast mode (preserves explicit assumptions + statePoints)
+        let m01Res = M01CycleCalculator.calculate(
+            input: M01CycleInput(
+                mode: .fast,
+                refrigerant: .R448A,
+                evaporationSpec: .temperature(try .celsius(-10.0), reference: .dewPoint),
+                condensationSpec: .temperature(try .celsius(45.0), reference: .dewPoint),
+                usefulSuperheat: try TemperatureDelta.kelvinDelta(10.0),
+                subcooling: try TemperatureDelta.kelvinDelta(2.0),
+                targetCoolingCapacity: try ThermalPower.kW(15.0)
+            ),
+            thermo: thermo
+        )
+        let m01Sec = try ReportSectionAdapter.adaptM01(m01Res)
+        XCTAssertEqual(m01Sec.moduleId, .m01)
+        XCTAssertEqual(m01Sec.statePoints.count, 5)
+        XCTAssertTrue(m01Sec.typedResults.contains { $0.key == "cop_theo" && $0.typedValue != nil })
+        XCTAssertFalse(m01Sec.trace.assumptions.isEmpty)
+        XCTAssertEqual(m01Sec.runResultDigest.count, 64)
+
+        // M11 P/T
+        let m11Res = M11RefrigerantPTCalculator().calculate(
+            input: M11Input(
+                mode: .fast,
+                refrigerant: .R448A,
+                operation: .pressureFromTemperature(temperature: try .celsius(0.0), reference: .dewPoint)
+            ),
+            thermo: thermo
+        )
+        let m11Sec = try ReportSectionAdapter.adaptM11(m11Res)
+        XCTAssertEqual(m11Sec.moduleId, .m11)
+        XCTAssertTrue(m11Sec.typedResults.contains { $0.key == "glide" })
+
+        // M12 Product freezing
+        let beef = M12VerifiedProductProperties(
+            productId: "beef",
+            name: "Beef",
+            cpAboveFreezing: try SpecificHeatCapacity(value: 3.5, unit: .kilojoulePerKgK),
+            cpBelowFreezing: try SpecificHeatCapacity(value: 1.9, unit: .kilojoulePerKgK),
+            latentHeatOfFreezing: try Enthalpy(value: 250.0, unit: .kilojoulePerKg),
+            freezingTemp: try .celsius(-1.0),
+            sourceCitation: SourceCitation(sourceId: "ashrae-test", documentCode: "ASHRAE Table 3")
+        )
+        let m12Res = M12ProductCoolingFreezingCalculator().calculate(
+            input: M12Input(
+                mode: .fast,
+                product: .verified(beef),
+                batchMass: try Mass.kg(500.0),
+                initialProductTemp: try .celsius(15.0),
+                targetProductTemp: try .celsius(-18.0),
+                processDuration: try TimeDuration.hours(10.0),
+                chamberAirTemp: try .celsius(-25.0)
+            )
+        )
+        let m12Sec = try ReportSectionAdapter.adaptM12(m12Res)
+        XCTAssertEqual(m12Sec.moduleId, .m12)
+        XCTAssertTrue(m12Sec.typedResults.contains { $0.key == "q_total_energy" })
+
+        // M13 Electrical
+        let m13Res = M13ElectricalAndAutomationCalculator().calculate(
+            input: M13Input(
+                mode: .fast,
+                supply: M13SupplySpec(
+                    phaseCount: .threePhase,
+                    motorNominalVoltage: try Voltage.volts(400.0),
+                    gridVoltage: try Voltage.volts(400.0),
+                    supplyFrequency: try Frequency.hz(50.0)
+                ),
+                loads: [
+                    M13ElectricalLoadItem(
+                        id: "comp-1",
+                        category: .compressor,
+                        maxOperatingCurrentMRA: try ElectricCurrent.amperes(18.0)
+                    )
+                ]
+            )
+        )
+        let m13Sec = try ReportSectionAdapter.adaptM13(m13Res)
+        XCTAssertEqual(m13Sec.moduleId, .m13)
+        XCTAssertTrue(m13Sec.typedResults.contains { $0.key == "total_running_current" })
+
+        // Build full EngineeringReportDocument & export JSON / HTML / CSV
+        let bundle = ReportSourceBundle(
+            projectId: "proj-adapters",
+            projectName: "Adapters Smoke Test",
+            generatedAtISO: "2026-12-22T12:00:00Z",
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            requestedKind: .draft,
+            language: .ru,
+            sections: [m01Sec, m11Sec, m12Sec, m13Sec]
+        )
+        let doc = try ReportDocumentBuilder.build(from: bundle)
+        XCTAssertEqual(doc.reportKind, .draft)
+        XCTAssertEqual(doc.integrity.documentSHA256.count, 64)
+
+        let jsonBytes = try CanonicalJSONReportExporter.export(doc)
+        let html = String(decoding: HTMLReportExporter.export(doc), as: UTF8.self)
+        let csv = String(decoding: CSVBOMExporter.export(items: [], dialect: .excelRU), as: UTF8.self)
+        XCTAssertFalse(jsonBytes.isEmpty)
+        XCTAssertTrue(html.contains("M01"))
+        XCTAssertTrue(html.contains("M13"))
+        XCTAssertTrue(csv.hasPrefix("\u{FEFF}"))
+    }
+
+    func testBlockedResultProducesEmptyTypedResultsAndStatePoints() throws {
+        let m12Blocked = M12ProductCoolingFreezingCalculator().calculate(
+            input: M12Input(
+                mode: .fast,
+                product: .verified(
+                    M12VerifiedProductProperties(
+                        productId: "apple",
+                        name: "Apple",
+                        cpAboveFreezing: try SpecificHeatCapacity(value: 3.6, unit: .kilojoulePerKgK),
+                        latentHeatOfFreezing: try Enthalpy(value: 280.0, unit: .kilojoulePerKg),
+                        freezingTemp: try .celsius(-1.5),
+                        sourceCitation: SourceCitation(sourceId: "ashrae-test", documentCode: "ASHRAE Table 3")
+                    )
+                ),
+                batchMass: try Mass.kg(100.0),
+                initialProductTemp: try .celsius(15.0),
+                targetProductTemp: try .celsius(-2.0), // 2nd Law violation < chamberAirTemp
+                processDuration: try TimeDuration.hours(5.0),
+                chamberAirTemp: try .celsius(2.0)
+            )
+        )
+        XCTAssertEqual(m12Blocked.status, .blocked)
+        let sec = try ReportSectionAdapter.adaptM12(m12Blocked)
+        XCTAssertEqual(sec.status, .blocked)
+        XCTAssertTrue(sec.typedResults.isEmpty)
+        XCTAssertTrue(sec.statePoints.isEmpty)
+        XCTAssertFalse(sec.trace.blockers.isEmpty)
+    }
+}
