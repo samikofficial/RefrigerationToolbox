@@ -75,6 +75,7 @@ public final class AppEnvironment {
     public var rfClimateDataset: RFClimateStationsDataset?
     public var foodPropertiesDataset: FoodThermalPropertiesDataset?
     public var rmrsMarineLimitsDataset: RMRSMarineLimitsDataset?
+    public var searchIndex: EquipmentSearchIndex = EquipmentSearchIndex()
     public var dataLoadErrors: [String] = []
 
     public var unitPreferences: UnitDisplayPreferences
@@ -228,6 +229,13 @@ public final class AppEnvironment {
             loadErrors.append("Missing bundled resource: rmrs_marine_limits_v1.json")
         }
 
+        self.searchIndex = EquipmentSearchIndex(
+            compressors: (self.bitzerCatalogBundle?.ecolineV1Compressors ?? []) + (self.bitzerCatalogBundle?.screwV1Compressors ?? []),
+            secondaryFluids: self.secondaryFluidCatalog?.tables ?? [],
+            climateStations: self.rfClimateDataset,
+            foodProducts: self.foodPropertiesDataset,
+            pue7Cables: self.pue7CablesDataset
+        )
         self.dataLoadErrors = loadErrors
 
         let defaultPointer = resolvedPointer ?? ActiveCatalogPointer(

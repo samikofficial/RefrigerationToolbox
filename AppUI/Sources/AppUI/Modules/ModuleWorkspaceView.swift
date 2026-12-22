@@ -601,6 +601,28 @@ public enum ModuleReportAdapterBridge {
         case .m15(let r): return try ReportSectionAdapter.adaptM15(r)
         }
     }
+
+    @MainActor
+    public static func makeEmbeddedPHSVG(
+        from payloads: [ModuleCalculatedPayload],
+        env: AppEnvironment
+    ) -> String? {
+        guard let tabulated = env.thermo as? TabulatedCoolPropBackend else { return nil }
+        for payload in payloads {
+            if case .m01(let res) = payload, res.status != .blocked, let out = res.output {
+                guard let dome = try? PHCurveGenerator.generateDome(refrigerant: out.refrigerant, thermo: tabulated, sampleCount: 40) else {
+                    return nil
+                }
+                return try? PHDiagramSVGExporter.render(
+                    dome: dome,
+                    cycle: out,
+                    atmosphericReference: env.unitPreferences.atmosphericReference,
+                    title: "\(out.refrigerant.rawValue) lg p-h"
+                )
+            }
+        }
+        return nil
+    }
 }
 
 /// Sheet exporting a single module calculation via `ReportSectionAdapter` -> `ReportEngine` (`PDF` / `JSON` / `HTML`).
@@ -637,7 +659,8 @@ public struct ModuleReportShareSheet: View {
                            ),
                            requestedKind: .draft,
                            language: env.unitPreferences.language,
-                           sections: [section]
+                           sections: [section],
+                           embeddedPHDiagramSVG: ModuleReportAdapterBridge.makeEmbeddedPHSVG(from: [payload], env: env)
                        )
                    ) {
                     Section(isRU ? "Отчёт модуля (ReportEngine)" : "Module Report (ReportEngine)") {

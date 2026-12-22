@@ -313,7 +313,8 @@ public final class ProjectWorkspaceViewModel {
             ),
             requestedKind: kind,
             language: env.unitPreferences.language,
-            sections: sections
+            sections: sections,
+            embeddedPHDiagramSVG: ModuleReportAdapterBridge.makeEmbeddedPHSVG(from: cachedModulePayloads, env: env)
         )
         return try ReportDocumentBuilder.build(from: bundle)
     }
