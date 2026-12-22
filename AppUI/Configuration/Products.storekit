@@ -1,0 +1,110 @@
+{
+  "identifier": "D4A9C100-7B3E-4E11-A123-000000000001",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "199.99",
+      "familyShareable": false,
+      "internalID": "RT_PRO_LIFETIME",
+      "localizations": [
+        {
+          "description": "Permanent unlock for unlimited projects, M10 BOM, and branded Final PDF reports. All calculations remain free.",
+          "displayName": "Refrigeration Toolbox Pro (Lifetime)",
+          "locale": "en_US"
+        },
+        {
+          "description": "Бессрочный доступ: безлимитные проекты, спецификация M10 BOM и финальные PDF-отчёты на бланке. Все расчёты всегда бесплатны.",
+          "displayName": "Refrigeration Toolbox Pro (Навсегда)",
+          "locale": "ru"
+        }
+      ],
+      "productID": "com.refrigerationtoolbox.app.pro.lifetime",
+      "referenceName": "Pro Lifetime",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "1000000001",
+    "_developerTeamID": "TEAMID0001",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "RT_PRO_GROUP",
+      "localizations": [
+        {
+          "description": "Refrigeration Toolbox Pro Subscriptions",
+          "displayName": "Pro Access",
+          "locale": "en_US"
+        },
+        {
+          "description": "Подписки Refrigeration Toolbox Pro",
+          "displayName": "Доступ Pro",
+          "locale": "ru"
+        }
+      ],
+      "name": "RefrigerationToolboxPro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "RT_PRO_MONTHLY",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Monthly Pro unlock for unlimited projects and branded Final PDF reports.",
+              "displayName": "Pro Monthly",
+              "locale": "en_US"
+            },
+            {
+              "description": "Ежемесячная подписка Pro: безлимитные проекты и финальные PDF-отчёты.",
+              "displayName": "Pro Месяц",
+              "locale": "ru"
+            }
+          ],
+          "productID": "com.refrigerationtoolbox.app.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Pro Monthly",
+          "subscriptionGroupID": "RT_PRO_GROUP",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "79.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "RT_PRO_YEARLY",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Annual Pro unlock for unlimited projects and branded Final PDF reports.",
+              "displayName": "Pro Yearly",
+              "locale": "en_US"
+            },
+            {
+              "description": "Годовая подписка Pro: безлимитные проекты и финальные PDF-отчёты.",
+              "displayName": "Pro Год",
+              "locale": "ru"
+            }
+          ],
+          "productID": "com.refrigerationtoolbox.app.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Pro Yearly",
+          "subscriptionGroupID": "RT_PRO_GROUP",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

@@ -1,0 +1,131 @@
+#if canImport(SwiftUI) && canImport(XCTest)
+import CalculationCore
+import CoreUnits
+import Entitlements
+import Foundation
+import SwiftUI
+import ThermoEngine
+import XCTest
+@testable import RefrigerationToolbox
+
+@MainActor
+final class AppUIViewModelTests: XCTestCase {
+
+    func testAppEnvironmentPreviewInitializesCleanlyWithDefaultFreeTier() async {
+        let env = AppEnvironment.makePreview()
+        XCTAssertEqual(env.activeTier, .free)
+        XCTAssertEqual(env.unitPreferences.pressureScale, .gaugeBar)
+        XCTAssertEqual(env.unitPreferences.language, .ru)
+        await env.bootstrap()
+        XCTAssertEqual(env.activeTier, .free)
+    }
+
+    func testFastModeRecordsAssumptionsAndDetailedModeBlocksMissingConductivity() throws {
+        let env = AppEnvironment.makePreview()
+        let vm = ModuleWorkspaceViewModel(activeModule: .m02)
+        vm.mode = .fast
+        vm.insulationConductivityText = ""
+
+        let fastInput = M02ColdRoomInput(
+            mode: .fast,
+            length: try Length.meter(6.0),
+            width: try Length.meter(4.0),
+            height: try Length.meter(3.2),
+            chamberAirTemp: try Temperature.celsius(0.0),
+            chamberRelativeHumidity: try Percentage(percent: 85.0),
+            ambientTemp: try Temperature.celsius(32.0),
+            ambientRelativeHumidity: try Percentage(percent: 60.0),
+            insulationThickness: try Length.millimeter(100.0),
+            insulationThermalConductivity: nil,
+            productDailyTurnover: try Mass.kg(1500.0),
+            storedProductMass: try Mass.kg(8000.0),
+            productIncomingTemp: try Temperature.celsius(18.0),
+            productTargetTemp: try Temperature.celsius(0.0),
+            productSpec: ProductThermalSpec(
+                name: "Chilled Meat",
+                specificHeatAboveFreezing: try SpecificHeatCapacity(value: 3.18, unit: .kilojoulePerKgK),
+                specificHeatBelowFreezing: try SpecificHeatCapacity(value: 1.72, unit: .kilojoulePerKgK),
+                latentHeatOfFusion: try Enthalpy.kJPerKg(232.0),
+                freezingPoint: try Temperature.celsius(-1.7),
+                sourceId: "gost-product-meat-v1"
+            ),
+            lightingPower: try ElectricalPower.kW(0.24),
+            evaporatorFanPower: try ElectricalPower.kW(0.60)
+        )
+        let fastResult = M02ColdRoomLoadCalculator.calculate(input: fastInput)
+        XCTAssertNotNil(fastResult.output)
+        XCTAssertFalse(fastResult.trace.assumptions.isEmpty, "Fast mode must log explicit assumptions")
+
+        let detailedInput = M02ColdRoomInput(
+            mode: .detailed,
+            length: fastInput.length,
+            width: fastInput.width,
+            height: fastInput.height,
+            chamberAirTemp: fastInput.chamberAirTemp,
+            chamberRelativeHumidity: fastInput.chamberRelativeHumidity,
+            ambientTemp: fastInput.ambientTemp,
+            ambientRelativeHumidity: fastInput.ambientRelativeHumidity,
+            insulationThickness: fastInput.insulationThickness,
+            insulationThermalConductivity: nil,
+            productDailyTurnover: fastInput.productDailyTurnover,
+            storedProductMass: fastInput.storedProductMass,
+            productIncomingTemp: fastInput.productIncomingTemp,
+            productTargetTemp: fastInput.productTargetTemp,
+            productSpec: fastInput.productSpec,
+            lightingPower: fastInput.lightingPower,
+            evaporatorFanPower: fastInput.evaporatorFanPower
+        )
+        let detailedResult = M02ColdRoomLoadCalculator.calculate(input: detailedInput)
+        XCTAssertEqual(detailedResult.status, .blocked)
+        XCTAssertNil(detailedResult.output, "Blocked result must suppress output numbers")
+        XCTAssertFalse(detailedResult.trace.blockers.isEmpty)
+
+        // Verify ViewModel zero-number guard flag matches CalculationResult
+        vm.payload = .m02(detailedResult)
+        XCTAssertEqual(vm.payload?.status, .blocked)
+        XCTAssertEqual(vm.payload?.hasOutput, false)
+        _ = env
+    }
+
+    func testENTT01EntitlementsNeverAlterCalculationCoreOutputsOrBlockers() async throws {
+        let freeStub = StubEntitlementProvider(initialTier: .free)
+        let proStub = StubEntitlementProvider(initialTier: .pro)
+
+        let freeTier = await freeStub.currentTier()
+        let proTier = await proStub.currentTier()
+        XCTAssertEqual(freeTier, .free)
+        XCTAssertEqual(proTier, .pro)
+
+        // FeatureGate controls UI-level project limits / branded PDF only
+        XCTAssertTrue(FeatureGate.canCreateProject(existingCount: 0, tier: freeTier))
+        XCTAssertFalse(FeatureGate.canCreateProject(existingCount: FeatureGate.maxFreeProjects, tier: freeTier))
+        XCTAssertTrue(FeatureGate.canCreateProject(existingCount: FeatureGate.maxFreeProjects, tier: proTier))
+        XCTAssertFalse(FeatureGate.canExportBrandedFinalPDF(tier: freeTier))
+        XCTAssertTrue(FeatureGate.canExportBrandedFinalPDF(tier: proTier))
+
+        // CalculationCore output is strictly independent of AccessTier
+        let envFree = AppEnvironment(entitlements: freeStub)
+        let envPro = AppEnvironment(entitlements: proStub)
+        await envFree.bootstrap()
+        await envPro.bootstrap()
+
+        let input = M01CycleInput(
+            mode: .fast,
+            refrigerant: .R404A,
+            evaporationSpec: .temperature(try Temperature.celsius(-10.0), reference: .dewPoint),
+            condensationSpec: .temperature(try Temperature.celsius(40.0), reference: .dewPoint),
+            usefulSuperheat: try TemperatureDelta.kelvinDelta(10.0),
+            subcooling: try TemperatureDelta.kelvinDelta(2.0),
+            targetCoolingCapacity: try ThermalPower.kW(15.0)
+        )
+        let resFree = M01CycleCalculator.calculate(input: input, thermo: envFree.thermo)
+        let resPro = M01CycleCalculator.calculate(input: input, thermo: envPro.thermo)
+
+        XCTAssertEqual(resFree.status, resPro.status)
+        XCTAssertEqual(resFree.output, resPro.output)
+        XCTAssertEqual(resFree.trace.blockers, resPro.trace.blockers)
+        XCTAssertEqual(resFree.trace.assumptions, resPro.trace.assumptions)
+        XCTAssertEqual(resFree.trace.sources, resPro.trace.sources)
+    }
+}
+#endif
