@@ -194,6 +194,15 @@ public final class TabulatedCoolPropBackend: ThermoProvider {
         )
     }
 
+    /// Exact tabulated pressure bounds `[pMin, pMax]` inside which zero-extrapolation interpolation is permitted.
+    public func tabulatedPressureBounds(for refrigerant: Refrigerant) throws -> (min: AbsolutePressure, max: AbsolutePressure) {
+        let table = try table(for: refrigerant)
+        guard let first = table.points.first, let last = table.points.last else {
+            throw ThermoError.unavailableBackend(detail: "Empty table for \(refrigerant.rawValue).")
+        }
+        return (try AbsolutePressure.pascal(first.pAbsPa), try AbsolutePressure.pascal(last.pAbsPa))
+    }
+
     public func saturationTemperatures(
         refrigerant: Refrigerant,
         at pressure: AbsolutePressure
@@ -559,14 +568,15 @@ public final class TabulatedCoolPropBackend: ThermoProvider {
         let phase: PhaseRegime
         if q <= 0.0 {
             phase = .saturatedLiquid
-            cpOpt = row.cpLiq
-            muOpt = row.muLiq
-            kOpt = row.kLiq
+            cpOpt = row.cpLiq.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
+            muOpt = row.muLiq.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
+            // Treat unphysical non-positive CoolProp transport values (e.g. R449A k_liq at -60..-56 °C) as unavailable.
+            kOpt = row.kLiq.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
         } else if q >= 1.0 {
             phase = .saturatedVapor
-            cpOpt = row.cpVap
-            muOpt = row.muVap
-            kOpt = row.kVap
+            cpOpt = row.cpVap.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
+            muOpt = row.muVap.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
+            kOpt = row.kVap.flatMap { ($0.isFinite && $0 > 0) ? $0 : nil }
         } else {
             phase = .twoPhase
             cpOpt = nil
