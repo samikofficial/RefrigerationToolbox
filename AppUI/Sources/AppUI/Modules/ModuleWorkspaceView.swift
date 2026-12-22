@@ -547,12 +547,16 @@ public enum ModuleReportAdapterBridge {
                     ReportValueRow(key: "cop_\(cand.model)", label: "COP (\(cand.model))", typedValue: .cop(cand.cop))
                 ]
             }
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let encoded = try encoder.encode(r)
+            let digest = try CanonicalJSON.digest(jsonData: encoded, excludingPaths: ResultDigestPolicy.v1ExcludedPaths)
             return ReportSourceSection(
                 sectionId: "sec-m03-grid",
                 moduleId: .m03,
                 title: "M03 — BITZER R410A Rating Grid Selection",
-                runId: "standalone-m03-grid",
-                runResultDigest: String(repeating: "0", count: 64),
+                runId: r.trace.traceId.uuidString,
+                runResultDigest: digest,
                 status: r.status,
                 trace: r.trace,
                 typedResults: rows
@@ -654,7 +658,11 @@ public struct ModuleReportShareSheet: View {
 
     private func writeTempFile(data: Data, filename: String) -> URL? {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
-        try? data.write(to: url, options: .atomic)
-        return url
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
     }
 }
