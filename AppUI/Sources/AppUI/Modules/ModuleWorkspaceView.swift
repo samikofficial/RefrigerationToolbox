@@ -89,6 +89,16 @@ public struct ModuleWorkspaceView: View {
                             systemImage: "arrow.left.arrow.right.circle.fill"
                         )
                     }
+                    if vm.activeModule == .m11 {
+                        NavigationLink {
+                            PTTableView()
+                        } label: {
+                            Label(
+                                isRU ? "Таблица P/T и полевая линейка" : "Interactive P/T Table & Ruler",
+                                systemImage: "tablecells.fill"
+                            )
+                        }
+                    }
                 }
             }
 
