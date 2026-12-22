@@ -79,6 +79,19 @@ public struct ModuleWorkspaceView: View {
             // 2. Typed Inputs
             ModuleInputViews(vm: vm)
 
+            if vm.activeModule == .m08 || vm.activeModule == .m11 {
+                Section {
+                    NavigationLink {
+                        RetrofitComparisonView()
+                    } label: {
+                        Label(
+                            isRU ? "Сравнить хладагенты и ретрофит" : "Side-by-Side Retrofit Comparison",
+                            systemImage: "arrow.left.arrow.right.circle.fill"
+                        )
+                    }
+                }
+            }
+
             // Action Button
             Section {
                 Button {
