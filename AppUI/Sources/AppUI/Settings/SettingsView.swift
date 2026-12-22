@@ -2,6 +2,7 @@ import CoreUnits
 import Entitlements
 import ReportEngine
 import SwiftUI
+import ThermoEngine
 
 /// Application settings: unit display preferences, `AtmosphericReference`, OTA catalog control,
 /// StoreKit 2 Pro status, and Core diagnostics (`04-ios-appui-architecture.md` §2).
@@ -75,12 +76,25 @@ public struct SettingsView: View {
                     LabeledContent(isRU ? "Активный каталог" : "Active Catalog", value: env.activeCatalogPointer.catalogVersion)
                     LabeledContent(isRU ? "Ядро расчётов" : "Calculation Core", value: env.coreVersion.stringValue)
                     LabeledContent("Thermo Backend", value: env.thermo.backendIdentifier)
+                    LabeledContent("Backend Kind", value: backendKindLabel(env.thermoBackendKind))
+                        .font(.caption)
                 }
             }
             .navigationTitle(isRU ? "Настройки" : "Settings")
             .sheet(isPresented: $showPaywall) {
                 ProPaywallSheet()
             }
+        }
+    }
+
+    private func backendKindLabel(_ kind: CoolPropBackendKind) -> String {
+        switch kind {
+        case .nativeCoolPropHEOS:
+            return "nativeCoolPropHEOS"
+        case .tabulatedPlanB(let version):
+            return "tabulatedPlanB (\(version))"
+        case .unavailable(let reason):
+            return "unavailable: \(reason)"
         }
     }
 }

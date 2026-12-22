@@ -77,6 +77,10 @@ targets:
       - path: ../data/verified/bitzer_r410a_rating_grid.json
       - path: ../data/verified/equipment_catalog_v1.sqlite
       - path: ../data/verified/catalog_manifest_v1.json
+      - path: ../data/verified/rf_pue7_copper_cables_v1.json
+      - path: ../data/verified/rf_sp131_climate_stations_v1.json
+      - path: ../data/verified/food_thermal_properties_v1.json
+      - path: ../data/verified/rmrs_marine_limits_v1.json
     info:
       path: Sources/AppUI/Resources/Info.plist
     settings:

@@ -268,6 +268,71 @@ public struct ModuleWorkspaceView: View {
                 }
             }
 
+        case .m03Grid(let res):
+            if let out = res.output {
+                Section(isRU ? "BITZER R410A (KP-101-2-RUS, ранжирование по COP)" : "BITZER R410A (KP-101-2-RUS, COP-ranked)") {
+                    if out.accepted.isEmpty {
+                        Text(isRU ? "Нет допустимых моделей BITZER R410A для заданной рабочей точки." : "No valid BITZER R410A candidates for the requested point.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(out.accepted, id: \.model) { cand in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text("BITZER \(cand.model) ×\(cand.parallelCount)")
+                                        .font(.headline)
+                                    Spacer()
+                                    Text(String(format: "COP %.3f", cand.cop.rawValue))
+                                        .font(.subheadline.monospacedDigit().weight(.bold))
+                                        .foregroundStyle(.green)
+                                }
+                                Text(
+                                    String(
+                                        format: "Q₀ = %.3f kW | P_el = %.3f kW (el)",
+                                        cand.totalCoolingCapacity.value(in: .kilowatt),
+                                        cand.totalPowerInput.value(in: .kilowatt)
+                                    )
+                                )
+                                .font(.caption.monospacedDigit())
+                                if let margin = cand.capacityMarginPercent {
+                                    Text(String(format: isRU ? "Запас мощности: +%.1f%%" : "Capacity margin: +%.1f%%", margin.percent))
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text("src: \(cand.ratingProvenance.sourceId) • \(cand.ratingProvenance.interpolationKind.rawValue)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                    if !out.rejected.isEmpty {
+                        DisclosureGroup(isRU ? "Отклонённые модели (\(out.rejected.count))" : "Rejected Models (\(out.rejected.count))") {
+                            ForEach(out.rejected.indices, id: \.self) { idx in
+                                let rej = out.rejected[idx]
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(rej.model) [\(rej.errorCode)]")
+                                        .font(.caption.monospaced().bold())
+                                        .foregroundStyle(.orange)
+                                    Text(rej.reason)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section(isRU ? "Рабочий конверт компрессора" : "Compressor Operating Envelope") {
+                    OperatingEnvelopeChartView(
+                        evapTempC: Double(vm.evapTempText) ?? -10,
+                        condTempC: Double(vm.condTempText) ?? 40,
+                        reference: vm.tempReference,
+                        isRU: isRU
+                    )
+                    .frame(height: 240)
+                }
+            }
+
         case .m11(let res):
             if let out = res.output {
                 Section(isRU ? "Результаты P/T и SH/SC" : "P/T & SH/SC Results") {
