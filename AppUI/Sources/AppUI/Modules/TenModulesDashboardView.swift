@@ -140,6 +140,15 @@ public struct TenModulesDashboardView: View {
                         }
                     }
                     .padding(.vertical, 4)
+                    NavigationLink {
+                        PTTableView()
+                    } label: {
+                        Label(
+                            isRU ? "Быстрая линейка P/T (9 хладагентов)" : "Quick P/T Field Ruler (9 Refrigerants)",
+                            systemImage: "ruler.fill"
+                        )
+                        .font(.subheadline.weight(.medium))
+                    }
                 }
 
                 Section(isRU ? "10 инженерных разделов" : "10 Engineering Modules") {
