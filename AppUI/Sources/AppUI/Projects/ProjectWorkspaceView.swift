@@ -341,6 +341,17 @@ public struct ProjectWorkspaceView: View {
                     selectedProjectSection(project: project, isRU: isRU)
                 }
 
+                Section(isRU ? "Инструменты анализа" : "Analysis Tools") {
+                    NavigationLink {
+                        ScenarioComparisonView()
+                    } label: {
+                        Label(
+                            isRU ? "Сравнение сценариев (M01 + COP/Payback)" : "Scenario Comparison (M01 + COP/Payback)",
+                            systemImage: "arrow.left.arrow.right.circle"
+                        )
+                    }
+                }
+
                 Section(isRU ? "Проекты установок" : "Plant Projects") {
                     if vm.projects.isEmpty {
                         Text(isRU ? "Нет сохранённых проектов. Создайте первый проект." : "No saved projects yet. Create one to link modules.")
