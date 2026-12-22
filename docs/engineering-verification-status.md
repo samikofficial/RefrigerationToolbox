@@ -12,7 +12,7 @@
 - **`PRAGMA integrity_check`:** `ok`
 - **`PRAGMA foreign_key_check`:** `0 errors`
 - **PDF Originals Hashed (`sources/manifest.json`):** `4`
-- **Swift Test Files (`Tests/`):** `32`
+- **Swift Test Files (`Tests/`):** `33`
 
 | SQLite Table | Row Count |
 |---|---|
@@ -115,6 +115,7 @@
 - `Tests/ReportEngineTests/ModuleReportAdaptersTests.swift`
 - `Tests/ReportEngineTests/PHDiagramSVGExporterTests.swift`
 - `Tests/ReportEngineTests/ReportEngineTests.swift`
+- `Tests/ReportEngineTests/ScenarioComparisonExportersTests.swift`
 - `Tests/ThermoEngineTests/CoolPropBridgeFactoryTests.swift`
 - `Tests/ThermoEngineTests/CoolPropGoldenTests.swift`
 - `Tests/ThermoEngineTests/PHCurveGeneratorTests.swift`
