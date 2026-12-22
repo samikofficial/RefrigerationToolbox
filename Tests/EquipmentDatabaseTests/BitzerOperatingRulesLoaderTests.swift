@@ -82,5 +82,33 @@ final class BitzerOperatingRulesLoaderTests: XCTestCase {
 
         // Unknown series -> throws envelopeMismatch (zero invented fallback)
         XCTAssertThrowsError(try loader.recommendOil(series: "UNKNOWN_BRAND", refrigerant: .r404A))
+
+        // R717 (ammonia) MUST be rejected across all BITZER semi-hermetic series (never silently return POE oil!)
+        for semihermetic in ["ECOLINE", "HS.53", "CSH.6", "CSW", "CSVH", "CSVW"] {
+            XCTAssertThrowsError(
+                try loader.recommendOil(series: semihermetic, refrigerant: .r717),
+                "R717 must be rejected on semi-hermetic \(semihermetic)"
+            ) { error in
+                guard case EquipmentDatabaseError.envelopeMismatch = error else {
+                    return XCTFail("Expected envelopeMismatch for R717 on \(semihermetic), got \(error)")
+                }
+            }
+        }
+
+        // R290 on CSW/CSVH/CSH.6 (with_r290 == null) MUST throw envelopeMismatch (never fall back to BSE170/BSE170L!)
+        for noR290Series in ["CSH.6", "CSW", "CSVH", "CSVW"] {
+            XCTAssertThrowsError(
+                try loader.recommendOil(series: noR290Series, refrigerant: .r290),
+                "R290 must be rejected on \(noR290Series)"
+            ) { error in
+                guard case EquipmentDatabaseError.envelopeMismatch = error else {
+                    return XCTFail("Expected envelopeMismatch for R290 on \(noR290Series), got \(error)")
+                }
+            }
+        }
+
+        // Verify typed KinematicViscosity on oil rules (zero bare Double)
+        let hsRule = try XCTUnwrap(loader.oilSelectionRules.first { $0.standardOil == "BSE170" && $0.viscosity40c != nil })
+        XCTAssertEqual(try XCTUnwrap(hsRule.viscosity40c).value(in: .centistokes), 170.0, accuracy: 1e-6)
     }
 }

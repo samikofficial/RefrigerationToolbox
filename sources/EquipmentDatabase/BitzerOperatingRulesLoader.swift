@@ -39,7 +39,7 @@ public struct BitzerOilSelectionRule: Sendable, Hashable, Codable {
     public let alternativeOrConditionalOil: String?
     public let withR22: String?
     public let withR290: String?
-    public let viscosity40cCst: Double?
+    public let viscosity40c: KinematicViscosity?
     public let maxOilInjectionTemp: Temperature?
     public let condition: String?
     public let notes: String?
@@ -233,7 +233,7 @@ public final class BitzerOperatingRulesLoader: Sendable {
                 alternativeOrConditionalOil: r.alternativeOrConditionalOil,
                 withR22: r.withR22,
                 withR290: r.withR290,
-                viscosity40cCst: r.viscosity40cCst,
+                viscosity40c: try r.viscosity40cCst.map { try KinematicViscosity.cSt($0) },
                 maxOilInjectionTemp: try r.maxOilInjectionTempC.map { try Temperature.celsius($0) },
                 condition: r.condition,
                 notes: r.notes,
@@ -319,6 +319,14 @@ public final class BitzerOperatingRulesLoader: Sendable {
         condensingTemp: Temperature? = nil
     ) throws -> BitzerOilRecommendation {
         let needle = series.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        // R717 (ammonia) is never permitted in BITZER semi-hermetic compressors (copper windings / POE oils).
+        if refrigerant == .r717 {
+            throw EquipmentDatabaseError.envelopeMismatch(
+                "Refrigerant R717 (ammonia) is not permitted in BITZER semi-hermetic series '\(series)' (bitzer_operating_rules.json covers HFC/HFO/HC semi-hermetic oils only)."
+            )
+        }
+
         guard let rule = matchOilRule(needle: needle, refrigerant: refrigerant) else {
             throw EquipmentDatabaseError.envelopeMismatch(
                 "No verified BITZER oil-selection rule covers series '\(series)' with refrigerant '\(refrigerant.rawValue)' in bitzer_operating_rules.json."
@@ -326,8 +334,16 @@ public final class BitzerOperatingRulesLoader: Sendable {
         }
 
         let selectedOil: String?
-        if refrigerant == .r290, let r290Oil = rule.withR290 {
-            selectedOil = r290Oil
+        if refrigerant == .r290 {
+            if let r290Oil = rule.withR290 {
+                selectedOil = r290Oil
+            } else if rule.seriesOrModels.lowercased().contains("r290") {
+                selectedOil = rule.standardOil
+            } else {
+                throw EquipmentDatabaseError.envelopeMismatch(
+                    "Verified BITZER oil rule '\(rule.seriesOrModels)' does not approve R290 (with_r290 is null); POE oil substitution is prohibited."
+                )
+            }
         } else if needle.contains("ecoline"), refrigerant == .r134a,
                   let tc = condensingTemp, tc.value(in: .celsius) > 70.0,
                   let alt = rule.alternativeOrConditionalOil
