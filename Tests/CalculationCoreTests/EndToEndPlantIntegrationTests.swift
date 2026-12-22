@@ -614,4 +614,307 @@ final class EndToEndPlantIntegrationTests: XCTestCase {
         XCTAssertNil(freezeRes.output)
         XCTAssertTrue(freezeRes.blockers.contains { $0.code == "M15_FREEZE_RISK_CRITICAL" })
     }
+
+    // MARK: - Chain D: RF Normative Cold Store, Food Freezing & PUE-7 Electrical -> .rtproj Round-Trip
+
+    func testRFNormativeColdStoreFoodAndElectricalEndToEnd() async throws {
+        // 1. Load real normative datasets & real BITZER catalog
+        let sp131 = try NormativeReferenceLoaders.loadRFClimateStations(
+            from: verifiedDirURL.appendingPathComponent("rf_sp131_climate_stations_v1.json")
+        )
+        let foodDS = try NormativeReferenceLoaders.loadFoodThermalProperties(
+            from: verifiedDirURL.appendingPathComponent("food_thermal_properties_v1.json")
+        )
+        let pue7 = try NormativeReferenceLoaders.loadPUE7CopperCables(
+            from: verifiedDirURL.appendingPathComponent("rf_pue7_copper_cables_v1.json")
+        )
+        let catalog = try VerifiedCatalogJSONLoader().loadBundle(fromVerifiedDirectory: verifiedDirURL)
+
+        let krasnodar = try XCTUnwrap(sp131.stations.first { $0.cityEN == "Krasnodar" })
+        XCTAssertEqual(krasnodar.tExt098.value(in: .celsius), 32.0, accuracy: 1e-6)
+        let beefRec = try XCTUnwrap(foodDS.products.first { $0.productId == "beef_lean" })
+        let bitzerComp = try XCTUnwrap(catalog.ecolineV1Compressors.first { $0.maxOperatingCurrent != nil })
+        let compMRA = try XCTUnwrap(bitzerComp.maxOperatingCurrent)
+
+        // 2. M02: Krasnodar summer ambient (32.0 °C) + lean beef cp_above
+        let m02Res = M02ColdRoomLoadCalculator.calculate(
+            input: M02ColdRoomInput(
+                mode: .fast,
+                length: try Length(value: 8.0, unit: .meter),
+                width: try Length(value: 6.0, unit: .meter),
+                height: try Length(value: 4.0, unit: .meter),
+                chamberAirTemp: try .celsius(2.0),
+                chamberRelativeHumidity: try Percentage(percent: 85),
+                ambientTemp: krasnodar.tExt098,
+                ambientRelativeHumidity: try Percentage(percent: 55),
+                insulationThickness: try Length(value: 120, unit: .millimeter),
+                productDailyTurnover: try Mass(value: 3000, unit: .kilogram),
+                storedProductMass: try Mass(value: 15_000, unit: .kilogram),
+                productIncomingTemp: try .celsius(8.0),
+                productTargetTemp: try .celsius(2.0),
+                productSpec: ProductThermalSpec(
+                    name: beefRec.nameEN,
+                    specificHeatAboveFreezing: beefRec.cpAboveFreezing,
+                    sourceId: foodDS.header.sourceId
+                ),
+                lightingPower: try .watt(300),
+                evaporatorFanPower: try .watt(400)
+            )
+        )
+        XCTAssertTrue(m02Res.isValid)
+
+        // 3. M12: Freezing beef_lean from +4 °C to -18 °C using ASHRAE Table 3 properties
+        let m12Res = M12ProductCoolingFreezingCalculator().calculate(
+            input: M12Input(
+                mode: .detailed,
+                product: .verified(
+                    M12VerifiedProductProperties(
+                        productId: beefRec.productId,
+                        name: beefRec.nameEN,
+                        cpAboveFreezing: beefRec.cpAboveFreezing,
+                        cpBelowFreezing: beefRec.cpBelowFreezing,
+                        latentHeatOfFreezing: beefRec.latentHeat,
+                        freezingTemp: beefRec.cryoscopicTemp,
+                        density: try Density.kgPerM3(1050.0),
+                        thermalConductivityFrozen: try ThermalConductivity(value: 1.4, unit: .wPerMK),
+                        sourceCitation: SourceCitation(sourceId: foodDS.header.sourceId, documentCode: "ASHRAE Table 3")
+                    )
+                ),
+                batchMass: try Mass.kg(1000.0),
+                initialProductTemp: try .celsius(4.0),
+                targetProductTemp: try .celsius(-18.0),
+                processDuration: try TimeDuration.hours(10.0),
+                packaging: .unpackaged,
+                chamberAirTemp: try .celsius(-28.0),
+                airHeatTransferCoeff: try HeatTransferCoeff(value: 25.0, unit: .wPerM2K),
+                geometry: .slab(thickness: try Length(value: 0.10, unit: .meter)),
+                peakLoadFactor: try DimensionlessRatio(rawRatio: 1.2)
+            )
+        )
+        XCTAssertTrue(m12Res.isValid)
+        let m12Out = try XCTUnwrap(m12Res.output)
+        XCTAssertGreaterThan(m12Out.totalProductHeatEnergy.value(in: .kilojoule), 200_000.0)
+        XCTAssertNotNil(m12Out.estimatedFreezingDuration)
+
+        // 4. M13: PUE-7 12 copper cables + GOST 22483 resistivity + real BITZER MRA/LRA
+        let conductorRows = pue7.cables.map { row in
+            M13VerifiedConductorRow(
+                crossSection: row.crossSection,
+                material: .copper,
+                maxAmpacity: row.maxContinuousCurrent,
+                resistivity: pue7.copperResistivity20C,
+                sourceCitation: SourceCitation(sourceId: pue7.header.sourceId, documentCode: row.sourceCitation)
+            )
+        }
+        let m13Res = M13ElectricalAndAutomationCalculator().calculate(
+            input: M13Input(
+                mode: .fast,
+                supply: M13SupplySpec(
+                    phaseCount: .threePhase,
+                    motorNominalVoltage: try Voltage.volts(400.0),
+                    gridVoltage: try Voltage.volts(400.0),
+                    supplyFrequency: try Frequency.hz(50.0),
+                    powerFactor: try PowerFactor(rawValue: 0.85)
+                ),
+                loads: [
+                    M13ElectricalLoadItem(
+                        id: bitzerComp.model,
+                        category: .compressor,
+                        maxOperatingCurrentMRA: compMRA,
+                        startingMethod: .directOnLine
+                    )
+                ],
+                cableSizing: M13CableSizingSpec(
+                    lineLength: try Length.meter(25.0),
+                    material: .copper,
+                    verifiedConductorTable: conductorRows
+                )
+            )
+        )
+        XCTAssertTrue(m13Res.isValid)
+        let selectedCable = try XCTUnwrap(m13Res.output?.cableResult)
+        XCTAssertGreaterThanOrEqual(selectedCable.selectedCrossSection.value(in: .squareMillimeter), 1.5)
+
+        // 5. Persist to InMemoryProjectStore -> export/import .rtproj with SHA-256 integrity seal
+        let store = InMemoryProjectStore(clock: FixedClock(), idGenerator: FixedIDGenerator())
+        let project = try await store.createProject(ProjectDraft(name: "Krasnodar Beef Freezer", siteName: krasnodar.cityEN))
+        let slotM02 = try await store.addSlot(projectId: project.projectId, moduleId: .m02, instanceLabel: "default")
+        let slotM13 = try await store.addSlot(projectId: project.projectId, moduleId: .m13, instanceLabel: "default")
+
+        let catMeta = try loadCatalogSHA256()
+        let m02Digest = try CanonicalJSON.digest(m02Res, excludingPaths: ResultDigestPolicy.v1ExcludedPaths)
+        let m02Run = try await store.saveInSlot(
+            NewCalculationRun(
+                moduleId: .m02,
+                mode: .fast,
+                status: m02Res.status,
+                inputJSON: try CanonicalJSON.encode(["city": krasnodar.cityEN]),
+                resultJSON: try CanonicalJSON.encode(m02Res),
+                resultDigest: m02Digest,
+                provenance: CalculationProvenance(
+                    coreVersion: SemanticVersion(major: 1, minor: 0, patch: 0),
+                    appVersion: "1.0.0",
+                    appBuild: "1",
+                    thermoBackend: "normative-rf-v1",
+                    catalog: try CatalogIdentity(catalogVersion: catMeta.version, catalogSHA256: catMeta.sha256)
+                )
+            ),
+            slotId: slotM02.slotId,
+            lineage: []
+        )
+
+        let payload = ProjectArchivePayload(
+            project: project,
+            slots: [slotM02, slotM13],
+            runs: [m02Run],
+            links: [],
+            catalogSnapshots: [
+                CatalogSnapshotRecord(
+                    catalogSHA256: catMeta.sha256,
+                    catalogVersion: catMeta.version,
+                    schemaVersion: 1,
+                    channel: .dev,
+                    manifestJSON: Data("{\"catalogVersion\":\"\(catMeta.version)\"}".utf8),
+                    firstUsedAt: "2026-12-22T08:40:00.000Z"
+                )
+            ],
+            exportedAtISO: "2026-12-22T08:40:00.000Z",
+            appVersion: "1.0.0"
+        )
+        let archiveBytes = try ProjectArchiveCodec.encode(payload: payload)
+        let imported = try ProjectArchiveCodec.decode(data: archiveBytes)
+        XCTAssertEqual(imported.project.name, "Krasnodar Beef Freezer")
+        XCTAssertEqual(imported.runs.first?.resultDigest, m02Digest)
+        XCTAssertEqual(imported.catalogSnapshots.first?.catalogSHA256, catMeta.sha256)
+    }
+
+    // MARK: - Chain E: Marine RMRS End-to-End Real Data (CuNi 90/10 Pass + Roll/Copper Blockers)
+
+    func testMarineRMRSEndToEndRealData() throws {
+        let thermo = try loadRealThermoBackend()
+        let rmrsDS = try NormativeReferenceLoaders.loadRMRSMarineLimits(
+            from: verifiedDirURL.appendingPathComponent("rmrs_marine_limits_v1.json")
+        )
+        XCTAssertEqual(rmrsDS.rollStatic.value(in: .degree), 15.0, accuracy: 1e-6)
+        XCTAssertEqual(rmrsDS.rollDynamic.value(in: .degree), 22.5, accuracy: 1e-6)
+        XCTAssertEqual(rmrsDS.seawaterStandardTemp.value(in: .celsius), 32.0, accuracy: 1e-6)
+
+        // Confirm real CoolProp R134a condensing pressure at +42 °C is finite and positive
+        let condSat = try thermo.saturationPressures(refrigerant: .R134a, at: try .celsius(42.0), reference: .dewPoint)
+        XCTAssertGreaterThan(condSat.pressure.value(in: .bar), 9.0)
+
+        let rmrs = M14VerifiedMarineLimits(
+            profile: .rmrsPartXII,
+            maxStaticList: rmrsDS.rollStatic,
+            maxDynamicRoll: rmrsDS.rollDynamic,
+            maxStaticTrim: rmrsDS.trimStatic,
+            maxDynamicPitch: rmrsDS.trimDynamic,
+            maxDesignSeawaterTemp: rmrsDS.seawaterStandardTemp,
+            requiredStandbyCompressors: rmrsDS.minStandbyCompressors,
+            requiredStandbyPumps: rmrsDS.minStandbySeawaterPumps,
+            defaultSeawaterFouling: try ThermalResistance(value: 0.00009, unit: .squareMeterKelvinPerWatt),
+            sourceCitation: SourceCitation(sourceId: rmrsDS.header.sourceId, documentCode: rmrsDS.sourceCitation)
+        )
+        let calc = M14MarineRefrigerationCalculator()
+        let vessel = M14VesselDesignConditions(
+            designSeawaterTemp: try Temperature.celsius(30.0),
+            designCondensingTemp: try Temperature.celsius(42.0),
+            vesselStaticList: try Angle.degrees(12.0),
+            vesselDynamicRoll: try Angle.degrees(20.0),
+            vesselStaticTrim: try Angle.degrees(4.0),
+            vesselDynamicPitch: try Angle.degrees(6.0)
+        )
+
+        // Valid CuNi 90/10 marine configuration with 1+1 redundancy
+        let validRes = calc.calculate(
+            input: M14Input(
+                mode: .detailed,
+                classificationProfile: .rmrsPartXII,
+                verifiedMarineLimits: rmrs,
+                vesselConditions: vessel,
+                equipment: M14EquipmentMarineCapability(
+                    isMarineCertifiedCompressor: true,
+                    hasMarineOilManagement: true,
+                    ratedMaxStaticList: try Angle.degrees(15.0),
+                    ratedMaxDynamicRoll: try Angle.degrees(22.5),
+                    ratedMaxStaticTrim: try Angle.degrees(5.0),
+                    ratedMaxDynamicPitch: try Angle.degrees(10.0),
+                    condenserTubeMaterial: .cuNi90_10,
+                    condenserFoulingFactor: try ThermalResistance(value: 0.00009, unit: .squareMeterKelvinPerWatt),
+                    installedCompressorCount: 2,
+                    requiredOperatingCompressors: 1,
+                    installedSeawaterPumpsCount: 2,
+                    requiredOperatingSeawaterPumps: 1,
+                    refrigerant: .R134a,
+                    machineryRoomVentilationVerified: true,
+                    unitCoolingCapacity: try ThermalPower(value: 25.0, unit: .kilowatt)
+                ),
+                cargoHoldLoadLink: try ThermalPower(value: 20.0, unit: .kilowatt)
+            )
+        )
+        XCTAssertTrue(validRes.isValid)
+        XCTAssertEqual(validRes.output?.classificationComplianceStatus, .compliant)
+
+        // Copper seawater condenser tubes -> blocked
+        let blockedCopperRes = calc.calculate(
+            input: M14Input(
+                mode: .detailed,
+                classificationProfile: .rmrsPartXII,
+                verifiedMarineLimits: rmrs,
+                vesselConditions: vessel,
+                equipment: M14EquipmentMarineCapability(
+                    isMarineCertifiedCompressor: true,
+                    hasMarineOilManagement: true,
+                    ratedMaxStaticList: try Angle.degrees(15.0),
+                    ratedMaxDynamicRoll: try Angle.degrees(22.5),
+                    ratedMaxStaticTrim: try Angle.degrees(5.0),
+                    ratedMaxDynamicPitch: try Angle.degrees(10.0),
+                    condenserTubeMaterial: .copper,
+                    condenserFoulingFactor: try ThermalResistance(value: 0.00009, unit: .squareMeterKelvinPerWatt),
+                    installedCompressorCount: 2,
+                    requiredOperatingCompressors: 1,
+                    installedSeawaterPumpsCount: 2,
+                    requiredOperatingSeawaterPumps: 1,
+                    refrigerant: .R134a,
+                    machineryRoomVentilationVerified: true,
+                    unitCoolingCapacity: try ThermalPower(value: 25.0, unit: .kilowatt)
+                ),
+                cargoHoldLoadLink: try ThermalPower(value: 20.0, unit: .kilowatt)
+            )
+        )
+        XCTAssertEqual(blockedCopperRes.status, .blocked)
+        XCTAssertNil(blockedCopperRes.output)
+        XCTAssertFalse(blockedCopperRes.blockers.isEmpty)
+
+        // Roll-exceeded (rated 15° < required RMRS 22.5°) with valid CuNi 90/10 tubes -> blocked
+        let blockedRollRes = calc.calculate(
+            input: M14Input(
+                mode: .detailed,
+                classificationProfile: .rmrsPartXII,
+                verifiedMarineLimits: rmrs,
+                vesselConditions: vessel,
+                equipment: M14EquipmentMarineCapability(
+                    isMarineCertifiedCompressor: true,
+                    hasMarineOilManagement: true,
+                    ratedMaxStaticList: try Angle.degrees(15.0),
+                    ratedMaxDynamicRoll: try Angle.degrees(15.0),
+                    ratedMaxStaticTrim: try Angle.degrees(5.0),
+                    ratedMaxDynamicPitch: try Angle.degrees(10.0),
+                    condenserTubeMaterial: .cuNi90_10,
+                    condenserFoulingFactor: try ThermalResistance(value: 0.00009, unit: .squareMeterKelvinPerWatt),
+                    installedCompressorCount: 2,
+                    requiredOperatingCompressors: 1,
+                    installedSeawaterPumpsCount: 2,
+                    requiredOperatingSeawaterPumps: 1,
+                    refrigerant: .R134a,
+                    machineryRoomVentilationVerified: true,
+                    unitCoolingCapacity: try ThermalPower(value: 25.0, unit: .kilowatt)
+                ),
+                cargoHoldLoadLink: try ThermalPower(value: 20.0, unit: .kilowatt)
+            )
+        )
+        XCTAssertEqual(blockedRollRes.status, .blocked)
+        XCTAssertNil(blockedRollRes.output)
+        XCTAssertFalse(blockedRollRes.blockers.isEmpty)
+    }
 }
