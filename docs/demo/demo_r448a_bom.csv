@@ -1,0 +1,4 @@
+﻿line_number;module;category;name;manufacturer_or_standard;model_or_sizing_spec;quantity;has_catalog_part_number;source_id
+1;M04;condenser;Condenser Heat Exchanger (sizing spec);EN 12900 / GOST;Qk = 3.85 kW, LMTD = 9.82 K, A = 0.67 m²;1 pcs;false;bitzer-hermann-wv
+2;M06;vessel;Liquid Receiver (TR TS 032/2013 Group 2);TR TS 032/2013;V >= 12.3 L, PS = 22.75 bar(g);12,33 L;false;rf-tr-ts-032-2013
+3;M08;refrigerant_charge;Refrigerant Charge R448A (A1);GOST EN 378-1;Total charge = 9.576 kg;9,576 kg;false;gost-en-378-1-charge

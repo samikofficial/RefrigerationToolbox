@@ -30,6 +30,7 @@ private func printUsage() {
     Usage:
       RefrigerationCLI [--data-dir <path>] pt <refrigerant> <temp_C>
       RefrigerationCLI [--data-dir <path>] catalog-stats
+      RefrigerationCLI [--data-dir <path>] compare-scenarios
       RefrigerationCLI [--data-dir <path>] demo-report <out_dir>
     """)
 }
@@ -103,6 +104,76 @@ private func runCatalogStats(dataDir: URL) throws -> Int32 {
     print("RF Climate      : \(sp131.stations.count) stations (\(sp131.header.verificationStatus))")
     print("ASHRAE Foods    : \(foods.products.count) products (\(foods.header.verificationStatus))")
     print("PUE-7 Cables    : \(pue7.cables.count) cross-sections (\(pue7.header.verificationStatus))")
+    return 0
+}
+
+private func runCompareScenarios(dataDir: URL) throws -> Int32 {
+    let thermo = try TabulatedCoolPropBackend(
+        fileURL: dataDir.appendingPathComponent("thermo_saturation_tables_v1.json")
+    )
+    let q0 = try ThermalPower.kW(10.0)
+    let t0 = try Temperature.celsius(-10.0)
+    let tc = try Temperature.celsius(42.0)
+    let sh = try TemperatureDelta.kelvinDelta(7.0)
+    let sc = try TemperatureDelta.kelvinDelta(3.0)
+    let etaS = try Percentage(percent: 70.0)
+    let etaEM = try Percentage(percent: 90.0)
+
+    func makeSnapshot(ref: Refrigerant, id: String, name: String) throws -> PlantScenarioSnapshot {
+        let res = M01CycleCalculator.calculate(
+            input: M01CycleInput(
+                mode: .fast,
+                refrigerant: ref,
+                evaporationSpec: .temperature(t0, reference: .dewPoint),
+                condensationSpec: .temperature(tc, reference: .dewPoint),
+                usefulSuperheat: sh,
+                subcooling: sc,
+                targetCoolingCapacity: q0,
+                isentropicEfficiency: etaS,
+                electromechanicalEfficiency: etaEM
+            ),
+            thermo: thermo
+        )
+        guard res.isValid, let out = res.output,
+              let pEl = out.electricalPowerInput,
+              let copEff = out.copEffective
+        else {
+            throw NSError(domain: "RefrigerationCLI", code: 2, userInfo: [NSLocalizedDescriptionKey: "M01 failed for \(ref.rawValue)"])
+        }
+        return PlantScenarioSnapshot(
+            id: id,
+            name: name,
+            refrigerant: ref,
+            coolingCapacity: q0,
+            electricalPower: pEl,
+            cop: copEff,
+            sources: res.trace.sources
+        )
+    }
+
+    let baseline = try makeSnapshot(ref: .R404A, id: "base-r404a", name: "Baseline R404A")
+    let alt448 = try makeSnapshot(ref: .R448A, id: "alt-r448a", name: "Retrofit R448A")
+    let alt290 = try makeSnapshot(ref: .R290, id: "alt-r290", name: "Natural R290")
+
+    let cmp = PlantScenarioComparator().compare(baseline: baseline, alternatives: [alt448, alt290])
+    guard cmp.isValid, let out = cmp.output else {
+        stderr("BLOCKED: \(cmp.blockers.map(\.message).joined(separator: "; "))")
+        return 2
+    }
+
+    print("Scenario Comparison (Q0=10.0 kW, To=-10 °C dew, Tc=+42 °C dew, SH=7 K, SC=3 K)")
+    print(String(format: "Baseline : %@ | COP_eff=%.3f | P_el=%.3f kW", baseline.refrigerant.rawValue, baseline.cop.rawValue, baseline.electricalPower.value(in: .kilowatt)))
+    for alt in out.rankedAlternatives {
+        let dP = alt.electricalPowerSavings?.value(in: .kilowatt) ?? 0.0
+        print(String(
+            format: "#%d %@ | ΔCOP=%+.3f (%+.1f%%) | ΔP_el_savings=%+.3f kW",
+            alt.rank,
+            alt.refrigerant.rawValue,
+            alt.copDelta.rawRatio,
+            alt.copChangePercent.rawRatio,
+            dP
+        ))
+    }
     return 0
 }
 
@@ -242,6 +313,8 @@ do {
         code = try runPT(dataDir: dataDir, refrigerantCode: args[1], tempStr: args[2])
     case "catalog-stats":
         code = try runCatalogStats(dataDir: dataDir)
+    case "compare-scenarios":
+        code = try runCompareScenarios(dataDir: dataDir)
     case "demo-report":
         guard args.count >= 2 else {
             stderr("Usage: RefrigerationCLI demo-report <out_dir>")

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>R448A Demo Cold Store</title>
+<style>
+body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; margin: 24px; color: #1b1f23; line-height: 1.45; }
+h1, h2, h3 { color: #0f2942; }
+.watermark { background: #fff3cd; border: 2px solid #d97706; padding: 10px 14px; font-weight: 700; margin-bottom: 16px; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; }
+th, td { border: 1px solid #d0d7de; padding: 6px 8px; text-align: left; font-size: 13px; }
+th { background: #f3f6f9; }
+.badge-warning { color: #92400e; font-weight: 600; }
+.badge-blocker { color: #991b1b; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>R448A Demo Cold Store</h1>
+<div class="watermark">ЧЕРНОВИК — не для согласования</div>
+<p><strong>Статус:</strong> DRAFT | <strong>SHA-256:</strong> <code>fd11736f2b23aefec2be393cccbe2f537f8600d2d32f92b7c0267fa65a9c1da8</code></p>
+<p><strong>Дата (UTC):</strong> 2025-12-22T21:46:40.000Z | <strong>Core:</strong> 1.0.0</p>
+<section id="sec-m02">
+<h2>sec-m02: M02 — Cold Room Heat Load</h2>
+<h3>Исходные данные</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Chamber L × W × H</td><td>6.0 × 5.0 × 3.6 m</td></tr><tr><td>Chamber air temperature</td><td>2.0 °C</td></tr><tr><td>Ambient temperature</td><td>32.0 °C</td></tr><tr><td>Product</td><td>Chilled Meat</td></tr><tr><td>Daily turnover</td><td>3000.0 kg/day</td></tr></table>
+<h3>Допущения Быстрого режима</h3><ul>
+<li><strong>floorAmbientTemp</strong> = 10.0 °C — Standard sub-floor / ground temperature under insulated cold-room floor in Fast Mode. [01-ten-modules-spec.md §2 / Coolselector Cold Room baseline]</li>
+<li><strong>insulationThermalConductivity</strong> = 0.022 W/(m·K) — Standard polyurethane (PUR/PIR) sandwich panel thermal conductivity in Fast Mode. [01-ten-modules-spec.md §2]</li>
+<li><strong>productCoolingTime</strong> = 24.0 h — Daily turnover averaged over 24 h cooling period in Fast Mode. [01-ten-modules-spec.md §2]</li>
+<li><strong>airChangesPerDay</strong> = 5.0 1/day — 3-tier volume-based infiltration table (&lt;=20 m³: 12/day, &lt;=100 m³: 8/day, &gt;100 m³: 5/day) in Fast Mode. [01-ten-modules-spec.md §2]</li>
+<li><strong>lightingHoursPerDay</strong> = 2.0 h/day — Standard cold-room operational lighting duration (2 h/day) in Fast Mode. [01-ten-modules-spec.md §2]</li>
+<li><strong>compressorRuntimeHoursPerDay</strong> = 18.0 h/day — Standard compressor runtime (18 h/day medium temp &gt;= 0 °C, 20 h/day low temp &lt; 0 °C) in Fast Mode. [01-ten-modules-spec.md §2]</li>
+<li><strong>safetyFactor</strong> = 0 % — No hidden margin added in Fast Mode unless requested explicitly. [AGENTS.md §2.1]</li>
+<li><strong>surfaceFilmResistance</strong> = 0.17 (m²·K)/W — Standard combined internal/external surface heat transfer resistance (1/alpha_i + 1/alpha_e). [СП 50.13330 / СП 109.13330]</li>
+</ul>
+<h3>Формулы и шаги</h3><table><tr><th>ID</th><th>Description</th><th>Equation</th><th>Result</th></tr>
+<tr><td>M02_HEAT_BALANCE</td><td>Total chamber heat load Q_cam and equipment sizing Q_equip</td><td><code>Q_cam = Q1 + Q2_cool + Q2_resp + Q3 + Q4 + Q5; Q_equip = (Q_cam / K_rv) * (1 + safety)</code></td><td>Q_cam=2.101511609858555 kW, K_rv=0.75, Q_equip=2.8020154798114065 kW</td></tr>
+</table>
+<h3>Результаты</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Transmission Load Q1</td><td>0,746 kW</td></tr><tr><td>Product Cooling Q2</td><td>0,673 kW</td></tr><tr><td>Respiration Load Q2r</td><td>0,000 kW</td></tr><tr><td>Infiltration Load Q3</td><td>0,505 kW</td></tr><tr><td>Operational Load Q4</td><td>0,178 kW</td></tr><tr><td>Defrost Load Q5</td><td>0,000 kW</td></tr><tr><td>Total Chamber Heat Load</td><td>2,102 kW</td></tr><tr><td>Runtime Ratio Krv</td><td>0,7500</td></tr><tr><td>Required Equipment Capacity</td><td>2,802 kW</td></tr></table>
+</section>
+<section id="sec-m01">
+<h2>sec-m01: M01 — Single-Stage Vapor Compression Cycle</h2>
+<h3>Исходные данные</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Refrigerant</td><td>R448A</td></tr><tr><td>Useful superheat</td><td>7.0 ΔK</td></tr><tr><td>Liquid subcooling</td><td>3.0 ΔK</td></tr><tr><td>Target cooling capacity</td><td>2.8020154798114065 kW</td></tr><tr><td>Evaporating temp (dew_point)</td><td>-10.0 °C</td></tr><tr><td>Condensing temp (dew_point)</td><td>42.0 °C</td></tr></table>
+<h3>Допущения Быстрого режима</h3><ul>
+<li><strong>suctionLineSuperheat</strong> = 0.0 ΔK — Idealized adiabatic suction line in Fast Mode. [01-ten-modules-spec.md §1]</li>
+<li><strong>suctionPressureDrop</strong> = 0.0 Δbar — Idealized zero suction line/evaporator pressure loss in Fast Mode. [01-ten-modules-spec.md §1]</li>
+<li><strong>dischargePressureDrop</strong> = 0.0 Δbar — Idealized zero discharge line/condenser pressure loss in Fast Mode. [01-ten-modules-spec.md §1]</li>
+</ul>
+<h3>Формулы и шаги</h3><table><tr><th>ID</th><th>Description</th><th>Equation</th><th>Result</th></tr>
+<tr><td>M01_SATURATION</td><td>Saturation bubble/dew points and glide</td><td><code>glide = T_dew(P) - T_bubble(P)</code></td><td>Evap [-16.21956973758688..-10.0 °C], Cond [36.901606469488286..42.0 °C]</td></tr>
+<tr><td>M01_SPECIFIC_CYCLE</td><td>Specific cooling capacity, compression work, and theoretical COP</td><td><code>q0 = h1 - h4; l = (h2s - h1a)/eta_is; COP_th = q0 / l_s</code></td><td>q0=151.9977270194998 kJ/kg, l=56.865261913884545 kJ/kg, COP_th=3.8184930961311325</td></tr>
+</table>
+<h3>Точки цикла</h3><table><tr><th>Point</th><th>P bar(a)</th><th>P bar(g)</th><th>T °C</th><th>h kJ/kg</th></tr>
+<tr><td>1</td><td>3.580</td><td>2.566</td><td>-3.00</td><td>406.32</td></tr>
+<tr><td>2s</td><td>17.468</td><td>16.454</td><td>60.94</td><td>446.12</td></tr>
+<tr><td>2</td><td>17.468</td><td>16.454</td><td>73.48</td><td>463.18</td></tr>
+<tr><td>3</td><td>17.468</td><td>16.454</td><td>33.90</td><td>254.32</td></tr>
+<tr><td>4</td><td>3.580</td><td>2.566</td><td>-14.13</td><td>254.32</td></tr>
+</table>
+<h3>Результаты</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Refrigerant</td><td>R448A</td></tr><tr><td>Evaporating Pressure</td><td>3,580 bar(a)</td></tr><tr><td>Evap Bubble Temp</td><td>-16,22 °C</td></tr><tr><td>Evap Dew Temp</td><td>-10,00 °C</td></tr><tr><td>Evap Glide</td><td>6,22 ΔK</td></tr><tr><td>Condensing Pressure</td><td>17,468 bar(a)</td></tr><tr><td>Cond Bubble Temp</td><td>36,90 °C</td></tr><tr><td>Cond Dew Temp</td><td>42,00 °C</td></tr><tr><td>Pressure Ratio</td><td>4,8799</td></tr><tr><td>Specific Cooling Capacity</td><td>152,00 kJ/kg</td></tr><tr><td>Specific Isentropic Work</td><td>39,81 kJ/kg</td></tr><tr><td>Specific Heat Rejection</td><td>208,86 kJ/kg</td></tr><tr><td>Theoretical COP</td><td>3,818</td></tr><tr><td>Effective COP</td><td>2,406</td></tr><tr><td>Mass Flow</td><td>66,36 kg/h</td></tr><tr><td>Condenser Heat Rejection</td><td>3,850 kW</td></tr><tr><td>Shaft Power</td><td>1,048 kW (mech)</td></tr><tr><td>Electrical Power</td><td>1,165 kW (el)</td></tr></table>
+<h3>Предупреждения и блокировки</h3><ul>
+<li class="badge-warning">[M01_HIGH_GLIDE] Zeotropic glide (evap=6.21956973758688 ΔK, cond=5.098393530511714 ΔK); verify heat exchanger temperature cross in M04.</li>
+</ul>
+</section>
+<section id="sec-m04">
+<h2>sec-m04: M04 — Heat Exchanger Sizing</h2>
+<h3>Исходные данные</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Exchanger role</td><td>condenser</td></tr><tr><td>Refrigerant</td><td>R448A</td></tr><tr><td>Saturation temperature</td><td>42.0 °C</td></tr><tr><td>Secondary fluid in/out</td><td>25.0 -&gt; 34.0 °C</td></tr></table>
+<h3>Допущения Быстрого режима</h3><ul>
+<li><strong>foulingFactor</strong> = 0.00004 m²·K/W — Default shell-and-tube condenser fouling factor (BITZER WV default) in Fast Mode. [bitzer-hermann-deep-dive.md §5 (WV)]</li>
+<li><strong>lmtdCorrectionFactor</strong> = 1.0 — Pure counterflow LMTD correction factor F = 1.0 in Fast Mode. [01-ten-modules-spec.md §4]</li>
+<li><strong>siteAltitude</strong> = 0.0 m — Sea-level standard air density assumed in Fast Mode. [SP 131.13330 / 01-ten-modules-spec.md §4]</li>
+</ul>
+<h3>Формулы и шаги</h3><table><tr><th>ID</th><th>Description</th><th>Equation</th><th>Result</th></tr>
+<tr><td>M04_LMTD_SIZING</td><td>Counterflow LMTD with zeotropic bubble/dew bounds and fouling resistance</td><td><code>LMTD = (ΔT1 - ΔT2) / ln(ΔT1 / ΔT2); 1/U_f = 1/U_c + R_f; A = Q / (U_f * F * LMTD)</code></td><td>Q=3.85030315667774 kW, LMTD=9.821988094078796 ΔK, F*LMTD=9.821988094078796 ΔK</td></tr>
+</table>
+<h3>Результаты</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Role</td><td>condenser</td></tr><tr><td>Refrigerant</td><td>R448A</td></tr><tr><td>Heat Duty</td><td>3,850 kW</td></tr><tr><td>LMTD</td><td>9,82 ΔK</td></tr><tr><td>Effective Temp Diff</td><td>9,82 ΔK</td></tr><tr><td>Fouling Factor</td><td>0,000040 m²·K/W</td></tr><tr><td>Fouled Overall U</td><td>585,94 W/(m²·K)</td></tr><tr><td>Required Area</td><td>0,67 m²</td></tr></table>
+</section>
+<section id="sec-m06">
+<h2>sec-m06: M06 — Pressure Vessels &amp; TR TS 032</h2>
+<h3>Исходные данные</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Refrigerant</td><td>R448A</td></tr><tr><td>System charge</td><td>9.575518141662975 kg</td></tr><tr><td>Max standstill/design temp</td><td>50.0 °C</td></tr></table>
+<h3>Допущения Быстрого режима</h3><ul>
+<li><strong>maxFillFraction</strong> = 80 % — Maximum 80% liquid fill limit at maxDesignTemp against hydrostatic overpressure in Fast Mode. [01-ten-modules-spec.md §6 / EN 378-2]</li>
+<li><strong>evacuatedSystemFraction</strong> = 100 % — Receiver sized to accommodate 100% of system refrigerant charge during pump-down/service in Fast Mode. [01-ten-modules-spec.md §6]</li>
+<li><strong>designGaugePressure</strong> = 22.74592056658594 bar(g) (bubblePoint at 50.0 °C) — Fast Mode sets vessel design pressure PS from saturated liquid (bubblePoint, Q=0) vapor pressure at maxDesignTemp. [01-ten-modules-spec.md §6 / EN 378-2]</li>
+</ul>
+<h3>Формулы и шаги</h3><table><tr><th>ID</th><th>Description</th><th>Equation</th><th>Result</th></tr>
+<tr><td>M06_RECEIVER_TR_TS_032</td><td>Receiver volume at max design temperature and TR TS 032/2013 PS·V product</td><td><code>V_req = m_evac / (rho_liq(T_max) * fill_max); PS·V = P_gauge * V</code></td><td>V_req=12.330727487335649 L, PS=22.74592056658594 bar(g), PS·V=280.4737479551545 bar(g)·L</td></tr>
+</table>
+<h3>Результаты</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Refrigerant</td><td>R448A</td></tr><tr><td>Evacuated Mass</td><td>9,576 kg</td></tr><tr><td>Required Receiver Volume</td><td>12,33 L</td></tr><tr><td>Design Gauge Pressure</td><td>22,746 bar(g)</td></tr><tr><td>PS × V Product</td><td>280,47 bar(g)·L</td></tr><tr><td>TR TS 032 Fluid Group</td><td>2</td></tr></table>
+</section>
+<section id="sec-m08">
+<h2>sec-m08: M08 — Refrigerant Charge &amp; Retrofit</h2>
+<h3>Исходные данные</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Charge refrigerant</td><td>R448A (A1)</td></tr><tr><td>Evaporating temp</td><td>-10.0 °C</td></tr><tr><td>Condensing temp</td><td>42.0 °C</td></tr></table>
+<h3>Допущения Быстрого режима</h3><ul>
+<li><strong>charge.fillFractions</strong> = evap=35% liq, cond=25% liq, receiver=50% liq, liquidLine=100%, suctionLine=0% — Standard engineering two-phase void/fill fractions in Fast Mode. [01-ten-modules-spec.md §8]</li>
+</ul>
+<h3>Формулы и шаги</h3><table><tr><th>ID</th><th>Description</th><th>Equation</th><th>Result</th></tr>
+<tr><td>M08-01</td><td>Component-wise liquid/vapor refrigerant mass integration</td><td><code>m_total = sum(V_i * (phi_liq,i * rho_liq,i + (1 - phi_liq,i) * rho_vap,i))</code></td><td>9.576 kg</td></tr>
+</table>
+<h3>Результаты</h3>
+<table><tr><th>Parameter</th><th>Value</th></tr><tr><td>Refrigerant</td><td>R448A</td></tr><tr><td>Safety Class</td><td>A1</td></tr><tr><td>Total Charge</td><td>9,576 kg</td></tr></table>
+</section>
+<section id="M03.missing">
+<h2>M03.missing: M03 (omitted)</h2>
+<p><em>[M03] Модуль не включён в состав данного проекта</em></p>
+</section>
+<section id="M05.missing">
+<h2>M05.missing: M05 (omitted)</h2>
+<p><em>[M05] Модуль не включён в состав данного проекта</em></p>
+</section>
+<section id="M07.missing">
+<h2>M07.missing: M07 (omitted)</h2>
+<p><em>[M07] Модуль не включён в состав данного проекта</em></p>
+</section>
+<section id="M09.missing">
+<h2>M09.missing: M09 (omitted)</h2>
+<p><em>[M09] Модуль не включён в состав данного проекта</em></p>
+</section>
+<section class="ph-diagram"><h2>Диаграмма lg p - h</h2>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 480" width="760" height="480" role="img" aria-label="lg p-h Diagram — R448A">
+  <rect x="0" y="0" width="760" height="480" fill="#ffffff"/>
+  <rect x="86.00" y="44.00" width="584.00" height="380.00" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="378.00" y="24" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#0f172a">lg p-h Diagram — R448A</text>
+  <line x1="86.00" y1="424.00" x2="670.00" y2="424.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="78.00" y="428.00" text-anchor="end" font-family="sans-serif" font-size="10" fill="#334155">0.35</text>
+  <text x="678.00" y="428.00" text-anchor="start" font-family="sans-serif" font-size="10" fill="#475569">-0.67</text>
+  <line x1="86.00" y1="348.00" x2="670.00" y2="348.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="78.00" y="352.00" text-anchor="end" font-family="sans-serif" font-size="10" fill="#334155">0.95</text>
+  <text x="678.00" y="352.00" text-anchor="start" font-family="sans-serif" font-size="10" fill="#475569">-0.06</text>
+  <line x1="86.00" y1="272.00" x2="670.00" y2="272.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="78.00" y="276.00" text-anchor="end" font-family="sans-serif" font-size="10" fill="#334155">2.61</text>
+  <text x="678.00" y="276.00" text-anchor="start" font-family="sans-serif" font-size="10" fill="#475569">1.60</text>
+  <line x1="86.00" y1="196.00" x2="670.00" y2="196.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="78.00" y="200.00" text-anchor="end" font-family="sans-serif" font-size="10" fill="#334155">7.15</text>
+  <text x="678.00" y="200.00" text-anchor="start" font-family="sans-serif" font-size="10" fill="#475569">6.13</text>
+  <line x1="86.00" y1="120.00" x2="670.00" y2="120.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="78.00" y="124.00" text-anchor="end" font-family="sans-serif" font-size="10" fill="#334155">19.56</text>
+  <text x="678.00" y="124.00" text-anchor="start" font-family="sans-serif" font-size="10" fill="#475569">18.55</text>
+  <line x1="86.00" y1="44.00" x2="670.00" y2="44.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="78.00" y="48.00" text-anchor="end" font-family="sans-serif" font-size="10" fill="#334155">53.56</text>
+  <text x="678.00" y="48.00" text-anchor="start" font-family="sans-serif" font-size="10" fill="#475569">52.55</text>
+  <line x1="86.00" y1="44.00" x2="86.00" y2="424.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="86.00" y="440.00" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#334155">103</text>
+  <line x1="202.80" y1="44.00" x2="202.80" y2="424.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="202.80" y="440.00" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#334155">179</text>
+  <line x1="319.60" y1="44.00" x2="319.60" y2="424.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="319.60" y="440.00" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#334155">255</text>
+  <line x1="436.40" y1="44.00" x2="436.40" y2="424.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="436.40" y="440.00" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#334155">331</text>
+  <line x1="553.20" y1="44.00" x2="553.20" y2="424.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="553.20" y="440.00" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#334155">407</text>
+  <line x1="670.00" y1="44.00" x2="670.00" y2="424.00" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="670.00" y="440.00" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#334155">484</text>
+  <text x="378.00" y="460.00" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="500" fill="#0f172a">Enthalpy h, kJ/kg</text>
+  <text x="18" y="234.00" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="500" fill="#0f172a" transform="rotate(-90 18 234.00)">P, bar(a)</text>
+  <text x="742.00" y="234.00" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="500" fill="#475569" transform="rotate(90 742.00 234.00)">P, bar(g)</text>
+  <polyline fill="none" stroke="#2563eb" stroke-width="2" points="117.29,397.79 121.68,388.43 126.19,379.07 130.83,369.71 135.59,360.35 140.49,351.00 145.54,341.64 150.74,332.28 156.10,322.92 161.62,313.56 167.33,304.20 173.21,294.84 179.31,285.48 185.60,276.12 192.12,266.76 198.86,257.40 205.85,248.04 213.11,238.68 220.64,229.32 228.46,219.96 236.60,210.60 245.08,201.24 253.92,191.88 263.16,182.52 272.83,173.16 282.96,163.80 293.58,154.44 304.76,145.08 316.56,135.72 329.03,126.36 342.30,117.00 356.46,107.65 371.70,98.29 388.28,88.93 407.19,79.57 427.99,70.21"/>
+  <polyline fill="none" stroke="#0284c7" stroke-width="2" points="503.37,397.79 505.44,388.43 507.56,379.07 509.72,369.71 511.92,360.35 514.17,351.00 516.46,341.64 518.80,332.28 521.18,322.92 523.60,313.56 526.07,304.20 528.58,294.84 531.13,285.48 533.72,276.12 536.35,266.76 539.00,257.40 541.69,248.04 544.40,238.68 547.13,229.32 549.86,219.96 552.60,210.60 555.32,201.24 558.00,191.88 560.64,182.52 563.20,173.16 565.64,163.80 567.94,154.44 570.04,145.08 571.87,135.72 573.35,126.36 574.34,117.00 574.69,107.65 574.14,98.29 572.28,88.93 567.74,79.57 560.87,70.21"/>
+  <line x1="551.52" y1="248.16" x2="612.55" y2="128.55" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4"/>
+  <polyline fill="none" stroke="#dc2626" stroke-width="2.2" points="551.52,248.16 638.71,128.55 318.44,128.55 318.44,248.16 551.52,248.16"/>
+  <circle cx="551.52" cy="248.16" r="4" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="559.52" y="262.16" font-family="sans-serif" font-size="11" font-weight="700" fill="#991b1b">1</text>
+  <circle cx="638.71" cy="128.55" r="4" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="646.71" y="120.55" font-family="sans-serif" font-size="11" font-weight="700" fill="#991b1b">2</text>
+  <circle cx="318.44" cy="128.55" r="4" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="306.44" y="120.55" font-family="sans-serif" font-size="11" font-weight="700" fill="#991b1b">3</text>
+  <circle cx="318.44" cy="248.16" r="4" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="306.44" y="262.16" font-family="sans-serif" font-size="11" font-weight="700" fill="#991b1b">4</text>
+  <circle cx="612.55" cy="128.55" r="3" fill="#64748b"/>
+  <text x="596.55" y="120.55" font-family="sans-serif" font-size="9" fill="#475569">2s</text>
+  <text x="86.00" y="474.00" font-family="sans-serif" font-size="9" fill="#64748b">Backend: CoolPropTabulated(8.1.0/HEOS) | Patm: 1.01325 bar(a)</text>
+</svg>
+</section>
+<h2>Спецификация (BOM)</h2>
+<table><tr><th>#</th><th>Module</th><th>Name</th><th>Spec</th><th>Qty</th><th>Source</th></tr>
+<tr><td>1</td><td>M04</td><td>Condenser Heat Exchanger (sizing spec)</td><td>Qk = 3.85 kW, LMTD = 9.82 K, A = 0.67 m²</td><td>1 pcs</td><td>bitzer-hermann-wv</td></tr>
+<tr><td>2</td><td>M06</td><td>Liquid Receiver (TR TS 032/2013 Group 2)</td><td>V &gt;= 12.3 L, PS = 22.75 bar(g)</td><td>12.33 L</td><td>rf-tr-ts-032-2013</td></tr>
+<tr><td>3</td><td>M08</td><td>Refrigerant Charge R448A (A1)</td><td>Total charge = 9.576 kg</td><td>9.576 kg</td><td>gost-en-378-1-charge</td></tr>
+</table>
+<h2>Источники данных</h2><ul>
+<li><code>bitzer-hermann-wv</code> — bitzer-hermann-wv [verified]</li>
+<li><code>gost-en-378-1-charge</code> — gost-en-378-1-charge [verified]</li>
+<li><code>rf-tr-ts-032-2013</code> — rf-tr-ts-032-2013 [verified]</li>
+<li><code>ashrae-food-t3</code> — Product thermal properties (Chilled Meat) [verified]</li>
+<li><code>rf-sp109-sp131-methodology</code> — СП 109.13330 / СП 131.13330 (Q1..Q5 heat balance methodology) [verified]</li>
+<li><code>thermo-backend-CoolPropTabulated(8.1.0/HEOS)</code> — ThermoEngine (CoolPropTabulated(8.1.0/HEOS)) [verified]</li>
+</ul></body></html>
