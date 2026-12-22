@@ -10,7 +10,8 @@ import ThermoEngine
 public struct CatalogBrowserView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var searchText: String = ""
-    @State private var selectedTab: CatalogSectionTab = .bitzerCompressors
+    @State private var selectedTab: CatalogSectionTab = .globalSearch
+    @State private var selectedSearchCategory: EquipmentSearchCategory? = nil
     @State private var selectedSeriesFilter: String = "ALL"
     @State private var maxMRAText: String = ""
     @State private var sortOrder: CompressorSortOrder = .modelAscending
@@ -29,6 +30,7 @@ public struct CatalogBrowserView: View {
     @State private var rulesError: String?
 
     public enum CatalogSectionTab: String, CaseIterable, Identifiable {
+        case globalSearch = "Search"
         case bitzerCompressors = "BITZER"
         case r410aRating = "R410A"
         case rules = "Rules"
@@ -87,6 +89,7 @@ public struct CatalogBrowserView: View {
                 // Section Picker
                 Section {
                     Picker("", selection: $selectedTab) {
+                        Text(isRU ? "Поиск" : "Search").tag(CatalogSectionTab.globalSearch)
                         Text("BITZER").tag(CatalogSectionTab.bitzerCompressors)
                         Text("R410A").tag(CatalogSectionTab.r410aRating)
                         Text(isRU ? "Масло/ЧРП" : "Oil/VFD").tag(CatalogSectionTab.rules)
@@ -96,6 +99,8 @@ public struct CatalogBrowserView: View {
                 }
 
                 switch selectedTab {
+                case .globalSearch:
+                    globalSearchSection(isRU: isRU)
                 case .bitzerCompressors:
                     bitzerCompressorsSections(isRU: isRU)
                 case .r410aRating:
@@ -111,6 +116,62 @@ public struct CatalogBrowserView: View {
             .onAppear {
                 if selectedR410AModel.isEmpty, let first = env.bitzerR410AEvaluator?.availableModels.first {
                     selectedR410AModel = first
+                }
+            }
+        }
+    }
+
+    // MARK: - Unified Offline Global Search (EquipmentSearchIndex)
+
+    @ViewBuilder
+    private func globalSearchSection(isRU: Bool) -> some View {
+        let categories: Set<EquipmentSearchCategory>? = selectedSearchCategory.map { [$0] }
+        let hits = env.searchIndex.search(query: searchText, categories: categories, limit: 60)
+
+        Section(
+            isRU
+                ? "Глобальный поиск (\(hits.count) из \(env.searchIndex.totalCount))"
+                : "Global Search (\(hits.count) of \(env.searchIndex.totalCount))"
+        ) {
+            Picker(isRU ? "Категория" : "Category", selection: $selectedSearchCategory) {
+                Text(isRU ? "Все категории" : "All Categories").tag(Optional<EquipmentSearchCategory>.none)
+                ForEach(EquipmentSearchCategory.allCases, id: \.self) { cat in
+                    Text("\(cat.rawValue) (\(env.searchIndex.count(in: cat)))").tag(Optional(cat))
+                }
+            }
+
+            if hits.isEmpty {
+                Text(isRU ? "Ничего не найдено по запросу." : "No matching entries found.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(hits, id: \.id) { hit in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(hit.title)
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(hit.category.rawValue)
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.accentColor.opacity(0.12))
+                                .clipShape(Capsule())
+                        }
+                        Text(hit.subtitle)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            Text("src: \(hit.sourceId)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.tertiary)
+                            Spacer()
+                            Text(hit.verificationStatus)
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(hit.verificationStatus == "verified" ? .green : .orange)
+                        }
+                    }
+                    .padding(.vertical, 2)
                 }
             }
         }
