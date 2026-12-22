@@ -1,0 +1,260 @@
+import CalculationCore
+import CanonicalCoding
+import CatalogUpdate
+import CoreUnits
+import EquipmentDatabase
+import Foundation
+import ProjectStore
+import ReportEngine
+import ThermoEngine
+
+private func stderr(_ message: String) {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+}
+
+private func parseDataDir(from args: inout [String]) -> URL {
+    if let idx = args.firstIndex(of: "--data-dir"), idx + 1 < args.count {
+        let path = args[idx + 1]
+        args.remove(at: idx + 1)
+        args.remove(at: idx)
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+    return URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+        .appendingPathComponent("data/verified", isDirectory: true)
+}
+
+private func printUsage() {
+    print("""
+    RefrigerationCLI — Offline Engineering CLI (Refrigeration Toolbox)
+
+    Usage:
+      RefrigerationCLI [--data-dir <path>] pt <refrigerant> <temp_C>
+      RefrigerationCLI [--data-dir <path>] catalog-stats
+      RefrigerationCLI [--data-dir <path>] demo-report <out_dir>
+    """)
+}
+
+private func runPT(dataDir: URL, refrigerantCode: String, tempStr: String) throws -> Int32 {
+    guard let ref = Refrigerant(rawValue: refrigerantCode) else {
+        let supported = Refrigerant.allCases.map(\.rawValue).joined(separator: ", ")
+        stderr("Error: unsupported refrigerant '\(refrigerantCode)'. Supported: \(supported)")
+        return 1
+    }
+    guard let tempC = Double(tempStr), tempC.isFinite else {
+        stderr("Error: invalid temperature '\(tempStr)'.")
+        return 1
+    }
+
+    let thermo = try TabulatedCoolPropBackend(
+        fileURL: dataDir.appendingPathComponent("thermo_saturation_tables_v1.json")
+    )
+    let res = M11RefrigerantPTCalculator().calculate(
+        input: M11Input(
+            mode: .fast,
+            refrigerant: ref,
+            operation: .pressureFromTemperature(
+                temperature: try Temperature.celsius(tempC),
+                reference: .dewPoint,
+                atmosphericReference: .standardSeaLevel
+            )
+        ),
+        thermo: thermo
+    )
+
+    guard res.isValid, let sat = res.output?.saturationPoint else {
+        stderr("BLOCKED: \(res.blockers.map(\.message).joined(separator: "; "))")
+        return 2
+    }
+
+    let pAbs = sat.pressureAbs
+    let pGauge = sat.pressureGauge
+    print("Refrigerant : \(ref.rawValue) (backend: \(thermo.backendIdentifier))")
+    print(String(format: "T_bubble    : %.2f °C (%.2f K)", sat.bubbleTemp.value(in: .celsius), sat.bubbleTemp.value(in: .kelvin)))
+    print(String(format: "T_dew       : %.2f °C (%.2f K)", sat.dewTemp.value(in: .celsius), sat.dewTemp.value(in: .kelvin)))
+    print(String(format: "Glide       : %.2f ΔK", sat.glide.value(in: .kelvinDelta)))
+    print(String(format: "P_abs       : %.4f bar(a) (%.1f kPa(a))", pAbs.value(in: .bar), pAbs.value(in: .kilopascal)))
+    print(String(format: "P_gauge     : %.4f bar(g) (Patm = 1.01325 bar(a))", pGauge.value(in: .bar)))
+    return 0
+}
+
+private func runCatalogStats(dataDir: URL) throws -> Int32 {
+    let catalog = try VerifiedCatalogJSONLoader().loadBundle(fromVerifiedDirectory: dataDir)
+    let fluids = try SecondaryFluidCatalogLoader(
+        fileURL: dataDir.appendingPathComponent("secondary_fluids_coolprop_v1.json")
+    )
+    let sp131 = try NormativeReferenceLoaders.loadRFClimateStations(
+        from: dataDir.appendingPathComponent("rf_sp131_climate_stations_v1.json")
+    )
+    let foods = try NormativeReferenceLoaders.loadFoodThermalProperties(
+        from: dataDir.appendingPathComponent("food_thermal_properties_v1.json")
+    )
+    let pue7 = try NormativeReferenceLoaders.loadPUE7CopperCables(
+        from: dataDir.appendingPathComponent("rf_pue7_copper_cables_v1.json")
+    )
+    let manifestData = try Data(contentsOf: dataDir.appendingPathComponent("catalog_manifest_v1.json"))
+    let manifest = try JSONDecoder().decode(CatalogBundleManifest.self, from: manifestData)
+
+    print("Catalog Version : \(manifest.catalogVersion) (channel: \(manifest.channel))")
+    print("Manifest SHA-256: \(manifest.file.sha256)")
+    print("BITZER ECOLINE  : \(catalog.ecolineV1Compressors.count) v1 models (\(catalog.ecolineOutOfScopeExcluded) out-of-scope excluded)")
+    print("BITZER Screw    : \(catalog.screwV1Compressors.count) v1 models")
+    print("BITZER R410A    : \(catalog.r410aRatingGrid.count) rating grid points")
+    print("Secondary Fluids: \(fluids.tables.count) fluids / \(fluids.tables.reduce(0) { $0 + $1.points.count }) points (CoolProp \(fluids.coolpropVersion) \(fluids.backend))")
+    print("RF Climate      : \(sp131.stations.count) stations (\(sp131.header.verificationStatus))")
+    print("ASHRAE Foods    : \(foods.products.count) products (\(foods.header.verificationStatus))")
+    print("PUE-7 Cables    : \(pue7.cables.count) cross-sections (\(pue7.header.verificationStatus))")
+    return 0
+}
+
+private func runDemoReport(dataDir: URL, outDirPath: String) throws -> Int32 {
+    let outDir = URL(fileURLWithPath: outDirPath, isDirectory: true)
+    try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+
+    let thermo = try TabulatedCoolPropBackend(
+        fileURL: dataDir.appendingPathComponent("thermo_saturation_tables_v1.json")
+    )
+    let manifestData = try Data(contentsOf: dataDir.appendingPathComponent("catalog_manifest_v1.json"))
+    let manifest = try JSONDecoder().decode(CatalogBundleManifest.self, from: manifestData)
+
+    let req = PlantWorkflowRequest(
+        mode: .fast,
+        projectId: "cli-demo-r448a",
+        projectName: "R448A Demo Cold Store",
+        language: .ru,
+        refrigerant: .R448A,
+        evaporatingTemp: try Temperature.celsius(-10.0),
+        condensingTemp: try Temperature.celsius(42.0),
+        tempReference: .dewPoint,
+        usefulSuperheat: try TemperatureDelta.kelvinDelta(7.0),
+        subcooling: try TemperatureDelta.kelvinDelta(3.0),
+        isentropicEfficiency: try Percentage(percent: 70.0),
+        electromechanicalEfficiency: try Percentage(percent: 90.0),
+        atmosphericReference: .standardSeaLevel,
+        coldRoomInput: M02ColdRoomInput(
+            mode: .fast,
+            length: try Length(value: 6.0, unit: .meter),
+            width: try Length(value: 5.0, unit: .meter),
+            height: try Length(value: 3.6, unit: .meter),
+            chamberAirTemp: try Temperature.celsius(2.0),
+            chamberRelativeHumidity: try Percentage(percent: 85.0),
+            ambientTemp: try Temperature.celsius(32.0),
+            ambientRelativeHumidity: try Percentage(percent: 55.0),
+            insulationThickness: try Length(value: 100.0, unit: .millimeter),
+            productDailyTurnover: try Mass(value: 3000.0, unit: .kilogram),
+            storedProductMass: try Mass(value: 15_000.0, unit: .kilogram),
+            productIncomingTemp: try Temperature.celsius(8.0),
+            productTargetTemp: try Temperature.celsius(2.0),
+            productSpec: ProductThermalSpec(
+                name: "Chilled Meat",
+                specificHeatAboveFreezing: try SpecificHeatCapacity(value: 3.23, unit: .kilojoulePerKgK),
+                sourceId: "ashrae-food-t3"
+            ),
+            lightingPower: try ElectricalPower.watt(240.0),
+            evaporatorFanPower: try ElectricalPower.watt(210.0)
+        ),
+        condenserFluid: M04SecondaryFluidSpec(
+            inletTemp: try Temperature.celsius(25.0),
+            outletTemp: try Temperature.celsius(34.0)
+        ),
+        condenserCleanOverallU: try HeatTransferCoeff.wPerM2K(600.0),
+        vesselsSpec: PlantVesselsSpec(maxDesignTemp: try Temperature.celsius(50.0)),
+        chargeComponentVolumes: PlantComponentVolumes(
+            evaporatorVolume: try Volume(value: 5.0, unit: .liter),
+            condenserVolume: try Volume(value: 6.0, unit: .liter),
+            receiverVolume: try Volume(value: 8.0, unit: .liter),
+            liquidLineVolume: try Volume(value: 0.8, unit: .liter),
+            suctionLineVolume: try Volume(value: 1.5, unit: .liter)
+        )
+    )
+
+    let plant = PlantWorkflowOrchestrator().execute(request: req, thermo: thermo)
+    guard plant.isValid, let m01Res = plant.m01Cycle, let m01Out = m01Res.output else {
+        stderr("BLOCKED at \(plant.blockedStage?.rawValue ?? "unknown"): \(plant.blockers.map(\.message).joined(separator: "; "))")
+        return 2
+    }
+
+    let dome = try PHCurveGenerator.generateDome(refrigerant: .R448A, thermo: thermo, sampleCount: 36)
+    let phSVG = try PHDiagramSVGExporter.render(dome: dome, cycle: m01Out, atmosphericReference: .standardSeaLevel)
+
+    var sections: [ReportSourceSection] = []
+    if let r = plant.m02ColdRoom { sections.append(try ReportSectionAdapter.adaptM02(r, runId: "cli-m02")) }
+    sections.append(try ReportSectionAdapter.adaptM01(m01Res, runId: "cli-m01", atmosphericReference: .standardSeaLevel))
+    if let r = plant.m04Condenser { sections.append(try ReportSectionAdapter.adaptM04(r, runId: "cli-m04")) }
+    if let r = plant.m06Vessels { sections.append(try ReportSectionAdapter.adaptM06(r, runId: "cli-m06")) }
+    if let r = plant.m08Charge { sections.append(try ReportSectionAdapter.adaptM08(r, runId: "cli-m08")) }
+
+    let bom = plant.m10Composition?.output?.billOfMaterials ?? []
+    let bomSources = Set(bom.compactMap(\.sourceId)).sorted().map { sid in
+        ReportSourceEntry(citation: SourceCitation(sourceId: sid, documentCode: sid, version: manifest.catalogVersion))
+    }
+
+    let bundle = ReportSourceBundle(
+        projectId: req.projectId,
+        projectName: req.projectName,
+        generatedAtISO: CanonicalTimestamp.format(Date(timeIntervalSince1970: 1_766_440_000)),
+        appVersion: "1.0.0",
+        coreVersion: "1.0.0",
+        catalog: ReportCatalogIdentity(
+            catalogVersion: manifest.catalogVersion,
+            catalogSHA256: manifest.file.sha256,
+            channel: manifest.channel
+        ),
+        requestedKind: .draft,
+        language: .ru,
+        sections: sections,
+        missingModules: [.m03, .m05, .m07, .m09],
+        billOfMaterials: bom,
+        additionalSources: bomSources,
+        embeddedPHDiagramSVG: phSVG
+    )
+
+    let doc = try ReportDocumentBuilder.build(from: bundle)
+    let htmlURL = outDir.appendingPathComponent("demo_r448a_report.html")
+    let csvURL = outDir.appendingPathComponent("demo_r448a_bom.csv")
+    let jsonURL = outDir.appendingPathComponent("demo_r448a_report.json")
+
+    try HTMLReportExporter.export(doc).write(to: htmlURL)
+    try CSVBOMExporter.export(items: doc.billOfMaterials, dialect: .excelRU).write(to: csvURL)
+    try CanonicalJSONReportExporter.export(doc).write(to: jsonURL)
+
+    print("Demo report generated (documentSHA256: \(doc.integrity.documentSHA256)):")
+    print("  HTML: \(htmlURL.path)")
+    print("  CSV : \(csvURL.path)")
+    print("  JSON: \(jsonURL.path)")
+    return 0
+}
+
+do {
+    var args = Array(CommandLine.arguments.dropFirst())
+    let dataDir = parseDataDir(from: &args)
+    guard let cmd = args.first else {
+        printUsage()
+        exit(1)
+    }
+
+    let code: Int32
+    switch cmd {
+    case "pt":
+        guard args.count >= 3 else {
+            stderr("Usage: RefrigerationCLI pt <refrigerant> <temp_C>")
+            exit(1)
+        }
+        code = try runPT(dataDir: dataDir, refrigerantCode: args[1], tempStr: args[2])
+    case "catalog-stats":
+        code = try runCatalogStats(dataDir: dataDir)
+    case "demo-report":
+        guard args.count >= 2 else {
+            stderr("Usage: RefrigerationCLI demo-report <out_dir>")
+            exit(1)
+        }
+        code = try runDemoReport(dataDir: dataDir, outDirPath: args[1])
+    default:
+        stderr("Unknown subcommand: \(cmd)")
+        printUsage()
+        code = 1
+    }
+    exit(code)
+} catch {
+    stderr("ERROR: \(error.localizedDescription)")
+    exit(1)
+}

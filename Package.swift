@@ -39,6 +39,10 @@ let package = Package(
         .library(
             name: "CatalogUpdate",
             targets: ["CatalogUpdate"]
+        ),
+        .executable(
+            name: "RefrigerationCLI",
+            targets: ["RefrigerationCLI"]
         )
     ],
     targets: [
@@ -81,6 +85,20 @@ let package = Package(
             name: "CatalogUpdate",
             dependencies: ["EquipmentDatabase", "CanonicalCoding"],
             path: "sources/CatalogUpdate"
+        ),
+        .executableTarget(
+            name: "RefrigerationCLI",
+            dependencies: [
+                "CoreUnits",
+                "ThermoEngine",
+                "EquipmentDatabase",
+                "CalculationCore",
+                "CanonicalCoding",
+                "ProjectStore",
+                "ReportEngine",
+                "CatalogUpdate"
+            ],
+            path: "sources/RefrigerationCLI"
         ),
         .testTarget(
             name: "CoreUnitsTests",
