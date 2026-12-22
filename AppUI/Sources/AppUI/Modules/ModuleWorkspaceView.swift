@@ -1,5 +1,9 @@
 import CalculationCore
+import CanonicalCoding
 import CoreUnits
+import Foundation
+import ReportEngine
+import ReportEnginePDF
 import SwiftUI
 import ThermoEngine
 
@@ -14,6 +18,7 @@ public struct ModuleWorkspaceView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var vm: ModuleWorkspaceViewModel
     @State private var showTraceSheet: Bool = false
+    @State private var showReportSheet: Bool = false
 
     public init(section: EngineeringSection) {
         self.section = section
@@ -113,6 +118,11 @@ public struct ModuleWorkspaceView: View {
                 CalculationTraceSheet(trace: trace, isRU: isRU)
             }
         }
+        .sheet(isPresented: $showReportSheet) {
+            if let payload = vm.payload {
+                ModuleReportShareSheet(payload: payload, env: env)
+            }
+        }
     }
 
     @ViewBuilder
@@ -124,6 +134,11 @@ public struct ModuleWorkspaceView: View {
             HStack {
                 statusBadge(status: payload.status, isRU: isRU)
                 Spacer()
+                Button(isRU ? "Отчёт" : "Report") {
+                    showReportSheet = true
+                }
+                .font(.caption.weight(.semibold))
+                .padding(.trailing, 8)
                 Button(isRU ? "Трассировка и источники" : "Trace & Sources") {
                     showTraceSheet = true
                 }
@@ -188,29 +203,30 @@ public struct ModuleWorkspaceView: View {
         switch payload {
         case .m01(let res):
             if let out = res.output {
+                let lang = env.unitPreferences.language
                 Section(isRU ? "Энергетический баланс (Thermal / Mech / El)" : "Power Cards (Thermal / Mech / El)") {
                     powerCard(
                         title: isRU ? "Холод и тепло (ThermalPower)" : "Thermal Capacity (ThermalPower)",
                         color: .blue,
                         rows: [
-                            (isRU ? "Уд. холодопроизводительность q₀" : "Specific Cooling q₀", String(format: "%.2f kJ/kg", out.specificCoolingCapacity.value(in: .kilojoulePerKg))),
-                            (isRU ? "Отвод тепла конденсатором Qk" : "Condenser Heat Rejection Qk", out.condenserHeatRejection.map { String(format: "%.3f kW", $0.value(in: .kilowatt)) } ?? "—")
+                            (isRU ? "Уд. холодопроизводительность q₀" : "Specific Cooling q₀", "\(EngineeringFormatting.formatNumber(out.specificCoolingCapacity.value(in: .kilojoulePerKg), decimals: 2, language: lang)) kJ/kg"),
+                            (isRU ? "Отвод тепла конденсатором Qk" : "Condenser Heat Rejection Qk", out.condenserHeatRejection.map { EngineeringFormatting.thermalPower($0, language: lang) } ?? "—")
                         ]
                     )
                     powerCard(
                         title: isRU ? "Механическая мощность вала (MechanicalPower)" : "Shaft Power (MechanicalPower)",
                         color: .teal,
                         rows: [
-                            (isRU ? "Изоэнтропная мощность" : "Isentropic Power", out.isentropicCompressionPower.map { String(format: "%.3f kW (mech)", $0.value(in: .kilowatt)) } ?? "—"),
-                            (isRU ? "Мощность на валу" : "Shaft Power", out.shaftPower.map { String(format: "%.3f kW (mech)", $0.value(in: .kilowatt)) } ?? "—")
+                            (isRU ? "Изоэнтропная мощность" : "Isentropic Power", out.isentropicCompressionPower.map { EngineeringFormatting.mechanicalPower($0, language: lang) } ?? "—"),
+                            (isRU ? "Мощность на валу" : "Shaft Power", out.shaftPower.map { EngineeringFormatting.mechanicalPower($0, language: lang) } ?? "—")
                         ]
                     )
                     powerCard(
                         title: isRU ? "Электросеть (ElectricalPower)" : "Grid Power (ElectricalPower)",
                         color: .purple,
                         rows: [
-                            (isRU ? "Потребляемая эл. мощность" : "Electrical Input", out.electricalPowerInput.map { String(format: "%.3f kW (el)", $0.value(in: .kilowatt)) } ?? "—"),
-                            ("COP (theoretical / effective)", "\(String(format: "%.3f", out.copTheoretical.rawValue)) / \(out.copEffective.map { String(format: "%.3f", $0.rawValue) } ?? "—")")
+                            (isRU ? "Потребляемая эл. мощность" : "Electrical Input", out.electricalPowerInput.map { EngineeringFormatting.electricalPower($0, language: lang) } ?? "—"),
+                            ("COP (theoretical / effective)", "\(EngineeringFormatting.cop(out.copTheoretical, language: lang)) / \(out.copEffective.map { EngineeringFormatting.cop($0, language: lang) } ?? "—")")
                         ]
                     )
                 }
@@ -411,17 +427,18 @@ public struct ModuleWorkspaceView: View {
 
         case .m11(let res):
             if let out = res.output {
+                let lang = env.unitPreferences.language
                 Section(isRU ? "Результаты P/T и SH/SC" : "P/T & SH/SC Results") {
                     if let sat = out.saturationPoint {
-                        LabeledContent("P abs", value: String(format: "%.3f bar(a)", sat.pressureAbs.value(in: .bar))).monospacedDigit()
-                        LabeledContent("P gauge", value: String(format: "%.3f bar(g)", sat.pressureGauge.value(in: .bar))).monospacedDigit()
-                        LabeledContent("Bubble (Q=0)", value: String(format: "%.2f °C", sat.bubbleTemp.value(in: .celsius))).monospacedDigit()
-                        LabeledContent("Dew (Q=1)", value: String(format: "%.2f °C", sat.dewTemp.value(in: .celsius))).monospacedDigit()
-                        LabeledContent("Glide ΔT", value: String(format: "%.2f ΔK", sat.glide.value(in: .kelvinDelta))).monospacedDigit()
+                        LabeledContent("P abs", value: EngineeringFormatting.pressureAbsolute(sat.pressureAbs, language: lang)).monospacedDigit()
+                        LabeledContent("P gauge", value: EngineeringFormatting.pressureGauge(sat.pressureGauge, language: lang)).monospacedDigit()
+                        LabeledContent("Bubble (Q=0)", value: EngineeringFormatting.temperature(sat.bubbleTemp, language: lang)).monospacedDigit()
+                        LabeledContent("Dew (Q=1)", value: EngineeringFormatting.temperature(sat.dewTemp, language: lang)).monospacedDigit()
+                        LabeledContent("Glide ΔT", value: EngineeringFormatting.temperatureDelta(sat.glide, language: lang)).monospacedDigit()
                     }
                     if let diag = out.fieldDiagnostics {
-                        LabeledContent("Superheat (dew)", value: String(format: "%.2f ΔK", diag.superheatVsDew.value(in: .kelvinDelta))).monospacedDigit()
-                        LabeledContent("Subcooling (bubble)", value: String(format: "%.2f ΔK", diag.subcoolingVsBubble.value(in: .kelvinDelta))).monospacedDigit()
+                        LabeledContent("Superheat (dew)", value: EngineeringFormatting.temperatureDelta(diag.superheatVsDew, language: lang)).monospacedDigit()
+                        LabeledContent("Subcooling (bubble)", value: EngineeringFormatting.temperatureDelta(diag.subcoolingVsBubble, language: lang)).monospacedDigit()
                     }
                 }
             }
@@ -506,6 +523,146 @@ public struct ModuleWorkspaceView: View {
             Label(isRU ? "Заблокировано" : "Blocked", systemImage: "xmark.octagon.fill")
                 .foregroundStyle(.red)
                 .font(.subheadline.weight(.bold))
+        }
+    }
+}
+
+/// Helper mapping any `ModuleCalculatedPayload` cleanly onto `ReportSectionAdapter` (`ModuleReportAdapters.swift`).
+public enum ModuleReportAdapterBridge {
+    @MainActor
+    public static func makeSection(
+        from payload: ModuleCalculatedPayload,
+        atmosphericReference: AtmosphericReference
+    ) throws -> ReportSourceSection {
+        switch payload {
+        case .m01(let r): return try ReportSectionAdapter.adaptM01(r, atmosphericReference: atmosphericReference)
+        case .m02(let r): return try ReportSectionAdapter.adaptM02(r)
+        case .m03(let r): return try ReportSectionAdapter.adaptM03(r)
+        case .m03Grid(let r):
+            let rows: [ReportValueRow] = (r.status != .blocked ? r.output?.accepted ?? [] : []).flatMap { cand in
+                [
+                    ReportValueRow(key: "model_\(cand.model)", label: "BITZER \(cand.model) ×\(cand.parallelCount)", typedValue: .text(cand.ratingProvenance.sourceId)),
+                    ReportValueRow(key: "qo_\(cand.model)", label: "Qo (\(cand.model))", typedValue: .thermalPower(cand.totalCoolingCapacity)),
+                    ReportValueRow(key: "pe_\(cand.model)", label: "Pe (\(cand.model))", typedValue: .electricalPower(cand.totalPowerInput)),
+                    ReportValueRow(key: "cop_\(cand.model)", label: "COP (\(cand.model))", typedValue: .cop(cand.cop))
+                ]
+            }
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let encoded = try encoder.encode(r)
+            let digest = try CanonicalJSON.digest(jsonData: encoded, excludingPaths: ResultDigestPolicy.v1ExcludedPaths)
+            return ReportSourceSection(
+                sectionId: "sec-m03-grid",
+                moduleId: .m03,
+                title: "M03 — BITZER R410A Rating Grid Selection",
+                runId: r.trace.traceId.uuidString,
+                runResultDigest: digest,
+                status: r.status,
+                trace: r.trace,
+                typedResults: rows
+            )
+        case .m04(let r): return try ReportSectionAdapter.adaptM04(r)
+        case .m05(let r): return try ReportSectionAdapter.adaptM05(r)
+        case .m06(let r): return try ReportSectionAdapter.adaptM06(r)
+        case .m07(let r): return try ReportSectionAdapter.adaptM07(r)
+        case .m08(let r): return try ReportSectionAdapter.adaptM08(r)
+        case .m09(let r): return try ReportSectionAdapter.adaptM09(r)
+        case .m11(let r): return try ReportSectionAdapter.adaptM11(r)
+        case .m12(let r): return try ReportSectionAdapter.adaptM12(r)
+        case .m13(let r): return try ReportSectionAdapter.adaptM13(r)
+        case .m14(let r): return try ReportSectionAdapter.adaptM14(r)
+        case .m15(let r): return try ReportSectionAdapter.adaptM15(r)
+        }
+    }
+}
+
+/// Sheet exporting a single module calculation via `ReportSectionAdapter` -> `ReportEngine` (`PDF` / `JSON` / `HTML`).
+public struct ModuleReportShareSheet: View {
+    public let payload: ModuleCalculatedPayload
+    public let env: AppEnvironment
+    @Environment(\.dismiss) private var dismiss
+
+    public init(payload: ModuleCalculatedPayload, env: AppEnvironment) {
+        self.payload = payload
+        self.env = env
+    }
+
+    public var body: some View {
+        let isRU = env.unitPreferences.isRU
+
+        NavigationStack {
+            List {
+                if let section = try? ModuleReportAdapterBridge.makeSection(
+                    from: payload,
+                    atmosphericReference: env.unitPreferences.atmosphericReference
+                ),
+                   let doc = try? ReportDocumentBuilder.build(
+                       from: ReportSourceBundle(
+                           projectId: nil,
+                           projectName: section.title,
+                           generatedAtISO: CanonicalTimestamp.format(Date()),
+                           appVersion: env.appVersion,
+                           coreVersion: env.coreVersion.stringValue,
+                           catalog: ReportCatalogIdentity(
+                               catalogVersion: env.activeCatalogPointer.catalogVersion,
+                               catalogSHA256: env.activeCatalogPointer.sha256,
+                               channel: env.activeCatalogPointer.channel
+                           ),
+                           requestedKind: .draft,
+                           language: env.unitPreferences.language,
+                           sections: [section]
+                       )
+                   ) {
+                    Section(isRU ? "Отчёт модуля (ReportEngine)" : "Module Report (ReportEngine)") {
+                        LabeledContent("Section", value: section.sectionId)
+                        LabeledContent("SHA-256", value: String(doc.integrity.documentSHA256.prefix(16)) + "...")
+                            .font(.caption.monospaced())
+                        LabeledContent(isRU ? "Допущения (.fast)" : "Assumptions", value: "\(doc.assumptionsRegister.count)")
+                        LabeledContent(isRU ? "Источники" : "Sources", value: "\(doc.sourcesRegister.count)")
+                    }
+
+                    Section(isRU ? "Поделиться" : "Share") {
+                        let pdfData = PDFReportRenderer.renderPDFData(doc)
+                        if let pdfURL = writeTempFile(data: pdfData, filename: "\(section.sectionId).pdf") {
+                            ShareLink(item: pdfURL) {
+                                Label(isRU ? "PDF-отчёт (черновик)" : "PDF Report (Draft)", systemImage: "doc.richtext")
+                            }
+                        }
+                        if let jsonData = try? CanonicalJSONReportExporter.export(doc, pretty: true),
+                           let jsonURL = writeTempFile(data: jsonData, filename: "\(section.sectionId).json") {
+                            ShareLink(item: jsonURL) {
+                                Label("Canonical JSON", systemImage: "curlybraces")
+                            }
+                        }
+                        let htmlData = HTMLReportExporter.export(doc)
+                        if let htmlURL = writeTempFile(data: htmlData, filename: "\(section.sectionId).html") {
+                            ShareLink(item: htmlURL) {
+                                Label("HTML Report", systemImage: "globe")
+                            }
+                        }
+                    }
+                } else {
+                    Text(isRU ? "Не удалось сформировать отчёт." : "Unable to build module report.")
+                        .foregroundStyle(.red)
+                }
+            }
+            .navigationTitle(isRU ? "Поделиться отчётом модуля" : "Share Module Report")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isRU ? "Закрыть" : "Close") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func writeTempFile(data: Data, filename: String) -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
         }
     }
 }
