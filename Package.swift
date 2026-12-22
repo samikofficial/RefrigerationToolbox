@@ -99,7 +99,15 @@ let package = Package(
         ),
         .testTarget(
             name: "CalculationCoreTests",
-            dependencies: ["CalculationCore", "CoreUnits", "ThermoEngine", "EquipmentDatabase"],
+            dependencies: [
+                "CalculationCore",
+                "CoreUnits",
+                "ThermoEngine",
+                "EquipmentDatabase",
+                "CanonicalCoding",
+                "ProjectStore",
+                "ReportEngine"
+            ],
             path: "Tests/CalculationCoreTests"
         ),
         .testTarget(

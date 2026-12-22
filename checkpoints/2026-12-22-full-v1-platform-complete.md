@@ -45,20 +45,29 @@
 - `21` files under `AppUI/`: `project.yml` (XcodeGen), `Info.plist`, `PrivacyInfo.xcprivacy`, `README.md`, `StoreKitEntitlementManager.swift` (UI-only Free/Pro gate, `RV-07`/`ENT-T01`), `PDFReportRenderer.swift` (`CoreGraphics`/`PDFKit` A4 with `.draft` watermark).
 - `AppUI/Sources/AppUI/`: `RefrigerationToolboxApp`, `AppEnvironment`, 4-tab `MainTabView`, 10-module `TenModulesDashboardView` mapped to `M01`–`M15`, `ModuleWorkspaceView` (`.fast` banner, `bar(a)`/`bar(g)` + `AtmosphericReference`, `dew`/`bubble`/`midpoint`, `.blocked` zero-number guard, `CalculationTraceSheet`), `ModuleInputViews`, `PHDiagramChartView` (`bar(g)` axis bound to `AtmosphericReference`), `OperatingEnvelopeChartView`, `SeasonalEnergyChartView`, `ProjectWorkspaceView` + `ReportExportSheet`, `CatalogBrowserView`, `SettingsView`.
 
-## Verification Status (Honest Snapshot)
+## Verification Status (Verified Snapshot)
 
 - **Audited branch test results prior to final merge (Docker `swift:6.0`):**
   - `f782597` (`master` + `TabulatedCoolPropBackend` + `CoolPropGoldenTests`): `76/76 passed` (0 failures)
   - `042cef5` (`swarm-core-dev-a7ce4171` + `VerifiedCatalogLoaderTests`): `72/72 passed` (0 failures; +3 loader tests over `a6f4248`'s `69/69`)
   - `6530095` (`swarm-ui-dev-b315d2f2` + `AppUI`): `69/69 passed` (0 failures)
-- **Post-merge combined `swift test` on `1f5e3df` (expected `79/79`):** **NOT YET RUN** in this session because the Docker Desktop daemon is currently stopped (`open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`).
-- **Command to verify once Docker Desktop is started:**
-  ```powershell
-  $env:PATH = "C:\Users\tursu\AppData\Local\Programs\DockerDesktop\resources\bin;" + $env:PATH; docker run --rm -v "D:\Projects\RefrigerationToolbox:/app" -w /app swift:6.0 swift test
-  ```
+- **Post-merge combined `swift test` on `1f5e3df` (clean detached worktree) and `d560fe7` (`master` HEAD, Docker `swift:6.0`):** **79/79 passed, 0 failures, 0 unexpected** across all 13 suites:
+  - `CoreUnitsTests`: 9/9
+  - `ThermoEngineTests`: 5/5
+  - `CoolPropGoldenTests`: 7/7
+  - `EquipmentDatabaseTests`: 9/9
+  - `VerifiedCatalogLoaderTests`: 3/3
+  - `CalculationCoreTests` (M01–M03): 8/8
+  - `CalculationCorePhase2Tests` (M04–M07): 8/8
+  - `CalculationCorePhase3Tests` (M08–M10): 6/6
+  - `CalculationCorePhase4Tests` (M11–M15): 11/11
+  - `CanonicalCodingTests`: 4/4
+  - `ProjectStoreTests`: 3/3
+  - `ReportEngineTests`: 4/4
+  - `CatalogUpdateTests`: 2/2
+- **Note:** `AppUI/` is not compiled by the Linux `swift test` run; it requires macOS + Xcode 16 (`xcodegen generate && xcodebuild`).
 
 ## Remaining Milestones for Commercial App Store Release (`AGENTS.md` §2.9)
-1. Start Docker Desktop and run the combined `swift test` on `master` (`1f5e3df` / HEAD).
-2. Build & test `AppUI/` on macOS + Xcode 16 (`cd AppUI && xcodegen generate`).
-3. Link native C++ `CoolProp.xcframework` (replacing Plan B constant-`cp` vapor approximation) and `GRDB.swift` concrete repositories (`ProjectStoreGRDB`, `EquipmentDatabaseGRDB`).
-4. Add official `Dorin`, `Copeland`, and `Frascold` catalogs, full `EN 12900` / `AHRI 540` 10-coefficient polynomials & numeric operating-envelope polygons, verified RF normative tables (`СП 131.13330`, `СП 109.13330`, `ПУЭ-7`, `РМРС`), Ed25519 release signing for `catalog_manifest`, and official manufacturer Golden test datasets required for formal `APPROVED` status.
+1. Build & test `AppUI/` on macOS + Xcode 16 (`cd AppUI && xcodegen generate`).
+2. Link native C++ `CoolProp.xcframework` (replacing Plan B constant-`cp` vapor approximation; saturation within 0.2% / 0.05 K, superheat `ls`/`COP_theo` tolerance 15% vs HEOS in tests) and `GRDB.swift` concrete repositories (`ProjectStoreGRDB`, `EquipmentDatabaseGRDB`).
+3. Add official `Dorin`, `Copeland`, and `Frascold` catalogs, full `EN 12900` / `AHRI 540` 10-coefficient polynomials & numeric operating-envelope polygons, verified RF normative tables (`СП 131.13330`, `СП 109.13330`, `ПУЭ-7`, `РМРС`), Ed25519 release signing for `catalog_manifest`, and official manufacturer Golden test datasets required for formal `APPROVED` status.
