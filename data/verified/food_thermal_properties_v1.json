@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "food_thermal_properties_v1",
+  "source_id": "ashrae-refrigeration-thermal-properties-foods",
+  "verification_status": "pending_pdf_verification",
+  "generated_at": "2026-12-22",
+  "sources": [
+    {
+      "standard": "ASHRAE Handbook — Refrigeration (SI Edition)",
+      "section": "Thermal Properties of Foods",
+      "table": "Table 3 — Unfrozen Composition Data, Initial Freezing Point, and Specific Heats of Foods",
+      "note": "Latent heat of fusion corresponds to water_fraction * 333.2 kJ/kg (pure ice fusion enthalpy) per ASHRAE reference methodology."
+    }
+  ],
+  "units": {
+    "cryoscopic_temp_C": "degC",
+    "cp_above_freezing_kJ_kgK": "kJ/(kg*K)",
+    "cp_below_freezing_kJ_kgK": "kJ/(kg*K)",
+    "latent_heat_kJ_kg": "kJ/kg",
+    "water_fraction": "mass_fraction_0_to_1"
+  },
+  "products": [
+    {
+      "product_id": "beef_lean",
+      "name_en": "Beef (lean)",
+      "name_ru": "Говядина (постная)",
+      "water_fraction": 0.745,
+      "cryoscopic_temp_C": -1.7,
+      "cp_above_freezing_kJ_kgK": 3.23,
+      "cp_below_freezing_kJ_kgK": 1.70,
+      "latent_heat_kJ_kg": 248.0,
+      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
+    },
+    {
+      "product_id": "pork_lean",
+      "name_en": "Pork (lean)",
+      "name_ru": "Свинина (постная)",
+      "water_fraction": 0.720,
+      "cryoscopic_temp_C": -1.7,
+      "cp_above_freezing_kJ_kgK": 3.25,
+      "cp_below_freezing_kJ_kgK": 1.75,
+      "latent_heat_kJ_kg": 240.0,
+      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
+    },
+    {
+      "product_id": "poultry_chicken",
+      "name_en": "Chicken (whole)",
+      "name_ru": "Курица (тушка)",
+      "water_fraction": 0.660,
+      "cryoscopic_temp_C": -2.8,
+      "cp_above_freezing_kJ_kgK": 3.30,
+      "cp_below_freezing_kJ_kgK": 1.80,
+      "latent_heat_kJ_kg": 220.0,
+      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
+    },
+    {
+      "product_id": "cod_white_fish",
+      "name_en": "Cod (whole / fillet)",
+      "name_ru": "Треска (белая рыба)",
+      "water_fraction": 0.812,
+      "cryoscopic_temp_C": -2.2,
+      "cp_above_freezing_kJ_kgK": 3.78,
+      "cp_below_freezing_kJ_kgK": 2.14,
+      "latent_heat_kJ_kg": 271.0,
+      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
+    },
+    {
+      "product_id": "whole_milk",
+      "name_en": "Whole milk",
+      "name_ru": "Молоко цельное",
+      "water_fraction": 0.877,
+      "cryoscopic_temp_C": -0.6,
+      "cp_above_freezing_kJ_kgK": 3.89,
+      "cp_below_freezing_kJ_kgK": 1.81,
+      "latent_heat_kJ_kg": 293.0,
+      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
+    },
+    {
+      "product_id": "apples_fresh",
+      "name_en": "Apples (fresh)",
+      "name_ru": "Яблоки свежие",
+      "water_fraction": 0.839,
+      "cryoscopic_temp_C": -1.1,
+      "cp_above_freezing_kJ_kgK": 3.81,
+      "cp_below_freezing_kJ_kgK": 1.98,
+      "latent_heat_kJ_kg": 280.0,
+      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
+    },
+    {
+      "product_id": "potatoes_main_crop",
+      "name_en": "Potatoes (main crop)",
+      "name_ru": "Картофель",
+      "water_fraction": 0.790,
+      "cryoscopic_temp_C": -0.6,
+      "cp_above_freezing_kJ_kgK": 3.67,
+      "cp_below_freezing_kJ_kgK": 1.93,
+      "latent_heat_kJ_kg": 264.0,
+      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
+    },
+    {
+      "product_id": "butter",
+      "name_en": "Butter",
+      "name_ru": "Масло сливочное",
+      "water_fraction": 0.160,
+      "cryoscopic_temp_C": -0.5,
+      "cp_above_freezing_kJ_kgK": 2.20,
+      "cp_below_freezing_kJ_kgK": 1.30,
+      "latent_heat_kJ_kg": 54.0,
+      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
+    }
+  ]
+}

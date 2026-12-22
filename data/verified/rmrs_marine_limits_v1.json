@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "rmrs_marine_limits_v1",
+  "source_id": "rmrs-part-xii-part-vii",
+  "verification_status": "pending_pdf_verification",
+  "generated_at": "2026-12-22",
+  "sources": [
+    {
+      "standard": "Правила классификации и постройки морских судов РМРС (Российский морской регистр судоходства)",
+      "parts": [
+        "Часть VII «Механические установки» (Табл. 2.3.1-1 — условия окружающей среды, углы крена и дифферента)",
+        "Часть XII «Холодильные установки» (расчетная температура забортной воды, резервирование компрессоров и насосов)"
+      ]
+    }
+  ],
+  "inclination_limits_deg": {
+    "roll_static_deg": 15.0,
+    "roll_dynamic_deg": 22.5,
+    "trim_static_deg": 5.0,
+    "trim_dynamic_deg": 7.5,
+    "source": "РМРС Часть VII, Табл. 2.3.1-1"
+  },
+  "seawater_design_temperatures_C": {
+    "standard_unrestricted_service_C": 32.0,
+    "tropical_service_C": 35.0,
+    "source": "РМРС Часть VII / Часть XII «Холодильные установки»"
+  },
+  "redundancy_rules": {
+    "min_standby_compressors": 1,
+    "min_standby_seawater_pumps": 1,
+    "min_standby_brine_pumps": 1,
+    "note": "При отказе любого одного компрессора или насоса оставшееся оборудование должно обеспечивать заданный тепловой режим в соответствии с Частью XII Правил РМРС.",
+    "source": "РМРС Часть XII «Холодильные установки»"
+  }
+}

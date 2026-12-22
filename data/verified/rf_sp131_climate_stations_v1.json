@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "rf_sp131_climate_stations_v1",
+  "source_id": "rf-sp-131-13330-2020",
+  "verification_status": "pending_pdf_verification",
+  "generated_at": "2026-12-22",
+  "sources": [
+    {
+      "standard": "СП 131.13330.2020 «Строительная климатология»",
+      "section": "Раздел 4 «Климатические параметры теплого периода года»",
+      "table": "Таблица 4.1 — Температура воздуха обеспеченностью 0,98 (графа 4) и средняя максимальная температура воздуха наиболее теплого месяца (графа 5)",
+      "reference_url": "https://docs.cntd.ru/",
+      "units": {
+        "t_ext_0_98_C": "degC",
+        "t_hottest_month_mean_max_C": "degC"
+      }
+    }
+  ],
+  "stations": [
+    { "city_ru": "Москва",           "city_en": "Moscow",           "t_ext_0_98_C": 26.0, "t_hottest_month_mean_max_C": 24.5, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Санкт-Петербург",  "city_en": "Saint Petersburg", "t_ext_0_98_C": 25.0, "t_hottest_month_mean_max_C": 23.2, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Краснодар",        "city_en": "Krasnodar",        "t_ext_0_98_C": 32.0, "t_hottest_month_mean_max_C": 31.3, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Новосибирск",      "city_en": "Novosibirsk",      "t_ext_0_98_C": 27.0, "t_hottest_month_mean_max_C": 25.8, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Екатеринбург",     "city_en": "Yekaterinburg",    "t_ext_0_98_C": 26.0, "t_hottest_month_mean_max_C": 24.7, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Владивосток",      "city_en": "Vladivostok",      "t_ext_0_98_C": 23.0, "t_hottest_month_mean_max_C": 23.4, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Мурманск",         "city_en": "Murmansk",         "t_ext_0_98_C": 21.0, "t_hottest_month_mean_max_C": 17.8, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Казань",           "city_en": "Kazan",            "t_ext_0_98_C": 27.0, "t_hottest_month_mean_max_C": 26.0, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Ростов-на-Дону",   "city_en": "Rostov-on-Don",    "t_ext_0_98_C": 31.0, "t_hottest_month_mean_max_C": 29.1, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" },
+    { "city_ru": "Самара",           "city_en": "Samara",           "t_ext_0_98_C": 29.0, "t_hottest_month_mean_max_C": 27.5, "source": "СП 131.13330.2020 Табл. 4.1 (графы 4, 5)" }
+  ]
+}
