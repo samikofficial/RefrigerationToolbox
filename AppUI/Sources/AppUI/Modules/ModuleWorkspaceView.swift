@@ -1,0 +1,370 @@
+import CalculationCore
+import CoreUnits
+import SwiftUI
+import ThermoEngine
+
+/// Unified module workspace implementing `04-ios-appui-architecture.md` §3.2:
+/// - Fast vs Detailed mode switch + non-dismissible `.fast` assumptions banner
+/// - Typed inputs with explicit `bar(a)`/`bar(g)` & `dew`/`bubble`/`midpoint`
+/// - `.blocked` zero-number guard (`output == nil` => ZERO numbers shown)
+/// - Separate Thermal / Mechanical / Electrical power cards
+/// - `CalculationTraceSheet` & `Swift Charts`
+public struct ModuleWorkspaceView: View {
+    public let section: EngineeringSection
+    @Environment(AppEnvironment.self) private var env
+    @State private var vm: ModuleWorkspaceViewModel
+    @State private var showTraceSheet: Bool = false
+
+    public init(section: EngineeringSection) {
+        self.section = section
+        self._vm = State(initialValue: ModuleWorkspaceViewModel(activeModule: section.subModules[0]))
+    }
+
+    public var body: some View {
+        let isRU = env.unitPreferences.isRU
+
+        Form {
+            if section.subModules.count > 1 {
+                Section(isRU ? "Подмодуль" : "Sub-module") {
+                    Picker("", selection: $vm.activeModule) {
+                        ForEach(section.subModules, id: \.self) { mod in
+                            Text(mod.rawValue).tag(mod)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+
+            // 1. Calculation Mode Picker + Non-dismissible .fast Assumptions Banner
+            Section {
+                Picker(isRU ? "Режим расчёта" : "Calculation Mode", selection: $vm.mode) {
+                    Text(isRU ? "Быстрый (.fast)" : "Fast (.fast)").tag(CalculationMode.fast)
+                    Text(isRU ? "Подробный (.detailed)" : "Detailed (.detailed)").tag(CalculationMode.detailed)
+                }
+                .pickerStyle(.segmented)
+
+                if vm.mode == .fast {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "info.circle.fill")
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(
+                                isRU
+                                    ? "Применяются стандартные допущения методики — будут показаны в отчёте"
+                                    : "Standard engineering assumptions are applied — logged in the report"
+                            )
+                            .font(.caption.weight(.semibold))
+                            if let trace = vm.payload?.trace, !trace.assumptions.isEmpty {
+                                DisclosureGroup(isRU ? "Допущения (\(trace.assumptions.count))" : "Assumptions (\(trace.assumptions.count))") {
+                                    ForEach(trace.assumptions.indices, id: \.self) { idx in
+                                        let a = trace.assumptions[idx]
+                                        Text("• \(a.parameter): \(a.assumedValueDisplay) (\(a.normativeBasis))")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .font(.caption2)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
+            // 2. Typed Inputs
+            ModuleInputViews(vm: vm)
+
+            // Action Button
+            Section {
+                Button {
+                    vm.runCalculation(env: env)
+                } label: {
+                    HStack {
+                        Spacer()
+                        if vm.isCalculating {
+                            ProgressView()
+                                .padding(.trailing, 6)
+                        }
+                        Text(isRU ? "Рассчитать (\(vm.activeModule.rawValue))" : "Calculate (\(vm.activeModule.rawValue))")
+                            .font(.headline)
+                        Spacer()
+                    }
+                }
+                .disabled(vm.isCalculating)
+            }
+
+            if let msg = vm.inputValidationMessage {
+                Section {
+                    Label(msg, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                        .font(.subheadline)
+                }
+            }
+
+            // 3. Results & Diagnostics (with .blocked ZERO-NUMBER GUARD)
+            if let payload = vm.payload {
+                resultSection(payload: payload, isRU: isRU)
+            }
+        }
+        .navigationTitle("\(section.indexNumber). \(section.title(isRU: isRU))")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showTraceSheet) {
+            if let trace = vm.payload?.trace {
+                CalculationTraceSheet(trace: trace, isRU: isRU)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func resultSection(payload: ModuleCalculatedPayload, isRU: Bool) -> some View {
+        let trace = payload.trace
+
+        // Status Banner
+        Section(isRU ? "Статус расчёта" : "Calculation Status") {
+            HStack {
+                statusBadge(status: payload.status, isRU: isRU)
+                Spacer()
+                Button(isRU ? "Трассировка и источники" : "Trace & Sources") {
+                    showTraceSheet = true
+                }
+                .font(.caption.weight(.semibold))
+            }
+
+            // ZERO-NUMBER GUARD: when .blocked or output == nil, NEVER render computed numbers!
+            if payload.status == .blocked || !payload.hasOutput {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(
+                        isRU ? "Расчёт заблокирован — результаты не отображаются" : "Calculation blocked — computed numbers suppressed",
+                        systemImage: "xmark.octagon.fill"
+                    )
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.red)
+
+                    ForEach(trace.blockers.indices, id: \.self) { idx in
+                        let b = trace.blockers[idx]
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(b.code)
+                                .font(.caption.monospaced().bold())
+                                .foregroundStyle(.red)
+                            Text(b.message)
+                                .font(.caption)
+                            if let param = b.affectedParameter {
+                                Text("Parameter: \(param)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            if !trace.warnings.isEmpty {
+                DisclosureGroup(isRU ? "Предупреждения (\(trace.warnings.count))" : "Warnings (\(trace.warnings.count))") {
+                    ForEach(trace.warnings.indices, id: \.self) { idx in
+                        let w = trace.warnings[idx]
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(w.code)
+                                .font(.caption.monospaced().bold())
+                                .foregroundStyle(.orange)
+                            Text(w.message)
+                                .font(.caption)
+                        }
+                    }
+                }
+                .foregroundStyle(.orange)
+            }
+        }
+
+        // Valid / Warning Results (only when output != nil and status != .blocked)
+        if payload.status != .blocked && payload.hasOutput {
+            typedOutputCards(payload: payload, isRU: isRU)
+        }
+    }
+
+    @ViewBuilder
+    private func typedOutputCards(payload: ModuleCalculatedPayload, isRU: Bool) -> some View {
+        switch payload {
+        case .m01(let res):
+            if let out = res.output {
+                Section(isRU ? "Энергетический баланс (Thermal / Mech / El)" : "Power Cards (Thermal / Mech / El)") {
+                    powerCard(
+                        title: isRU ? "Холод и тепло (ThermalPower)" : "Thermal Capacity (ThermalPower)",
+                        color: .blue,
+                        rows: [
+                            (isRU ? "Уд. холодопроизводительность q₀" : "Specific Cooling q₀", String(format: "%.2f kJ/kg", out.specificCoolingCapacity.value(in: .kilojoulePerKg))),
+                            (isRU ? "Отвод тепла конденсатором Qk" : "Condenser Heat Rejection Qk", out.condenserHeatRejection.map { String(format: "%.3f kW", $0.value(in: .kilowatt)) } ?? "—")
+                        ]
+                    )
+                    powerCard(
+                        title: isRU ? "Механическая мощность вала (MechanicalPower)" : "Shaft Power (MechanicalPower)",
+                        color: .teal,
+                        rows: [
+                            (isRU ? "Изоэнтропная мощность" : "Isentropic Power", out.isentropicCompressionPower.map { String(format: "%.3f kW (mech)", $0.value(in: .kilowatt)) } ?? "—"),
+                            (isRU ? "Мощность на валу" : "Shaft Power", out.shaftPower.map { String(format: "%.3f kW (mech)", $0.value(in: .kilowatt)) } ?? "—")
+                        ]
+                    )
+                    powerCard(
+                        title: isRU ? "Электросеть (ElectricalPower)" : "Grid Power (ElectricalPower)",
+                        color: .purple,
+                        rows: [
+                            (isRU ? "Потребляемая эл. мощность" : "Electrical Input", out.electricalPowerInput.map { String(format: "%.3f kW (el)", $0.value(in: .kilowatt)) } ?? "—"),
+                            ("COP (theoretical / effective)", "\(String(format: "%.3f", out.copTheoretical.rawValue)) / \(out.copEffective.map { String(format: "%.3f", $0.rawValue) } ?? "—")")
+                        ]
+                    )
+                }
+
+                Section(isRU ? "Диаграмма lg p - h" : "lg p - h Diagram") {
+                    PHDiagramChartView(
+                        cycleOutput: out,
+                        atmosphericReference: env.unitPreferences.atmosphericReference,
+                        isRU: isRU
+                    )
+                    .frame(height: 280)
+                }
+            }
+
+        case .m02(let res):
+            if let out = res.output {
+                Section(isRU ? "Теплопритоки камеры (ThermalPower)" : "Cold Room Heat Load (ThermalPower)") {
+                    LabeledContent("Q₁ (Transmission)", value: String(format: "%.3f kW", out.q1Transmission.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent("Q₂ (Product)", value: String(format: "%.3f kW", out.q2ProductCooling.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent("Q₃ (Infiltration)", value: String(format: "%.3f kW", out.q3Infiltration.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent("Q₄ (Operational)", value: String(format: "%.3f kW", out.q4Operational.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent("Q₅ (Defrost)", value: String(format: "%.3f kW", out.q5Defrost.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Требуемая Q₀" : "Required Equipment Q₀", value: String(format: "%.3f kW", out.requiredEquipmentCapacity.value(in: .kilowatt)))
+                        .font(.headline)
+                        .monospacedDigit()
+                }
+            }
+
+        case .m03(let res):
+            if let out = res.output {
+                Section(isRU ? "Подобранные компрессоры" : "Selected Compressors") {
+                    if out.acceptedCandidates.isEmpty {
+                        Text(isRU ? "Нет подходящих моделей в каталоге для текущей рабочей точки." : "No matching catalog candidates for current operating point.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(out.acceptedCandidates, id: \.compressorId) { cand in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(cand.manufacturer.rawValue) \(cand.model)")
+                                    .font(.headline)
+                                Text("Q₀ = \(String(format: "%.2f", cand.totalCoolingCapacity.value(in: .kilowatt))) kW | P_el = \(String(format: "%.2f", cand.totalPowerInput.value(in: .kilowatt))) kW (el) | COP = \(String(format: "%.2f", cand.cop.rawValue))")
+                                    .font(.caption.monospacedDigit())
+                            }
+                        }
+                    }
+                }
+                Section(isRU ? "Рабочий конверт компрессора" : "Compressor Operating Envelope") {
+                    OperatingEnvelopeChartView(
+                        evapTempC: Double(vm.evapTempText) ?? -10,
+                        condTempC: Double(vm.condTempText) ?? 40,
+                        reference: vm.tempReference,
+                        isRU: isRU
+                    )
+                    .frame(height: 240)
+                }
+            }
+
+        case .m11(let res):
+            if let out = res.output {
+                Section(isRU ? "Результаты P/T и SH/SC" : "P/T & SH/SC Results") {
+                    if let sat = out.saturationPoint {
+                        LabeledContent("P abs", value: String(format: "%.3f bar(a)", sat.pressureAbs.value(in: .bar))).monospacedDigit()
+                        LabeledContent("P gauge", value: String(format: "%.3f bar(g)", sat.pressureGauge.value(in: .bar))).monospacedDigit()
+                        LabeledContent("Bubble (Q=0)", value: String(format: "%.2f °C", sat.bubbleTemp.value(in: .celsius))).monospacedDigit()
+                        LabeledContent("Dew (Q=1)", value: String(format: "%.2f °C", sat.dewTemp.value(in: .celsius))).monospacedDigit()
+                        LabeledContent("Glide ΔT", value: String(format: "%.2f ΔK", sat.glide.value(in: .kelvinDelta))).monospacedDigit()
+                    }
+                    if let diag = out.fieldDiagnostics {
+                        LabeledContent("Superheat (dew)", value: String(format: "%.2f ΔK", diag.superheatVsDew.value(in: .kelvinDelta))).monospacedDigit()
+                        LabeledContent("Subcooling (bubble)", value: String(format: "%.2f ΔK", diag.subcoolingVsBubble.value(in: .kelvinDelta))).monospacedDigit()
+                    }
+                }
+            }
+
+        case .m12(let res):
+            if let out = res.output {
+                Section(isRU ? "Теплофизика продукта (M12)" : "Product Freezing Results (M12)") {
+                    LabeledContent(isRU ? "Всего теплоты" : "Total Product Heat", value: String(format: "%.2f kWh", out.totalProductHeatEnergy.value(in: .kilowattHour))).monospacedDigit()
+                    LabeledContent(isRU ? "Средняя нагрузка" : "Average Cooling Power", value: String(format: "%.3f kW", out.averageCoolingThermalPower.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Пиковая нагрузка" : "Peak Cooling Power", value: String(format: "%.3f kW", out.peakCoolingThermalPower.value(in: .kilowatt))).monospacedDigit()
+                }
+            }
+
+        case .m13(let res):
+            if let out = res.output {
+                Section(isRU ? "Электрика и кабель ПУЭ-7 (M13)" : "Electrical & PUE-7 Cable (M13)") {
+                    LabeledContent(isRU ? "Рабочий ток" : "Total Running Current", value: String(format: "%.2f A", out.totalRunningCurrent.value(in: .ampere))).monospacedDigit()
+                    LabeledContent(isRU ? "Электрическая мощность" : "Total Electrical Power", value: String(format: "%.3f kW (el)", out.totalElectricalPower.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Пусковой ток" : "Peak Inrush Current", value: String(format: "%.2f A", out.peakInrushCurrent.value(in: .ampere))).monospacedDigit()
+                    if let cable = out.cableResult {
+                        LabeledContent(isRU ? "Сечение кабеля" : "Cable Cross-Section", value: String(format: "%.1f mm² (ΔU=%.2f%%)", cable.selectedCrossSection.value(in: .squareMillimeter), cable.voltageDropPercent.percent)).monospacedDigit()
+                    }
+                }
+            }
+
+        case .m14(let res):
+            if let out = res.output {
+                Section(isRU ? "Соответствие РМРС (M14)" : "RMRS Compliance (M14)") {
+                    LabeledContent(isRU ? "Статус РМРС" : "Compliance Status", value: out.classificationComplianceStatus.rawValue)
+                    LabeledContent(isRU ? "Крен / Дифферент" : "Inclination Check", value: out.inclinationCheckPassed ? "PASS" : "FAIL")
+                    LabeledContent(isRU ? "Трубки забортной воды" : "Seawater Tube Check", value: out.seawaterCondensingCheck.isTubeMaterialCompliant ? "PASS" : "FAIL")
+                    LabeledContent(isRU ? "Резервирование" : "Redundancy", value: out.redundancyCompliance.isRedundant ? "PASS" : "FAIL")
+                }
+            }
+
+        case .m15(let res):
+            if let out = res.output {
+                Section(isRU ? "Чиллер и гидравлика (M15)" : "Chiller & Hydraulics (M15)") {
+                    LabeledContent(isRU ? "Запас до замерзания" : "Freeze Margin", value: String(format: "%.2f ΔK", out.freezeSafetyMargin.value(in: .kelvinDelta))).monospacedDigit()
+                    LabeledContent(isRU ? "Расход носителя" : "Secondary Flow", value: String(format: "%.2f m³/h", out.secondaryFluidVolumeFlow.value(in: .cubicMetersPerHour))).monospacedDigit()
+                    LabeledContent(isRU ? "Гидравлич. мощность насоса" : "Pump Hydraulic Power", value: String(format: "%.3f kW (mech)", out.pumpHydraulicPower.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Нагрузка испарителя" : "Total Evap Load", value: String(format: "%.3f kW", out.totalEvaporatorLoad.value(in: .kilowatt))).monospacedDigit()
+                }
+            }
+
+        default:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func powerCard(title: String, color: Color, rows: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(color)
+            ForEach(rows.indices, id: \.self) { idx in
+                HStack {
+                    Text(rows[idx].0)
+                        .font(.subheadline)
+                    Spacer()
+                    Text(rows[idx].1)
+                        .font(.subheadline.monospacedDigit().weight(.semibold))
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func statusBadge(status: CalculationStatus, isRU: Bool) -> some View {
+        switch status {
+        case .valid:
+            Label(isRU ? "Валидно" : "Valid", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .font(.subheadline.weight(.semibold))
+        case .warning:
+            Label(isRU ? "С предупреждениями" : "Warning", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .font(.subheadline.weight(.semibold))
+        case .blocked:
+            Label(isRU ? "Заблокировано" : "Blocked", systemImage: "xmark.octagon.fill")
+                .foregroundStyle(.red)
+                .font(.subheadline.weight(.bold))
+        }
+    }
+}

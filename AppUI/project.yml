@@ -1,0 +1,118 @@
+name: RefrigerationToolbox
+options:
+  bundleIdPrefix: com.refrigerationtoolbox
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+  defaultConfig: Debug
+
+packages:
+  RefrigerationCore:
+    path: ..
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTS_MACCATALYST: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+  configs:
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG"
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      SWIFT_COMPILATION_MODE: wholemodule
+      VALIDATE_PRODUCT: YES
+
+targets:
+  Entitlements:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/Entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.refrigerationtoolbox.entitlements
+        DEFINES_MODULE: YES
+    dependencies:
+      - sdk: StoreKit.framework
+
+  ReportEnginePDF:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/ReportEnginePDF
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.refrigerationtoolbox.reportenginepdf
+        DEFINES_MODULE: YES
+    dependencies:
+      - package: RefrigerationCore
+        product: CoreUnits
+      - package: RefrigerationCore
+        product: CalculationCore
+      - package: RefrigerationCore
+        product: ReportEngine
+      - sdk: PDFKit.framework
+      - sdk: CoreGraphics.framework
+      - sdk: UIKit.framework
+
+  RefrigerationToolbox:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/AppUI
+    resources:
+      - path: Sources/AppUI/Resources/PrivacyInfo.xcprivacy
+    info:
+      path: Sources/AppUI/Resources/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.refrigerationtoolbox.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Sources/AppUI/Resources/Info.plist
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+      configs:
+        Release:
+          ENABLE_APP_SANDBOX: YES
+    dependencies:
+      - target: Entitlements
+      - target: ReportEnginePDF
+      - package: RefrigerationCore
+        product: CoreUnits
+      - package: RefrigerationCore
+        product: ThermoEngine
+      - package: RefrigerationCore
+        product: EquipmentDatabase
+      - package: RefrigerationCore
+        product: CalculationCore
+      - package: RefrigerationCore
+        product: CanonicalCoding
+      - package: RefrigerationCore
+        product: ProjectStore
+      - package: RefrigerationCore
+        product: ReportEngine
+      - package: RefrigerationCore
+        product: CatalogUpdate
+      - sdk: Charts.framework
+      - sdk: PDFKit.framework
+      - sdk: StoreKit.framework
+
+schemes:
+  RefrigerationToolbox:
+    build:
+      targets:
+        RefrigerationToolbox: all
+        Entitlements: all
+        ReportEnginePDF: all
+    run:
+      config: Debug
+    archive:
+      config: Release
