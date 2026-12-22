@@ -9,6 +9,7 @@ import ProjectStore
 import ReportEngine
 import ReportEnginePDF
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// `@MainActor @Observable` coordinator for `ProjectStore` projects, slot graph,
 /// topological recalculation, `M10` BOM composition, and report export.
@@ -21,6 +22,9 @@ public final class ProjectWorkspaceViewModel {
     public var links: [SlotLinkRecord] = []
     public var isRecalculating: Bool = false
     public var errorMessage: String?
+    public var lastExportedArchiveURL: URL?
+    public var lastExportedArchiveSHA256: String?
+    public var archiveStatusMessage: String?
 
     public init() {}
 
@@ -101,6 +105,93 @@ public final class ProjectWorkspaceViewModel {
         await refreshGraph(env: env)
     }
 
+    public func exportProjectArchive(env: AppEnvironment) async {
+        guard let project = selectedProject else { return }
+        do {
+            let slots = try await env.projectStore.slots(projectId: project.projectId)
+            let projectLinks = try await env.projectStore.links(projectId: project.projectId)
+            var runs: [CalculationRunRecord] = []
+            for slot in slots {
+                runs.append(contentsOf: try await env.projectStore.history(slotId: slot.slotId))
+            }
+            var snapshots: [CatalogSnapshotRecord] = []
+            if let snap = try await env.projectStore.snapshot(sha256: env.activeCatalogPointer.sha256) {
+                snapshots.append(snap)
+            }
+
+            let payload = ProjectArchivePayload(
+                project: project,
+                slots: slots,
+                runs: runs,
+                links: projectLinks,
+                catalogSnapshots: snapshots,
+                exportedAtISO: CanonicalTimestamp.format(Date()),
+                appVersion: env.appVersion
+            )
+            let data = try ProjectArchiveCodec.encode(payload: payload)
+            let doc = try JSONDecoder().decode(ProjectArchiveDocument.self, from: data)
+            let filename = "\(project.name.replacingOccurrences(of: " ", with: "_")).rtproj"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+            try data.write(to: url, options: .atomic)
+
+            lastExportedArchiveURL = url
+            lastExportedArchiveSHA256 = doc.archiveSHA256
+            archiveStatusMessage = env.unitPreferences.isRU
+                ? "Архив .rtproj готов и подписан SHA-256."
+                : ".rtproj archive sealed with SHA-256."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    public func importProjectArchive(from url: URL, env: AppEnvironment) async {
+        let didAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if didAccess { url.stopAccessingSecurityScopedResource() }
+        }
+        do {
+            let data = try Data(contentsOf: url)
+            let payload = try ProjectArchiveCodec.decode(data: data)
+            let created = try await env.projectStore.createProject(
+                ProjectDraft(
+                    name: payload.project.name,
+                    siteName: payload.project.siteName,
+                    customerName: payload.project.customerName,
+                    notes: payload.project.notes
+                )
+            )
+            var slotMap: [String: String] = [:]
+            for slot in payload.slots {
+                let newSlot = try await env.projectStore.addSlot(
+                    projectId: created.projectId,
+                    moduleId: slot.moduleId,
+                    instanceLabel: slot.instanceLabel
+                )
+                slotMap[slot.slotId] = newSlot.slotId
+            }
+            for link in payload.links {
+                if let up = slotMap[link.upstreamSlotId], let down = slotMap[link.downstreamSlotId] {
+                    _ = try await env.projectStore.link(
+                        SlotLinkDraft(
+                            projectId: created.projectId,
+                            upstreamSlotId: up,
+                            upstreamPort: link.upstreamPort,
+                            downstreamSlotId: down,
+                            downstreamPort: link.downstreamPort
+                        )
+                    )
+                }
+            }
+            archiveStatusMessage = env.unitPreferences.isRU
+                ? "Импортирован проект «\(created.name)» (\(payload.slots.count) слотов, целостность SHA-256 подтверждена)."
+                : "Imported '\(created.name)' (\(payload.slots.count) slots, SHA-256 verified)."
+            await loadProjects(env: env)
+            await openProject(id: created.projectId, env: env)
+        } catch {
+            archiveStatusMessage = error.localizedDescription
+        }
+    }
+
     public func buildReportDocument(
         kind: ReportDocumentKind,
         env: AppEnvironment
@@ -171,6 +262,7 @@ public struct ProjectWorkspaceView: View {
     @State private var showNewProjectAlert: Bool = false
     @State private var showPaywall: Bool = false
     @State private var showExportSheet: Bool = false
+    @State private var showArchiveImporter: Bool = false
 
     public init() {}
 
@@ -247,6 +339,15 @@ public struct ProjectWorkspaceView: View {
             .sheet(isPresented: $showExportSheet) {
                 ReportExportSheet(vm: vm)
             }
+            .fileImporter(
+                isPresented: $showArchiveImporter,
+                allowedContentTypes: [.json],
+                allowsMultipleSelection: false
+            ) { result in
+                if case .success(let urls) = result, let url = urls.first {
+                    Task { await vm.importProjectArchive(from: url, env: env) }
+                }
+            }
             .task {
                 await vm.loadProjects(env: env)
             }
@@ -307,6 +408,37 @@ public struct ProjectWorkspaceView: View {
                 showExportSheet = true
             } label: {
                 Label(isRU ? "Сборка BOM и экспорт отчёта" : "Compose BOM & Export Report", systemImage: "doc.richtext")
+            }
+
+            Button {
+                Task { await vm.exportProjectArchive(env: env) }
+            } label: {
+                Label(isRU ? "Экспорт архива (.rtproj)" : "Export Portable Archive (.rtproj)", systemImage: "archivebox")
+            }
+
+            Button {
+                showArchiveImporter = true
+            } label: {
+                Label(isRU ? "Импорт архива (.rtproj)" : "Import Portable Archive (.rtproj)", systemImage: "square.and.arrow.down")
+            }
+
+            if let sha = vm.lastExportedArchiveSHA256, let url = vm.lastExportedArchiveURL {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("archiveSHA256: \(sha.prefix(24))...")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                    ShareLink(item: url) {
+                        Label(isRU ? "Поделиться .rtproj" : "Share .rtproj", systemImage: "square.and.arrow.up")
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            if let msg = vm.archiveStatusMessage {
+                Text(msg)
+                    .font(.caption)
+                    .foregroundStyle(.teal)
             }
         }
     }

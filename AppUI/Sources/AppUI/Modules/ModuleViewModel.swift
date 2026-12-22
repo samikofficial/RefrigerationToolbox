@@ -10,6 +10,7 @@ public enum ModuleCalculatedPayload: Sendable {
     case m01(CalculationResult<M01CycleOutput>)
     case m02(CalculationResult<M02ColdRoomOutput>)
     case m03(CalculationResult<M03SelectionOutput>)
+    case m03Grid(CalculationResult<M03BitzerGridSelectionOutput>)
     case m04(CalculationResult<M04HeatExchangerOutput>)
     case m05(CalculationResult<M05ExpansionAndPipingOutput>)
     case m06(CalculationResult<M06VesselsOutput>)
@@ -27,6 +28,7 @@ public enum ModuleCalculatedPayload: Sendable {
         case .m01(let r): return r.trace
         case .m02(let r): return r.trace
         case .m03(let r): return r.trace
+        case .m03Grid(let r): return r.trace
         case .m04(let r): return r.trace
         case .m05(let r): return r.trace
         case .m06(let r): return r.trace
@@ -46,6 +48,7 @@ public enum ModuleCalculatedPayload: Sendable {
         case .m01(let r): return r.status
         case .m02(let r): return r.status
         case .m03(let r): return r.status
+        case .m03Grid(let r): return r.status
         case .m04(let r): return r.status
         case .m05(let r): return r.status
         case .m06(let r): return r.status
@@ -65,6 +68,7 @@ public enum ModuleCalculatedPayload: Sendable {
         case .m01(let r): return r.output != nil
         case .m02(let r): return r.output != nil
         case .m03(let r): return r.output != nil
+        case .m03Grid(let r): return r.output != nil
         case .m04(let r): return r.output != nil
         case .m05(let r): return r.output != nil
         case .m06(let r): return r.output != nil
@@ -185,6 +189,7 @@ public final class ModuleWorkspaceViewModel {
         let currentMode = mode
         let thermo = env.thermo
         let secondaryFluidCatalog = env.secondaryFluidCatalog
+        let bitzerR410AEvaluator = env.bitzerR410AEvaluator
         let atm = env.unitPreferences.atmosphericReference
         let scale = env.unitPreferences.pressureScale
         let snapshot = captureSnapshot()
@@ -199,6 +204,7 @@ public final class ModuleWorkspaceViewModel {
                     mode: currentMode,
                     thermo: thermo,
                     secondaryFluidCatalog: secondaryFluidCatalog,
+                    bitzerR410AEvaluator: bitzerR410AEvaluator,
                     atm: atm,
                     scale: scale,
                     snapshot: snapshot
@@ -376,6 +382,7 @@ public final class ModuleWorkspaceViewModel {
         mode: CalculationMode,
         thermo: any ThermoProvider,
         secondaryFluidCatalog: SecondaryFluidCatalogLoader?,
+        bitzerR410AEvaluator: BitzerRatingGridEvaluator?,
         atm: AtmosphericReference,
         scale: PressureDisplayScale,
         snapshot: InputSnapshot
@@ -472,6 +479,19 @@ public final class ModuleWorkspaceViewModel {
             let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
             let freq = try Frequency.hz(parseDouble(snapshot.frequencyHzText) ?? 50.0)
             let reqQ = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kW($0) }
+
+            if snapshot.refrigerant == .R410A, let evaluator = bitzerR410AEvaluator {
+                let request = M03BitzerGridRequest(
+                    mode: mode,
+                    refrigerant: .r410A,
+                    evaporatingTemp: tEvap,
+                    condensingTemp: tCond,
+                    supplyFrequency: freq,
+                    requiredCapacity: reqQ,
+                    parallelCount: snapshot.parallelCount
+                )
+                return .m03Grid(M03BitzerGridAdapter.select(request: request, evaluator: evaluator))
+            }
 
             let input = M03SelectionInput(
                 mode: mode,

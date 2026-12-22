@@ -60,6 +60,7 @@ public struct UnitDisplayPreferences: Sendable, Hashable {
 @Observable
 public final class AppEnvironment {
     public var thermo: any ThermoProvider
+    public var thermoBackendKind: CoolPropBackendKind
     public let projectStore: any (ProjectRepository & CalculationRunRepository & ProjectGraphRepository & CatalogSnapshotRepository & ReportExportRepository)
     public let entitlements: any EntitlementProvider
     public let catalogManager: CatalogUpdateManager
@@ -96,22 +97,18 @@ public final class AppEnvironment {
 
         var loadErrors: [String] = []
 
-        // 1. Load TabulatedCoolPropBackend from bundled verified JSON (no fabricated defaults).
+        // 1. Select highest-fidelity verified thermodynamic backend via CoolPropBridgeFactory.
         if let thermo {
             self.thermo = thermo
-        } else if let url = resourceBundle.url(forResource: "thermo_saturation_tables_v1", withExtension: "json") {
-            do {
-                let data = try Data(contentsOf: url)
-                self.thermo = try TabulatedCoolPropBackend(jsonData: data)
-            } catch {
-                self.thermo = CoolPropThermoEngine(bridge: UnavailableCoolPropBridge(reason: error.localizedDescription))
-                loadErrors.append("thermo_saturation_tables_v1.json: \(error.localizedDescription)")
-            }
+            self.thermoBackendKind = .tabulatedPlanB(version: thermo.backendIdentifier)
         } else {
-            self.thermo = CoolPropThermoEngine(
-                bridge: UnavailableCoolPropBridge(reason: "Bundled thermo_saturation_tables_v1.json not found.")
-            )
-            loadErrors.append("Missing bundled resource: thermo_saturation_tables_v1.json")
+            let tableURL = resourceBundle.url(forResource: "thermo_saturation_tables_v1", withExtension: "json")
+            let selection = CoolPropBridgeFactory.makeProvider(tabulatedJSONURL: tableURL)
+            self.thermo = selection.provider
+            self.thermoBackendKind = selection.kind
+            if case .unavailable(let reason) = selection.kind {
+                loadErrors.append("Thermo backend unavailable: \(reason)")
+            }
         }
 
         // 2. Load SecondaryFluidCatalogLoader (CoolProp 8.1.0 INCOMP Water/MEG/MPG).
