@@ -171,6 +171,21 @@ public actor GRDBProjectStore:
     }
 
     private func insertRun(_ run: NewCalculationRun, slotId: String?, lineage: [LineageEntry]) async throws -> CalculationRunRecord {
+        // MAJOR-1: Recompute and verify canonical resultDigest (64-hex) before persisting.
+        let providedDigest = run.resultDigest.lowercased()
+        guard providedDigest.count == 64, providedDigest.allSatisfy(\.isHexDigit) else {
+            throw ProjectStoreError.invalidInput("resultDigest must be 64 hex characters.")
+        }
+        let recomputedDigest = try CanonicalJSON.digest(
+            jsonData: run.resultJSON,
+            excludingPaths: ResultDigestPolicy.v1ExcludedPaths
+        )
+        guard recomputedDigest == providedDigest else {
+            throw ProjectStoreError.invalidInput(
+                "resultDigest mismatch: provided '\(providedDigest)' != recomputed '\(recomputedDigest)'."
+            )
+        }
+
         let runId = idGenerator.nextIdentifier()
         let now = timestampNow()
         let inputSHA = PureSHA256.hex(of: run.inputJSON)
@@ -180,22 +195,24 @@ public actor GRDBProjectStore:
             moduleId: run.moduleId,
             mode: run.mode,
             status: run.status,
-            inputPayloadVersion: 1,
-            outputPayloadVersion: 1,
+            inputPayloadVersion: run.inputPayloadVersion,
+            outputPayloadVersion: run.outputPayloadVersion,
             inputJSON: run.inputJSON,
             inputSHA256: inputSHA,
             resultJSON: run.resultJSON,
-            resultDigest: run.resultDigest,
+            resultDigest: providedDigest,
             resultDigestPolicy: ResultDigestPolicy.v1Identifier,
             provenance: run.provenance,
-            createdAt: now,
+            computedAt: now,
             supersededByRunId: nil,
-            isLegacyPayload: run.isLegacyPayload
+            isCurrent: true,
+            isLegacyPayload: run.isLegacyPayload,
+            lineage: lineage
         )
         try await dbQueue.write { db in
             if let sid = slotId {
                 try db.execute(
-                    sql: "UPDATE calculation_runs SET superseded_by_run_id = ? WHERE slot_id = ? AND superseded_by_run_id IS NULL",
+                    sql: "UPDATE calculation_runs SET superseded_by_run_id = ?, is_current = 0 WHERE slot_id = ? AND is_current = 1",
                     arguments: [runId, sid]
                 )
             }
@@ -206,7 +223,7 @@ public actor GRDBProjectStore:
                     input_payload_version, output_payload_version,
                     input_json, input_sha256, result_json, result_digest, result_digest_policy,
                     core_version, app_version, app_build, thermo_backend,
-                    catalog_version, catalog_sha256, created_at, superseded_by_run_id, is_legacy_payload
+                    catalog_version, catalog_sha256, computed_at, superseded_by_run_id, is_current
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 arguments: [
@@ -215,16 +232,24 @@ public actor GRDBProjectStore:
                     record.inputJSON, record.inputSHA256, record.resultJSON, record.resultDigest, record.resultDigestPolicy,
                     record.provenance.coreVersion.stringValue, record.provenance.appVersion, record.provenance.appBuild,
                     record.provenance.thermoBackend, record.provenance.catalog?.catalogVersion, record.provenance.catalog?.catalogSHA256,
-                    record.createdAt, record.supersededByRunId, record.isLegacyPayload ? 1 : 0
+                    record.computedAt, record.supersededByRunId, record.isCurrent ? 1 : 0
                 ]
             )
             for entry in lineage {
                 try db.execute(
                     sql: """
-                    INSERT INTO run_lineage (downstream_run_id, downstream_port, upstream_run_id, upstream_result_digest)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO run_lineage (
+                        run_id, downstream_port, upstream_run_id, upstream_port, upstream_result_digest, port_value_json
+                    ) VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    arguments: [runId, entry.downstreamPort.rawValue, entry.upstreamRunId, entry.upstreamResultDigest]
+                    arguments: [
+                        runId,
+                        entry.downstreamPort.rawValue,
+                        entry.upstreamRunId,
+                        entry.upstreamPort.rawValue,
+                        entry.upstreamResultDigest.lowercased(),
+                        entry.portValueJSON
+                    ]
                 )
             }
         }
@@ -236,7 +261,8 @@ public actor GRDBProjectStore:
             guard let row = try Row.fetchOne(db, sql: "SELECT * FROM calculation_runs WHERE run_id = ?", arguments: [id]) else {
                 return nil
             }
-            return try Self.mapRun(row)
+            let lineage = try Self.fetchLineage(db: db, runId: id)
+            return try Self.mapRun(row, lineage: lineage)
         }
     }
 
@@ -244,12 +270,14 @@ public actor GRDBProjectStore:
         try await dbQueue.read { db in
             guard let row = try Row.fetchOne(
                 db,
-                sql: "SELECT * FROM calculation_runs WHERE slot_id = ? AND superseded_by_run_id IS NULL ORDER BY created_at DESC LIMIT 1",
+                sql: "SELECT * FROM calculation_runs WHERE slot_id = ? AND is_current = 1 LIMIT 1",
                 arguments: [slotId]
             ) else {
                 return nil
             }
-            return try Self.mapRun(row)
+            let runId: String = row["run_id"]
+            let lineage = try Self.fetchLineage(db: db, runId: runId)
+            return try Self.mapRun(row, lineage: lineage)
         }
     }
 
@@ -257,9 +285,13 @@ public actor GRDBProjectStore:
         try await dbQueue.read { db in
             try Row.fetchAll(
                 db,
-                sql: "SELECT * FROM calculation_runs WHERE slot_id = ? ORDER BY created_at DESC",
+                sql: "SELECT * FROM calculation_runs WHERE slot_id = ? ORDER BY computed_at DESC",
                 arguments: [slotId]
-            ).map { try Self.mapRun($0) }
+            ).map { row in
+                let runId: String = row["run_id"]
+                let lineage = try Self.fetchLineage(db: db, runId: runId)
+                return try Self.mapRun(row, lineage: lineage)
+            }
         }
     }
 
@@ -269,13 +301,13 @@ public actor GRDBProjectStore:
             if let mod = module {
                 rows = try Row.fetchAll(
                     db,
-                    sql: "SELECT * FROM calculation_runs WHERE slot_id IS NULL AND module_id = ? ORDER BY created_at DESC LIMIT ?",
+                    sql: "SELECT * FROM calculation_runs WHERE slot_id IS NULL AND module_id = ? ORDER BY computed_at DESC LIMIT ?",
                     arguments: [mod.rawValue, limit]
                 )
             } else {
                 rows = try Row.fetchAll(
                     db,
-                    sql: "SELECT * FROM calculation_runs WHERE slot_id IS NULL ORDER BY created_at DESC LIMIT ?",
+                    sql: "SELECT * FROM calculation_runs WHERE slot_id IS NULL ORDER BY computed_at DESC LIMIT ?",
                     arguments: [limit]
                 )
             }
@@ -289,7 +321,8 @@ public actor GRDBProjectStore:
                     mode: mode,
                     status: status,
                     resultDigest: row["result_digest"],
-                    createdAt: row["created_at"]
+                    computedAt: row["computed_at"],
+                    isCurrent: (row["is_current"] as Int) != 0
                 )
             }
         }
@@ -335,6 +368,9 @@ public actor GRDBProjectStore:
     }
 
     public func link(_ link: SlotLinkDraft) async throws -> SlotLinkRecord {
+        guard link.upstreamSlotId != link.downstreamSlotId else {
+            throw ProjectStoreError.cycleDetected(path: [link.upstreamSlotId, link.downstreamSlotId])
+        }
         let now = timestampNow()
         let record = SlotLinkRecord(
             projectId: link.projectId,
@@ -345,6 +381,50 @@ public actor GRDBProjectStore:
             createdAt: now
         )
         try await dbQueue.write { db in
+            // Verify both slots exist in the same project
+            guard let upRow = try Row.fetchOne(db, sql: "SELECT project_id, module_id FROM project_slots WHERE slot_id = ?", arguments: [link.upstreamSlotId]) else {
+                throw ProjectStoreError.slotNotFound(link.upstreamSlotId)
+            }
+            guard let dnRow = try Row.fetchOne(db, sql: "SELECT project_id, module_id FROM project_slots WHERE slot_id = ?", arguments: [link.downstreamSlotId]) else {
+                throw ProjectStoreError.slotNotFound(link.downstreamSlotId)
+            }
+            let upProj: String = upRow["project_id"]
+            let dnProj: String = dnRow["project_id"]
+            guard upProj == link.projectId && dnProj == link.projectId else {
+                throw ProjectStoreError.crossProjectLink(upstreamProject: upProj, downstreamProject: dnProj)
+            }
+            if let upMod = ModuleID(rawValue: upRow["module_id"]),
+               let dnMod = ModuleID(rawValue: dnRow["module_id"]),
+               !ProjectPortCompatibility.isCompatible(
+                   upstreamModule: upMod,
+                   upstreamPort: link.upstreamPort,
+                   downstreamModule: dnMod,
+                   downstreamPort: link.downstreamPort
+               )
+            {
+                throw ProjectStoreError.incompatiblePortLink(
+                    "\(upMod.rawValue).\(link.upstreamPort.rawValue) -> \(dnMod.rawValue).\(link.downstreamPort.rawValue)"
+                )
+            }
+
+            // MAJOR-1: Check DAG acyclicity before inserting edge (can upstreamSlotId be reached from downstreamSlotId?)
+            let existingEdges = try Row.fetchAll(
+                db,
+                sql: "SELECT upstream_slot_id, downstream_slot_id FROM slot_links WHERE project_id = ?",
+                arguments: [link.projectId]
+            )
+            var adj: [String: [String]] = [:]
+            for edge in existingEdges {
+                let u: String = edge["upstream_slot_id"]
+                let v: String = edge["downstream_slot_id"]
+                if !(v == link.downstreamSlotId && u == link.upstreamSlotId) {
+                    adj[u, default: []].append(v)
+                }
+            }
+            if let cyclePath = Self.findPath(from: link.downstreamSlotId, to: link.upstreamSlotId, adjacency: adj) {
+                throw ProjectStoreError.cycleDetected(path: [link.upstreamSlotId] + cyclePath)
+            }
+
             try db.execute(
                 sql: """
                 INSERT INTO slot_links (project_id, upstream_slot_id, upstream_port, downstream_slot_id, downstream_port, created_at)
@@ -357,6 +437,20 @@ public actor GRDBProjectStore:
             )
         }
         return record
+    }
+
+    private static func findPath(from start: String, to target: String, adjacency: [String: [String]]) -> [String]? {
+        var stack: [(String, [String])] = [(start, [start])]
+        var visited: Set<String> = [start]
+        while let (node, path) = stack.popLast() {
+            for next in adjacency[node] ?? [] {
+                if next == target { return path + [next] }
+                if visited.insert(next).inserted {
+                    stack.append((next, path + [next]))
+                }
+            }
+        }
+        return nil
     }
 
     public func links(projectId: String) async throws -> [SlotLinkRecord] {
@@ -398,19 +492,27 @@ public actor GRDBProjectStore:
         var statuses: [SlotStatus] = []
         for slot in projectSlots {
             let run = try await currentRun(slotId: slot.slotId)
-            var reasons: [StaleReason] = []
+            var reasons: [StalenessReason] = []
             if let r = run {
                 if let activeSHA = activeCatalogSHA256,
                    let runSHA = r.provenance.catalog?.catalogSHA256,
                    runSHA.lowercased() != activeSHA.lowercased()
                 {
-                    reasons.append(.catalogChanged(recordedSHA: runSHA, activeSHA: activeSHA))
+                    reasons.append(.catalogChanged(fromSHA256: runSHA, toSHA256: activeSHA))
                 }
                 if r.provenance.coreVersion.differsInMajorOrMinor(from: currentCoreVersion) {
-                    reasons.append(.coreVersionChanged(recorded: r.provenance.coreVersion, current: currentCoreVersion))
+                    reasons.append(.coreVersionChanged(from: r.provenance.coreVersion, to: currentCoreVersion))
                 }
             }
-            statuses.append(SlotStatus(slotId: slot.slotId, currentRunId: run?.runId, staleReasons: reasons))
+            statuses.append(
+                SlotStatus(
+                    slotId: slot.slotId,
+                    moduleId: slot.moduleId,
+                    instanceLabel: slot.instanceLabel,
+                    currentRunId: run?.runId,
+                    reasons: reasons
+                )
+            )
         }
         return statuses
     }
@@ -464,19 +566,19 @@ public actor GRDBProjectStore:
             language: export.language,
             documentSHA256: export.documentSHA256,
             runIds: export.runIds,
-            exportedAt: now
+            createdAt: now
         )
         let runIdsJSON = try CanonicalJSON.encode(record.runIds)
         try await dbQueue.write { db in
             try db.execute(
                 sql: """
                 INSERT INTO report_exports (
-                    export_id, project_id, report_kind, format, language, document_sha256, run_ids_json, exported_at
+                    export_id, project_id, report_kind, format, language, document_sha256, run_ids_json, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 arguments: [
                     record.exportId, record.projectId, record.reportKind.rawValue, record.format.rawValue,
-                    record.language, record.documentSHA256, runIdsJSON, record.exportedAt
+                    record.language, record.documentSHA256, runIdsJSON, record.createdAt
                 ]
             )
         }
@@ -487,10 +589,10 @@ public actor GRDBProjectStore:
         try await dbQueue.read { db in
             try Row.fetchAll(
                 db,
-                sql: "SELECT * FROM report_exports WHERE project_id = ? ORDER BY exported_at DESC",
+                sql: "SELECT * FROM report_exports WHERE project_id = ? ORDER BY created_at DESC",
                 arguments: [projectId]
             ).compactMap { row in
-                guard let kind = ReportExportKind(rawValue: row["report_kind"]),
+                guard let kind = ReportKind(rawValue: row["report_kind"]),
                       let fmt = ReportExportFormat(rawValue: row["format"]) else { return nil }
                 let ids = (try? JSONDecoder().decode([String].self, from: row["run_ids_json"] as Data)) ?? []
                 return ReportExportRecord(
@@ -501,7 +603,7 @@ public actor GRDBProjectStore:
                     language: row["language"],
                     documentSHA256: row["document_sha256"],
                     runIds: ids,
-                    exportedAt: row["exported_at"]
+                    createdAt: row["created_at"]
                 )
             }
         }
@@ -513,12 +615,16 @@ public actor GRDBProjectStore:
         try await dbQueue.write { db in
             try db.execute(
                 sql: """
-                INSERT OR REPLACE INTO user_equipment (equipment_id, kind, manufacturer, model, payload_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO user_equipment_records (
+                    record_id, equipment_kind, payload_json, user_source_note, created_at
+                ) VALUES (?, ?, ?, ?, ?)
                 """,
                 arguments: [
-                    record.equipmentId, record.kind.rawValue, record.manufacturer,
-                    record.model, record.payloadJSON, record.createdAt
+                    record.recordId,
+                    record.equipmentKind.rawValue,
+                    record.payloadJSON,
+                    record.userSourceNote,
+                    record.createdAt
                 ]
             )
         }
@@ -529,18 +635,21 @@ public actor GRDBProjectStore:
         try await dbQueue.read { db in
             let rows: [Row]
             if let k = kind {
-                rows = try Row.fetchAll(db, sql: "SELECT * FROM user_equipment WHERE kind = ? ORDER BY created_at DESC", arguments: [k.rawValue])
+                rows = try Row.fetchAll(
+                    db,
+                    sql: "SELECT * FROM user_equipment_records WHERE equipment_kind = ? ORDER BY created_at DESC",
+                    arguments: [k.rawValue]
+                )
             } else {
-                rows = try Row.fetchAll(db, sql: "SELECT * FROM user_equipment ORDER BY created_at DESC")
+                rows = try Row.fetchAll(db, sql: "SELECT * FROM user_equipment_records ORDER BY created_at DESC")
             }
-            return rows.compactMap { row in
-                guard let k = UserEquipmentKind(rawValue: row["kind"]) else { return nil }
-                return UserEquipmentRecord(
-                    equipmentId: row["equipment_id"],
-                    kind: k,
-                    manufacturer: row["manufacturer"],
-                    model: row["model"],
+            return try rows.compactMap { row in
+                guard let k = UserEquipmentKind(rawValue: row["equipment_kind"]) else { return nil }
+                return try UserEquipmentRecord(
+                    recordId: row["record_id"],
+                    equipmentKind: k,
                     payloadJSON: row["payload_json"],
+                    userSourceNote: row["user_source_note"],
                     createdAt: row["created_at"]
                 )
             }
@@ -564,7 +673,25 @@ public actor GRDBProjectStore:
         )
     }
 
-    private static func mapRun(_ row: Row) throws -> CalculationRunRecord {
+    private static func fetchLineage(db: Database, runId: String) throws -> [LineageEntry] {
+        try Row.fetchAll(
+            db,
+            sql: "SELECT * FROM run_lineage WHERE run_id = ?",
+            arguments: [runId]
+        ).compactMap { row in
+            guard let dnPort = ProjectPort(rawValue: row["downstream_port"]),
+                  let upPort = ProjectPort(rawValue: row["upstream_port"]) else { return nil }
+            return LineageEntry(
+                downstreamPort: dnPort,
+                upstreamRunId: row["upstream_run_id"],
+                upstreamPort: upPort,
+                upstreamResultDigest: row["upstream_result_digest"],
+                portValueJSON: row["port_value_json"]
+            )
+        }
+    }
+
+    private static func mapRun(_ row: Row, lineage: [LineageEntry]) throws -> CalculationRunRecord {
         guard let mod = ModuleID(rawValue: row["module_id"]),
               let mode = CalculationMode(rawValue: row["mode"]),
               let status = CalculationStatus(rawValue: row["status"]) else {
@@ -600,9 +727,11 @@ public actor GRDBProjectStore:
                 thermoBackend: row["thermo_backend"],
                 catalog: cat
             ),
-            createdAt: row["created_at"],
+            computedAt: row["computed_at"],
             supersededByRunId: row["superseded_by_run_id"],
-            isLegacyPayload: (row["is_legacy_payload"] as Int) != 0
+            isCurrent: (row["is_current"] as Int) != 0,
+            isLegacyPayload: false,
+            lineage: lineage
         )
     }
 }
