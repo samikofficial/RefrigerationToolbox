@@ -333,6 +333,82 @@ public struct ModuleWorkspaceView: View {
                 }
             }
 
+        case .m04(let res):
+            if let out = res.output {
+                Section(isRU ? "Теплообменник (M04)" : "Heat Exchanger (M04)") {
+                    LabeledContent("LMTD", value: String(format: "%.2f ΔK", out.lmtd.value(in: .kelvinDelta))).monospacedDigit()
+                    if let area = out.requiredArea {
+                        LabeledContent(isRU ? "Требуемая площадь" : "Required Area", value: String(format: "%.2f m²", area.value(in: .squareMeter))).monospacedDigit()
+                    }
+                    if let u = out.fouledOverallU {
+                        LabeledContent("U (fouled)", value: String(format: "%.1f W/(m²·K)", u.value(in: .wPerM2K))).monospacedDigit()
+                    }
+                }
+            }
+
+        case .m05(let res):
+            if let out = res.output {
+                Section(isRU ? "Трубопроводы (M05)" : "Piping Results (M05)") {
+                    ForEach(out.lines, id: \.id) { line in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(line.id) (\(line.role.rawValue))").font(.subheadline.bold())
+                            Text(
+                                String(
+                                    format: "v=%.2f m/s | ΔP=%.3f Δbar | oil=%@",
+                                    line.velocityFullLoad.value(in: .metersPerSecond),
+                                    line.pressureDrop.value(in: .bar),
+                                    line.oilReturnStatus.rawValue
+                                )
+                            )
+                            .font(.caption.monospacedDigit())
+                        }
+                    }
+                }
+            }
+
+        case .m06(let res):
+            if let out = res.output {
+                Section(isRU ? "Ресивер и ТР ТС 032 (M06)" : "Receiver & TR TS 032 (M06)") {
+                    LabeledContent(isRU ? "Мин. объём ресивера" : "Required Receiver Volume", value: String(format: "%.2f L", out.requiredReceiverVolume.value(in: .liter))).monospacedDigit()
+                    LabeledContent("PS", value: String(format: "%.2f bar(g)", out.designGaugePressure.value(in: .bar))).monospacedDigit()
+                    LabeledContent("PS·V", value: String(format: "%.1f bar(g)·L", out.psVProduct.value(in: .barGaugeLiter))).monospacedDigit()
+                    LabeledContent(isRU ? "Группа среды ТР ТС 032" : "TR TS 032 Group", value: "\(out.trTs032FluidGroup)")
+                }
+            }
+
+        case .m07(let res):
+            if let out = res.output {
+                Section(isRU ? "2-ступ. цикл и ECO (M07)" : "Two-Stage & ECO (M07)") {
+                    LabeledContent(isRU ? "Мощность вала (общ.)" : "Total Shaft Power", value: String(format: "%.3f kW (mech)", out.totalShaftPower.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Отвод тепла конденсатором" : "Condenser Heat Rejection", value: String(format: "%.3f kW", out.condenserHeatRejection.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent("COP (shaft)", value: String(format: "%.3f", out.systemCopShaft.rawValue)).monospacedDigit()
+                    LabeledContent("COP (1-stage baseline)", value: String(format: "%.3f", out.singleStageBaselineCop.rawValue)).monospacedDigit()
+                }
+            }
+
+        case .m08(let res):
+            if let out = res.output, let ch = out.charge {
+                Section(isRU ? "Заправка системы (M08)" : "System Charge (M08)") {
+                    LabeledContent(isRU ? "Полная заправка" : "Total Charge", value: String(format: "%.2f kg", ch.totalCharge.value(in: .kilogram))).font(.headline).monospacedDigit()
+                    LabeledContent("Components", value: "\(ch.componentCharges.count)")
+                }
+            }
+
+        case .m09(let res):
+            if let out = res.output {
+                Section(isRU ? "Годовая энергия и стоимость (M09)" : "Annual Energy & Cost (M09)") {
+                    LabeledContent(isRU ? "Энергия в год" : "Annual Electricity", value: String(format: "%.0f kWh", out.annualElectricalEnergy.value(in: .kilowattHour))).monospacedDigit()
+                    LabeledContent(isRU ? "Стоимость в год" : "Annual Cost", value: String(format: "%.0f %@", out.annualElectricityCost.amount, out.annualElectricityCost.currency.rawValue)).font(.headline).monospacedDigit()
+                    if let scop = out.seasonalCOP {
+                        LabeledContent("Seasonal COP", value: String(format: "%.3f", scop.rawValue)).monospacedDigit()
+                    }
+                }
+                Section(isRU ? "Энергопотребление по бинам" : "Bin Energy Chart") {
+                    SeasonalEnergyChartView(bins: out.binEvaluations, isRU: isRU)
+                        .frame(height: 240)
+                }
+            }
+
         case .m11(let res):
             if let out = res.output {
                 Section(isRU ? "Результаты P/T и SH/SC" : "P/T & SH/SC Results") {
