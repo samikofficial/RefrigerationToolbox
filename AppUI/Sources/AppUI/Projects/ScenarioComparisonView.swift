@@ -1,4 +1,5 @@
 import CalculationCore
+import CanonicalCoding
 import CoreUnits
 import Foundation
 import Observation
@@ -413,6 +414,26 @@ public struct ScenarioComparisonView: View {
                             .font(.caption)
                             .foregroundStyle(.orange)
                     }
+
+                    if res.status != .blocked,
+                       res.output != nil,
+                       let jsonData = try? CanonicalJSON.encode(res, pretty: true),
+                       let jsonURL = writeTempFile(data: jsonData, filename: "ScenarioComparison.json") {
+                        ShareLink(item: jsonURL) {
+                            Label(
+                                isRU ? "Поделиться сравнением (JSON)" : "Share Comparison (JSON)",
+                                systemImage: "square.and.arrow.up"
+                            )
+                            .font(.subheadline.weight(.semibold))
+                        }
+                    } else if res.status == .blocked {
+                        Label(
+                            isRU ? "Экспорт заблокирован (статус BLOCKED)" : "Export disabled (BLOCKED status)",
+                            systemImage: "square.and.arrow.up"
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    }
                 }
 
                 // ZERO-NUMBER GUARD: never display numbers when blocked or output == nil
@@ -517,5 +538,15 @@ public struct ScenarioComparisonView: View {
     private func signedNumber(_ value: Double, decimals: Int, lang: ReportLanguage) -> String {
         let sign = value > 0 ? "+" : ""
         return sign + EngineeringFormatting.formatNumber(value, decimals: decimals, language: lang)
+    }
+
+    private func writeTempFile(data: Data, filename: String) -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
     }
 }
