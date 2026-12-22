@@ -12,7 +12,7 @@
 - **`PRAGMA integrity_check`:** `ok`
 - **`PRAGMA foreign_key_check`:** `0 errors`
 - **PDF Originals Hashed (`sources/manifest.json`):** `4`
-- **Swift Test Files (`Tests/`):** `22`
+- **Swift Test Files (`Tests/`):** `23`
 
 | SQLite Table | Row Count |
 |---|---|
@@ -87,6 +87,7 @@
 
 ## 6. Discovered Swift Test Suites
 
+- `Tests/CalculationCoreTests/AllNineRefrigerantsRegressionTests.swift`
 - `Tests/CalculationCoreTests/CalculationCorePhase2Tests.swift`
 - `Tests/CalculationCoreTests/CalculationCorePhase3Tests.swift`
 - `Tests/CalculationCoreTests/CalculationCorePhase4Tests.swift`
