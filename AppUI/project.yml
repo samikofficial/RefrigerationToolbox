@@ -70,6 +70,13 @@ targets:
       - path: Sources/AppUI
     resources:
       - path: Sources/AppUI/Resources/PrivacyInfo.xcprivacy
+      - path: ../data/verified/thermo_saturation_tables_v1.json
+      - path: ../data/verified/secondary_fluids_coolprop_v1.json
+      - path: ../data/verified/bitzer_ecoline_full_catalog.json
+      - path: ../data/verified/bitzer_screw_full_catalog.json
+      - path: ../data/verified/bitzer_r410a_rating_grid.json
+      - path: ../data/verified/equipment_catalog_v1.sqlite
+      - path: ../data/verified/catalog_manifest_v1.json
     info:
       path: Sources/AppUI/Resources/Info.plist
     settings:

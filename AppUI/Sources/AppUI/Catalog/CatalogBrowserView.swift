@@ -1,12 +1,28 @@
 import CatalogUpdate
+import CoreUnits
 import EquipmentDatabase
 import SwiftUI
 import ThermoEngine
 
-/// Catalog browser & OTA status view (`04-ios-appui-architecture.md` §2, §7.3).
+/// Catalog browser displaying verified BITZER v1 ECOLINE & Screw compressors,
+/// interactive `R410A` rating lookup via `BitzerRatingGridEvaluator`, refrigerant metadata,
+/// and signed catalog manifest provenance (`04-ios-appui-architecture.md` §2, §7.3).
 public struct CatalogBrowserView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var searchText: String = ""
+    @State private var selectedTab: CatalogSectionTab = .bitzerCompressors
+    @State private var selectedR410AModel: String = ""
+    @State private var lookupToC: String = "-10.0"
+    @State private var lookupTcC: String = "40.0"
+    @State private var lookupResult: BitzerRatingGridEvaluationResult?
+    @State private var lookupError: String?
+
+    public enum CatalogSectionTab: String, CaseIterable, Identifiable {
+        case bitzerCompressors = "BITZER"
+        case r410aRating = "R410A"
+        case refrigerants = "Ref"
+        public var id: String { rawValue }
+    }
 
     public init() {}
 
@@ -15,52 +31,278 @@ public struct CatalogBrowserView: View {
 
         NavigationStack {
             List {
-                // Catalog Status Banner
+                // Catalog Status & Provenance Banner
                 Section(isRU ? "Статус каталога оборудования" : "Equipment Catalog Status") {
                     LabeledContent(isRU ? "Версия" : "Version", value: env.activeCatalogPointer.catalogVersion)
                     LabeledContent(isRU ? "Канал" : "Channel", value: env.activeCatalogPointer.channel)
                     LabeledContent("Schema", value: "v\(env.activeCatalogPointer.schemaVersion)")
                     LabeledContent("SHA-256", value: String(env.activeCatalogPointer.sha256.prefix(16)) + "...")
                         .font(.caption.monospaced())
-                    if env.activeCatalogPointer.channel == "beta" {
+
+                    if let manifest = env.catalogManifest {
+                        LabeledContent(
+                            "ECOLINE / Screw v1",
+                            value: "\(manifest.recordCounts["ecoline_v1_models"] ?? 0) / \(manifest.recordCounts["screw_v1_models"] ?? 0)"
+                        )
+                        .monospacedDigit()
+                        LabeledContent(
+                            "R410A Grid / Fluids",
+                            value: "\(manifest.recordCounts["rating_grid_points"] ?? 0) / \(manifest.recordCounts["secondary_fluid_properties"] ?? 0)"
+                        )
+                        .monospacedDigit()
+                    }
+
+                    if !env.dataLoadErrors.isEmpty {
+                        ForEach(env.dataLoadErrors, id: \.self) { err in
+                            Label(err, systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.red)
+                        }
+                    }
+
+                    if env.activeCatalogPointer.channel == "beta" || env.activeCatalogPointer.channel == "dev" {
                         Label(
-                            isRU ? "BETA DATA — проверьте пометки верификации" : "BETA DATA — check verification badges",
-                            systemImage: "exclamationmark.triangle.fill"
+                            env.activeCatalogPointer.channel == "beta"
+                                ? (isRU ? "BETA DATA — проверьте пометки верификации" : "BETA DATA — check verification badges")
+                                : (isRU ? "DEV CATALOG — подпись Ed25519 ожидается" : "DEV CATALOG — Ed25519 signing pending"),
+                            systemImage: "info.circle.fill"
                         )
                         .font(.caption)
                         .foregroundStyle(.orange)
                     }
                 }
 
-                Section(isRU ? "Поддерживаемые хладагенты (AGENTS.md §2.4)" : "Supported Refrigerants") {
-                    ForEach(filteredRefrigerants, id: \.self) { ref in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(ref.rawValue)
-                                    .font(.headline)
-                                Text("\(ref.glideClassification.rawValue) • \(ref.isCopperCompatible ? "Cu OK" : "No Cu/Brass")")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(ref.ashraeSafetyClass.rawValue)
-                                .font(.caption.bold())
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Color.accentColor.opacity(0.12))
-                                .clipShape(Capsule())
-                        }
+                // Section Picker
+                Section {
+                    Picker("", selection: $selectedTab) {
+                        Text(isRU ? "BITZER v1" : "BITZER v1").tag(CatalogSectionTab.bitzerCompressors)
+                        Text("R410A Grid").tag(CatalogSectionTab.r410aRating)
+                        Text(isRU ? "Хладагенты" : "Refrigerants").tag(CatalogSectionTab.refrigerants)
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                switch selectedTab {
+                case .bitzerCompressors:
+                    bitzerCompressorsSections(isRU: isRU)
+                case .r410aRating:
+                    r410aRatingSection(isRU: isRU)
+                case .refrigerants:
+                    refrigerantsSection(isRU: isRU)
+                }
+            }
+            .searchable(text: $searchText, prompt: isRU ? "Поиск модели, серии или хладагента" : "Search model, series, or refrigerant")
+            .navigationTitle(isRU ? "Справочник" : "Catalog")
+            .onAppear {
+                if selectedR410AModel.isEmpty, let first = env.bitzerR410AEvaluator?.availableModels.first {
+                    selectedR410AModel = first
+                }
+            }
+        }
+    }
+
+    // MARK: - Real BITZER v1 ECOLINE & Screw Compressors
+
+    @ViewBuilder
+    private func bitzerCompressorsSections(isRU: Bool) -> some View {
+        if let bundle = env.bitzerCatalogBundle {
+            let ecoFiltered = filterCompressors(bundle.ecolineV1Compressors)
+            let screwFiltered = filterCompressors(bundle.screwV1Compressors)
+
+            Section(isRU ? "ECOLINE v1 (\(ecoFiltered.count) из \(bundle.ecolineV1Compressors.count))" : "ECOLINE v1 (\(ecoFiltered.count) of \(bundle.ecolineV1Compressors.count))") {
+                ForEach(ecoFiltered, id: \.compressorId) { comp in
+                    compressorRow(comp)
+                }
+            }
+
+            Section(isRU ? "Винтовые HS/CSH/CSW v1 (\(screwFiltered.count) из \(bundle.screwV1Compressors.count))" : "Screw HS/CSH/CSW v1 (\(screwFiltered.count) of \(bundle.screwV1Compressors.count))") {
+                ForEach(screwFiltered, id: \.compressorId) { comp in
+                    compressorRow(comp)
+                }
+            }
+        } else {
+            Section {
+                Text(isRU ? "Каталог BITZER JSON не загружен." : "BITZER JSON catalog is not loaded.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func compressorRow(_ comp: CompressorRecord) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("\(comp.model)")
+                    .font(.headline)
+                Spacer()
+                Text(comp.series)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.accentColor.opacity(0.12))
+                    .clipShape(Capsule())
+            }
+
+            HStack(spacing: 12) {
+                if let disp = comp.displacement50Hz {
+                    Text(String(format: "V=%.1f m³/h", disp.value(in: .cubicMetersPerHour)))
+                }
+                if let mra = comp.maxOperatingCurrent {
+                    Text(String(format: "MRA=%.1f A", mra.value(in: .ampere)))
+                }
+                if let oil = comp.oilCharge {
+                    Text(String(format: "Oil=%.2f L", oil.value(in: .liter)))
+                }
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+
+            if let oilType = comp.oilType {
+                Text("Oil: \(oilType)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 10) {
+                if let lp = comp.maxLP {
+                    Text(String(format: "LP≤%.0f bar(g)", lp.value(in: .bar)))
+                }
+                if let hp = comp.maxHP {
+                    Text(String(format: "HP≤%.0f bar(g)", hp.value(in: .bar)))
+                }
+                Spacer()
+                Text("src: \(comp.sourceId)")
+                    .font(.caption2.monospaced())
+            }
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 2)
+    }
+
+    // MARK: - Interactive R410A Rating Lookup (BitzerRatingGridEvaluator)
+
+    @ViewBuilder
+    private func r410aRatingSection(isRU: Bool) -> some View {
+        Section(isRU ? "Интерактивный подбор BITZER R410A (50 Hz)" : "BITZER R410A Rating Lookup (50 Hz)") {
+            if let evaluator = env.bitzerR410AEvaluator {
+                Picker(isRU ? "Модель" : "Model", selection: $selectedR410AModel) {
+                    ForEach(evaluator.availableModels, id: \.self) { model in
+                        Text(model).tag(model)
+                    }
+                }
+                NumericQuantityField(label: isRU ? "Темп. кипения T₀" : "Evaporating Temp T₀", unit: "°C", text: $lookupToC)
+                NumericQuantityField(label: isRU ? "Темп. конденсации Tc" : "Condensing Temp Tc", unit: "°C", text: $lookupTcC)
+
+                Button {
+                    runR410ALookup(evaluator: evaluator)
+                } label: {
+                    HStack {
+                        Spacer()
+                        Text(isRU ? "Рассчитать по таблице KP-101-2-RUS" : "Lookup in KP-101-2-RUS Grid")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
                     }
                 }
 
-                Section(isRU ? "Производители компрессоров" : "Compressor Manufacturers") {
-                    ForEach(Manufacturer.allCases, id: \.self) { mfg in
-                        LabeledContent(mfg.rawValue, value: isRU ? "Полиномы EN 12900 / Конверты" : "EN 12900 Polynomials & Envelopes")
+                if let err = lookupError {
+                    Label(err, systemImage: "xmark.octagon.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                if let res = lookupResult {
+                    VStack(alignment: .leading, spacing: 6) {
+                        LabeledContent("Q₀", value: String(format: "%.3f kW", res.coolingCapacity.value(in: .kilowatt)))
+                            .font(.headline.monospacedDigit())
+                        LabeledContent("P_el", value: String(format: "%.3f kW (el)", res.powerInput.value(in: .kilowatt)))
+                            .monospacedDigit()
+                        LabeledContent("COP", value: String(format: "%.3f", res.cop.rawValue))
+                            .monospacedDigit()
+                        LabeledContent(isRU ? "Метод" : "Interpolation", value: res.interpolationKind.rawValue)
+                            .font(.caption)
+                        Text("src: \(res.sourceId) | SHA: \(res.sourceSha256.prefix(16))...")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                        ForEach(res.cornerCitations.indices, id: \.self) { idx in
+                            let c = res.cornerCitations[idx]
+                            Text(
+                                String(
+                                    format: "• (%.1f, %.1f) °C — p.%@ %@",
+                                    c.evaporatingTemp.value(in: .celsius),
+                                    c.condensingTemp.value(in: .celsius),
+                                    c.page.map(String.init) ?? "?",
+                                    c.table ?? ""
+                                )
+                            )
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.tertiary)
+                        }
                     }
+                    .padding(.vertical, 4)
+                }
+            } else {
+                Text(isRU ? "Сетка R410A (bitzer_r410a_rating_grid.json) не загружена." : "R410A rating grid is not loaded.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - Supported Refrigerants
+
+    @ViewBuilder
+    private func refrigerantsSection(isRU: Bool) -> some View {
+        Section(isRU ? "Поддерживаемые хладагенты (AGENTS.md §2.4)" : "Supported Refrigerants") {
+            ForEach(filteredRefrigerants, id: \.self) { ref in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(ref.rawValue)
+                            .font(.headline)
+                        Text("\(ref.glideClassification.rawValue) • \(ref.isCopperCompatible ? "Cu OK" : "No Cu/Brass")")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(ref.ashraeSafetyClass.rawValue)
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.accentColor.opacity(0.12))
+                        .clipShape(Capsule())
                 }
             }
-            .searchable(text: $searchText, prompt: isRU ? "Поиск хладагента или серии" : "Search refrigerant or series")
-            .navigationTitle(isRU ? "Справочник" : "Catalog")
+        }
+    }
+
+    private func runR410ALookup(evaluator: BitzerRatingGridEvaluator) {
+        lookupResult = nil
+        lookupError = nil
+        guard let toVal = Double(lookupToC.replacingOccurrences(of: ",", with: ".")),
+              let tcVal = Double(lookupTcC.replacingOccurrences(of: ",", with: ".")) else {
+            lookupError = "Invalid temperature values."
+            return
+        }
+        do {
+            lookupResult = try evaluator.evaluate(
+                model: selectedR410AModel,
+                refrigerant: .r410A,
+                frequency: try Frequency.hz(50.0),
+                evaporatingTemp: try Temperature.celsius(toVal),
+                condensingTemp: try Temperature.celsius(tcVal)
+            )
+        } catch {
+            lookupError = error.localizedDescription
+        }
+    }
+
+    private func filterCompressors(_ list: [CompressorRecord]) -> [CompressorRecord] {
+        if searchText.isEmpty { return list }
+        return list.filter {
+            $0.model.localizedCaseInsensitiveContains(searchText)
+                || $0.series.localizedCaseInsensitiveContains(searchText)
+                || $0.sourceId.localizedCaseInsensitiveContains(searchText)
         }
     }
 
