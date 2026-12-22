@@ -78,6 +78,14 @@ public struct SettingsView: View {
                     LabeledContent("Thermo Backend", value: env.thermo.backendIdentifier)
                     LabeledContent("Backend Kind", value: backendKindLabel(env.thermoBackendKind))
                         .font(.caption)
+                    NavigationLink {
+                        VerificationStatusView()
+                    } label: {
+                        Label(
+                            isRU ? "Достоверность данных и источники" : "Data Verification & Sources",
+                            systemImage: "checkmark.shield"
+                        )
+                    }
                 }
             }
             .navigationTitle(isRU ? "Настройки" : "Settings")
