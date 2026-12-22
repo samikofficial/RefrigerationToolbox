@@ -415,16 +415,40 @@ public struct ScenarioComparisonView: View {
                             .foregroundStyle(.orange)
                     }
 
-                    if res.status != .blocked,
-                       res.output != nil,
-                       let jsonData = try? CanonicalJSON.encode(res, pretty: true),
-                       let jsonURL = writeTempFile(data: jsonData, filename: "ScenarioComparison.json") {
-                        ShareLink(item: jsonURL) {
-                            Label(
-                                isRU ? "Поделиться сравнением (JSON)" : "Share Comparison (JSON)",
-                                systemImage: "square.and.arrow.up"
-                            )
-                            .font(.subheadline.weight(.semibold))
+                    if res.status != .blocked, res.output != nil {
+                        if let jsonData = try? CanonicalJSON.encode(res, pretty: true),
+                           let jsonURL = writeTempFile(data: jsonData, filename: "ScenarioComparison.json") {
+                            ShareLink(item: jsonURL) {
+                                Label(
+                                    isRU ? "Поделиться сравнением (JSON)" : "Share Comparison (JSON)",
+                                    systemImage: "square.and.arrow.up"
+                                )
+                                .font(.subheadline.weight(.semibold))
+                            }
+                        }
+                        if let htmlURL = writeTempFile(
+                            data: ScenarioComparisonHTMLExporter.export(res, language: lang),
+                            filename: "ScenarioComparison.html"
+                        ) {
+                            ShareLink(item: htmlURL) {
+                                Label(
+                                    isRU ? "Поделиться сравнением (HTML)" : "Share Comparison (HTML)",
+                                    systemImage: "doc.richtext"
+                                )
+                                .font(.subheadline)
+                            }
+                        }
+                        if let csvURL = writeTempFile(
+                            data: ScenarioComparisonCSVExporter.export(res, dialect: .excelRU),
+                            filename: "ScenarioComparison_ru.csv"
+                        ) {
+                            ShareLink(item: csvURL) {
+                                Label(
+                                    isRU ? "Поделиться сравнением (CSV Excel-RU)" : "Share Comparison (CSV Excel-RU)",
+                                    systemImage: "tablecells"
+                                )
+                                .font(.subheadline)
+                            }
                         }
                     } else if res.status == .blocked {
                         Label(
