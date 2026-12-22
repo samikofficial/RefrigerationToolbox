@@ -49,7 +49,7 @@ docker run --rm -v "D:\Projects\RefrigerationToolbox:/app" -w /app swift:6.0 swi
 ```bash
 # macOS + Xcode 16: generate and build/test native iOS AppUI
 cd AppUI && xcodegen generate
-xcodebuild test -project AppUI/RefrigerationToolbox.xcodeproj -scheme RefrigerationToolbox \
+xcodebuild test -project RefrigerationToolbox.xcodeproj -scheme RefrigerationToolbox \
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
 ```
 
