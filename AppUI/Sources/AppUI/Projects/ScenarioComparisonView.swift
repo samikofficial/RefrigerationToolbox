@@ -154,7 +154,7 @@ public final class ScenarioComparisonViewModel {
                 annualOperatingCost: annualCost,
                 capex: capex,
                 en378SafetyStatus: nil,
-                sources: cycleResult.sources
+                sources: cycleResult.trace.sources
             )
         )
     }
