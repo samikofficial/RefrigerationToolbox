@@ -1,0 +1,521 @@
+import CalculationCore
+import CoreUnits
+import Foundation
+import Observation
+import ReportEngine
+import SwiftUI
+import ThermoEngine
+
+/// `@MainActor @Observable` coordinator for refrigerant plant scenario comparison.
+/// Captures a `Sendable` snapshot on `@MainActor`, runs `M01CycleCalculator` and
+/// `PlantScenarioComparator` on `Task.detached`, and enforces `.blocked` zero-number guards
+/// (zero engineering formulas or hidden refrigerant substitutions in UI).
+@MainActor
+@Observable
+public final class ScenarioComparisonViewModel {
+    public var baselineRefrigerant: Refrigerant = .R404A
+
+    public var alt1Enabled: Bool = true
+    public var alt1Refrigerant: Refrigerant = .R448A
+    public var alt1CapexDeltaText: String = "0"
+
+    public var alt2Enabled: Bool = true
+    public var alt2Refrigerant: Refrigerant = .R290
+    public var alt2CapexDeltaText: String = "150000"
+
+    public var coolingLoadKWText: String = "15.0"
+    public var evapTempText: String = "-10.0"
+    public var condTempText: String = "40.0"
+    public var superheatText: String = "10.0"
+    public var subcoolingText: String = "2.0"
+    public var isentropicEffText: String = "70.0"
+    public var electromechanicalEffText: String = "90.0"
+
+    public var annualHoursText: String = "6000.0"
+    public var tariffRUBPerKWhText: String = "7.50"
+    public var tempReference: TemperatureReference = .dewPoint
+
+    public var isRunning: Bool = false
+    public var comparisonResult: CalculationResult<PlantScenarioComparisonOutput>?
+    public var baselineSnapshot: PlantScenarioSnapshot?
+    public var scenarioBlockers: [CalculationWarning] = []
+    public var errorMessage: String?
+
+    public init() {}
+
+    private struct AlternativeSpec: Sendable {
+        let id: String
+        let refrigerant: Refrigerant
+        let capexDeltaText: String
+    }
+
+    private struct Snapshot: Sendable {
+        let baselineRefrigerant: Refrigerant
+        let alternatives: [AlternativeSpec]
+        let coolingLoadKWText: String
+        let evapTempText: String
+        let condTempText: String
+        let superheatText: String
+        let subcoolingText: String
+        let isentropicEffText: String
+        let electromechanicalEffText: String
+        let annualHoursText: String
+        let tariffRUBPerKWhText: String
+        let tempReference: TemperatureReference
+        let atmosphericReference: AtmosphericReference
+    }
+
+    private struct RunOutcome: Sendable {
+        let baseline: PlantScenarioSnapshot?
+        let comparison: CalculationResult<PlantScenarioComparisonOutput>?
+        let blockers: [CalculationWarning]
+    }
+
+    private nonisolated static func parseFinite(_ text: String, label: String) throws -> Double {
+        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(normalized), value.isFinite else {
+            throw UnitError.nonFiniteValue(quantity: label)
+        }
+        return value
+    }
+
+    private nonisolated static func buildSnapshot(
+        id: String,
+        refrigerant: Refrigerant,
+        capexRUB: Double,
+        loadKW: ThermalPower,
+        t0: Temperature,
+        tc: Temperature,
+        sh: TemperatureDelta,
+        sc: TemperatureDelta,
+        etaIs: Percentage,
+        etaEm: Percentage,
+        annualHours: TimeDuration,
+        tariffRUBPerKWh: Double,
+        tempReference: TemperatureReference,
+        atm: AtmosphericReference,
+        thermo: any ThermoProvider
+    ) -> Result<PlantScenarioSnapshot, [CalculationWarning]> {
+        let input = M01CycleInput(
+            mode: .fast,
+            refrigerant: refrigerant,
+            evaporationSpec: .temperature(t0, reference: tempReference),
+            condensationSpec: .temperature(tc, reference: tempReference),
+            usefulSuperheat: sh,
+            subcooling: sc,
+            targetCoolingCapacity: loadKW,
+            isentropicEfficiency: etaIs,
+            electromechanicalEfficiency: etaEm,
+            atmosphericReference: atm
+        )
+        let cycleResult = M01CycleCalculator.calculate(input: input, thermo: thermo)
+        guard cycleResult.status != .blocked, let output = cycleResult.output else {
+            return .failure(cycleResult.blockers.isEmpty
+                ? [CalculationWarning(severity: .blocker, code: "M01_BLOCKED", message: "M01 cycle calculation blocked for \(refrigerant.rawValue).", affectedParameter: id)]
+                : cycleResult.blockers)
+        }
+
+        guard let pEl = output.electricalPowerInput, let cop = output.copEffective else {
+            return .failure([
+                CalculationWarning(
+                    severity: .blocker,
+                    code: "M01_MISSING_ELECTRICAL_POWER",
+                    message: "Missing electrical power or effective COP from M01 for \(refrigerant.rawValue).",
+                    affectedParameter: id
+                )
+            ])
+        }
+
+        let annualKWhValue = pEl.value(in: .kilowatt) * annualHours.value(in: .hour)
+        let annualCostValue = annualKWhValue * tariffRUBPerKWh
+        guard let annualEnergy = try? ElectricalEnergy.kWh(annualKWhValue),
+              let annualCost = try? CurrencyAmount(amount: annualCostValue, currency: .rub),
+              let capex = try? CurrencyAmount(amount: capexRUB, currency: .rub) else {
+            return .failure([
+                CalculationWarning(
+                    severity: .blocker,
+                    code: "SCENARIO_NUMERICAL_ERROR",
+                    message: "Non-finite energy or currency value for \(refrigerant.rawValue).",
+                    affectedParameter: id
+                )
+            ])
+        }
+
+        return .success(
+            PlantScenarioSnapshot(
+                id: id,
+                name: refrigerant.rawValue,
+                refrigerant: refrigerant,
+                coolingCapacity: loadKW,
+                electricalPower: pEl,
+                cop: cop,
+                annualEnergy: annualEnergy,
+                annualOperatingCost: annualCost,
+                capex: capex,
+                en378SafetyStatus: nil,
+                sources: cycleResult.trace.sources
+            )
+        )
+    }
+
+    public func runComparison(env: AppEnvironment) {
+        errorMessage = nil
+        comparisonResult = nil
+        baselineSnapshot = nil
+        scenarioBlockers = []
+
+        var alts: [AlternativeSpec] = []
+        if alt1Enabled {
+            alts.append(AlternativeSpec(id: "alt-1", refrigerant: alt1Refrigerant, capexDeltaText: alt1CapexDeltaText))
+        }
+        if alt2Enabled {
+            alts.append(AlternativeSpec(id: "alt-2", refrigerant: alt2Refrigerant, capexDeltaText: alt2CapexDeltaText))
+        }
+
+        let thermo = env.thermo
+        let snapshot = Snapshot(
+            baselineRefrigerant: baselineRefrigerant,
+            alternatives: alts,
+            coolingLoadKWText: coolingLoadKWText,
+            evapTempText: evapTempText,
+            condTempText: condTempText,
+            superheatText: superheatText,
+            subcoolingText: subcoolingText,
+            isentropicEffText: isentropicEffText,
+            electromechanicalEffText: electromechanicalEffText,
+            annualHoursText: annualHoursText,
+            tariffRUBPerKWhText: tariffRUBPerKWhText,
+            tempReference: tempReference,
+            atmosphericReference: env.unitPreferences.atmosphericReference
+        )
+
+        isRunning = true
+        Task { [weak self] in
+            guard let self else { return }
+            let outcome: Result<RunOutcome, Error> = await Task.detached(priority: .userInitiated) {
+                let q0 = try ThermalPower.kW(Self.parseFinite(snapshot.coolingLoadKWText, label: "Q0 (kW)"))
+                let t0 = try Temperature.celsius(Self.parseFinite(snapshot.evapTempText, label: "T0 (°C)"))
+                let tc = try Temperature.celsius(Self.parseFinite(snapshot.condTempText, label: "Tc (°C)"))
+                let sh = try TemperatureDelta.kelvinDelta(Self.parseFinite(snapshot.superheatText, label: "SH (ΔK)"))
+                let sc = try TemperatureDelta.kelvinDelta(Self.parseFinite(snapshot.subcoolingText, label: "SC (ΔK)"))
+                let etaIs = try Percentage(percent: Self.parseFinite(snapshot.isentropicEffText, label: "η_is (%)"))
+                let etaEm = try Percentage(percent: Self.parseFinite(snapshot.electromechanicalEffText, label: "η_em (%)"))
+                let hours = try TimeDuration.hours(Self.parseFinite(snapshot.annualHoursText, label: "Operating hours"))
+                let tariff = try Self.parseFinite(snapshot.tariffRUBPerKWhText, label: "Electricity tariff (RUB/kWh)")
+
+                guard !snapshot.alternatives.isEmpty else {
+                    return RunOutcome(
+                        baseline: nil,
+                        comparison: nil,
+                        blockers: [
+                            CalculationWarning(
+                                severity: .blocker,
+                                code: "SCENARIO_NO_ALTERNATIVES",
+                                message: "Enable at least one alternative scenario.",
+                                affectedParameter: "alternatives"
+                            )
+                        ]
+                    )
+                }
+
+                let baseRes = Self.buildSnapshot(
+                    id: "baseline",
+                    refrigerant: snapshot.baselineRefrigerant,
+                    capexRUB: 0.0,
+                    loadKW: q0,
+                    t0: t0,
+                    tc: tc,
+                    sh: sh,
+                    sc: sc,
+                    etaIs: etaIs,
+                    etaEm: etaEm,
+                    annualHours: hours,
+                    tariffRUBPerKWh: tariff,
+                    tempReference: snapshot.tempReference,
+                    atm: snapshot.atmosphericReference,
+                    thermo: thermo
+                )
+
+                guard case .success(let baseSnap) = baseRes else {
+                    if case .failure(let issues) = baseRes {
+                        return RunOutcome(baseline: nil, comparison: nil, blockers: issues)
+                    }
+                    return RunOutcome(baseline: nil, comparison: nil, blockers: [])
+                }
+
+                var altSnaps: [PlantScenarioSnapshot] = []
+                var collectedBlockers: [CalculationWarning] = []
+
+                for spec in snapshot.alternatives {
+                    let capexDelta = try Self.parseFinite(spec.capexDeltaText, label: "ΔCAPEX (\(spec.refrigerant.rawValue))")
+                    let altRes = Self.buildSnapshot(
+                        id: spec.id,
+                        refrigerant: spec.refrigerant,
+                        capexRUB: capexDelta,
+                        loadKW: q0,
+                        t0: t0,
+                        tc: tc,
+                        sh: sh,
+                        sc: sc,
+                        etaIs: etaIs,
+                        etaEm: etaEm,
+                        annualHours: hours,
+                        tariffRUBPerKWh: tariff,
+                        tempReference: snapshot.tempReference,
+                        atm: snapshot.atmosphericReference,
+                        thermo: thermo
+                    )
+                    switch altRes {
+                    case .success(let snap):
+                        altSnaps.append(snap)
+                    case .failure(let issues):
+                        collectedBlockers.append(contentsOf: issues)
+                    }
+                }
+
+                guard collectedBlockers.isEmpty else {
+                    return RunOutcome(baseline: baseSnap, comparison: nil, blockers: collectedBlockers)
+                }
+
+                let comparison = PlantScenarioComparator().compare(baseline: baseSnap, alternatives: altSnaps)
+                return RunOutcome(baseline: baseSnap, comparison: comparison, blockers: [])
+            }.result
+
+            self.isRunning = false
+            switch outcome {
+            case .success(let run):
+                self.baselineSnapshot = run.baseline
+                self.comparisonResult = run.comparison
+                self.scenarioBlockers = run.blockers
+            case .failure(let err):
+                self.errorMessage = err.localizedDescription
+            }
+        }
+    }
+}
+
+/// Interactive refrigerant plant scenario comparison screen powered by `M01CycleCalculator`
+/// and `PlantScenarioComparator`. Enforces strict `.blocked` zero-number guards.
+public struct ScenarioComparisonView: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var vm = ScenarioComparisonViewModel()
+    @State private var showTraceSheet: Bool = false
+
+    public init() {}
+
+    public var body: some View {
+        let isRU = env.unitPreferences.isRU
+        let lang = env.unitPreferences.language
+
+        Form {
+            Section(isRU ? "Базовый сценарий" : "Baseline Scenario") {
+                Picker(isRU ? "Базовый хладагент" : "Baseline Refrigerant", selection: $vm.baselineRefrigerant) {
+                    ForEach(Refrigerant.allCases, id: \.self) { ref in
+                        Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
+                    }
+                }
+            }
+
+            Section(isRU ? "Альтернативы (1–2 сценария)" : "Alternatives (1–2 Scenarios)") {
+                Toggle(isRU ? "Альтернатива 1" : "Alternative 1", isOn: $vm.alt1Enabled)
+                if vm.alt1Enabled {
+                    Picker(isRU ? "Хладагент 1" : "Refrigerant 1", selection: $vm.alt1Refrigerant) {
+                        ForEach(Refrigerant.allCases, id: \.self) { ref in
+                            Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
+                        }
+                    }
+                    NumericQuantityField(label: isRU ? "ΔCAPEX (1)" : "ΔCAPEX (1)", unit: "RUB", text: $vm.alt1CapexDeltaText)
+                }
+
+                Toggle(isRU ? "Альтернатива 2" : "Alternative 2", isOn: $vm.alt2Enabled)
+                if vm.alt2Enabled {
+                    Picker(isRU ? "Хладагент 2" : "Refrigerant 2", selection: $vm.alt2Refrigerant) {
+                        ForEach(Refrigerant.allCases, id: \.self) { ref in
+                            Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
+                        }
+                    }
+                    NumericQuantityField(label: isRU ? "ΔCAPEX (2)" : "ΔCAPEX (2)", unit: "RUB", text: $vm.alt2CapexDeltaText)
+                }
+            }
+
+            Section(isRU ? "Режим и экономические параметры" : "Operating Point & Economics") {
+                TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.baselineRefrigerant, isRU: isRU)
+                NumericQuantityField(label: "Q₀", unit: "kW (th)", text: $vm.coolingLoadKWText)
+                NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
+                NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
+                NumericQuantityField(label: "SH (dew)", unit: "ΔK", text: $vm.superheatText)
+                NumericQuantityField(label: "SC (bubble)", unit: "ΔK", text: $vm.subcoolingText)
+                NumericQuantityField(label: "η_is", unit: "%", text: $vm.isentropicEffText)
+                NumericQuantityField(label: "η_em", unit: "%", text: $vm.electromechanicalEffText)
+                NumericQuantityField(label: isRU ? "Часы работы / год" : "Operating Hours / yr", unit: "h", text: $vm.annualHoursText)
+                NumericQuantityField(label: isRU ? "Тариф э/э" : "Electricity Tariff", unit: "RUB/kWh", text: $vm.tariffRUBPerKWhText)
+
+                Button {
+                    vm.runComparison(env: env)
+                } label: {
+                    HStack {
+                        Spacer()
+                        if vm.isRunning { ProgressView().padding(.trailing, 6) }
+                        Text(isRU ? "Сравнить сценарии" : "Compare Scenarios")
+                            .font(.headline)
+                        Spacer()
+                    }
+                }
+                .disabled(vm.isRunning)
+            }
+
+            if let errorMessage = vm.errorMessage {
+                Section {
+                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.red)
+                }
+            }
+
+            if !vm.scenarioBlockers.isEmpty {
+                Section(isRU ? "Блокировки расчёта" : "Calculation Blockers") {
+                    ForEach(vm.scenarioBlockers.indices, id: \.self) { idx in
+                        let b = vm.scenarioBlockers[idx]
+                        Text("[\(b.code)] \(b.message)")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+
+            if let res = vm.comparisonResult {
+                Section(isRU ? "Статус и диагностика" : "Status & Diagnostics") {
+                    HStack {
+                        Label(
+                            res.status.rawValue.uppercased(),
+                            systemImage: res.status == .blocked ? "xmark.octagon.fill" : (res.status == .warning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        )
+                        .foregroundStyle(res.status == .blocked ? .red : (res.status == .warning ? .orange : .green))
+                        .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Button(isRU ? "Источники" : "Sources") {
+                            showTraceSheet = true
+                        }
+                        .font(.caption.weight(.semibold))
+                    }
+
+                    ForEach(res.blockers.indices, id: \.self) { idx in
+                        let b = res.blockers[idx]
+                        Text("[\(b.code)] \(b.message)")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+
+                    ForEach(res.warnings.indices, id: \.self) { idx in
+                        let w = res.warnings[idx]
+                        Text("[\(w.code)] \(w.message)")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
+
+                // ZERO-NUMBER GUARD: never display numbers when blocked or output == nil
+                if res.status != .blocked, let output = res.output {
+                    Section(isRU ? "База: \(output.baselineName)" : "Baseline: \(output.baselineName)") {
+                        metricRow(
+                            label: "COP (base)",
+                            value: EngineeringFormatting.cop(output.baselineCOP, language: lang)
+                        )
+                        if let base = vm.baselineSnapshot {
+                            metricRow(
+                                label: "P_el (base)",
+                                value: EngineeringFormatting.electricalPower(base.electricalPower, language: lang)
+                            )
+                        }
+                    }
+
+                    Section(isRU ? "Ранжированные альтернативы" : "Ranked Alternatives") {
+                        ForEach(output.rankedAlternatives, id: \.scenarioId) { delta in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("#\(delta.rank) \(delta.scenarioName)")
+                                        .font(.headline)
+                                    Spacer()
+                                    Text(delta.refrigerant.ashraeSafetyClass.rawValue)
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(Color.secondary.opacity(0.16))
+                                        .clipShape(Capsule())
+                                }
+
+                                metricRow(
+                                    label: "ΔCOP",
+                                    value: "\(signedNumber(delta.copDelta.rawRatio, decimals: 3, lang: lang)) (\(signedNumber(delta.copChangePercent.rawRatio, decimals: 1, lang: lang)) %)"
+                                )
+
+                                if let pSavings = delta.electricalPowerSavings {
+                                    metricRow(
+                                        label: "ΔP_el",
+                                        value: EngineeringFormatting.electricalPower(pSavings, language: lang)
+                                    )
+                                } else {
+                                    metricRow(
+                                        label: "ΔP_el",
+                                        value: "\(signedNumber(delta.electricalPowerSavingsRatio.rawRatio * 100.0, decimals: 1, lang: lang)) %"
+                                    )
+                                }
+
+                                if let eSavings = delta.annualEnergySavings {
+                                    metricRow(
+                                        label: isRU ? "Экономия э/э / год" : "Annual Energy Savings",
+                                        value: "\(EngineeringFormatting.formatNumber(eSavings.value(in: .kilowattHour), decimals: 0, language: lang)) \(isRU ? "кВт·ч" : "kWh")"
+                                    )
+                                }
+
+                                if let costSavings = delta.annualCostSavings {
+                                    metricRow(
+                                        label: isRU ? "Экономия / год" : "Annual Cost Savings",
+                                        value: "\(signedNumber(costSavings.amount, decimals: 0, lang: lang)) \(costSavings.currency.rawValue)"
+                                    )
+                                }
+
+                                if let payback = delta.simplePaybackDuration {
+                                    let years = payback.value(in: .second) / (365.25 * 24.0 * 3600.0)
+                                    metricRow(
+                                        label: isRU ? "Окупаемость" : "Simple Payback",
+                                        value: "\(EngineeringFormatting.formatNumber(years, decimals: 2, language: lang)) \(isRU ? "лет" : "yr")"
+                                    )
+                                } else if let capexDelta = delta.capexDelta, capexDelta.amount > 0.0 {
+                                    metricRow(
+                                        label: isRU ? "Окупаемость" : "Simple Payback",
+                                        value: isRU ? "Не окупается" : "Non-recoverable"
+                                    )
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(isRU ? "Сравнение сценариев" : "Scenario Comparison")
+        .sheet(isPresented: $showTraceSheet) {
+            if let trace = vm.comparisonResult?.trace {
+                CalculationTraceSheet(trace: trace, isRU: isRU)
+            }
+        }
+    }
+
+    private func metricRow(label: String, value: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+                .font(.caption.monospacedDigit().weight(.semibold))
+        }
+    }
+
+    private func signedNumber(_ value: Double, decimals: Int, lang: ReportLanguage) -> String {
+        let sign = value > 0 ? "+" : ""
+        return sign + EngineeringFormatting.formatNumber(value, decimals: decimals, language: lang)
+    }
+}
