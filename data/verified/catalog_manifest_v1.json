@@ -7,10 +7,10 @@
   "createdAt": "2026-12-07T00:00:00Z",
   "file": {
     "name": "equipment_catalog_v1.sqlite",
-    "sizeBytes": 278528,
-    "sha256": "0fcf8416635083f082d89b5a82ed86bf599bc029c8e427f9452da7d3dc5b3cdf"
+    "sizeBytes": 315392,
+    "sha256": "e93ccb643cbbc334d55a10d751eac15f04bdc3856ea1c4c5376414fd8eaa7188"
   },
-  "contentDigest": "0fcf8416635083f082d89b5a82ed86bf599bc029c8e427f9452da7d3dc5b3cdf",
+  "contentDigest": "e93ccb643cbbc334d55a10d751eac15f04bdc3856ea1c4c5376414fd8eaa7188",
   "sources": [
     {
       "sourceId": "bitzer-kp-180",
@@ -41,16 +41,44 @@
       "sha256": "d4dfd72548f4d79e83a41374631661e582f1a667f521809865428e13897013a5",
       "verificationStatus": "verified",
       "licenseStatus": "open_source_mit"
+    },
+    {
+      "sourceId": "rf-pue-7-gost-22483",
+      "sha256": "74c30f1527a4742991e051b842b22d0e894154f3182e29cbc2e4dc34b595ca44",
+      "verificationStatus": "pending_verification",
+      "licenseStatus": "public_normative_reference"
+    },
+    {
+      "sourceId": "rf-sp-131-13330-2020",
+      "sha256": "269ffa383a9c31a1491e21d144b371472338dd2797664fae2023f8ec7dde573e",
+      "verificationStatus": "pending_verification",
+      "licenseStatus": "public_normative_reference"
+    },
+    {
+      "sourceId": "ashrae-refrigeration-thermal-properties-foods",
+      "sha256": "fe6546ed793e372d3752f8ede9baa3df1775b98764090673b9becadc9381229c",
+      "verificationStatus": "pending_verification",
+      "licenseStatus": "public_normative_reference"
+    },
+    {
+      "sourceId": "rmrs-part-xii-part-vii",
+      "sha256": "f6582c8458bf603974d26b22804e053cf5b349f5c7a1e5b071c71109865857ab",
+      "verificationStatus": "pending_verification",
+      "licenseStatus": "public_normative_reference"
     }
   ],
   "recordCounts": {
-    "data_sources": 5,
+    "data_sources": 9,
     "ecoline_v1_models": 136,
     "screw_v1_models": 90,
     "compressors_unique": 224,
     "compressor_electrical": 243,
     "rating_grid_points": 256,
-    "secondary_fluid_properties": 105
+    "secondary_fluid_properties": 105,
+    "rf_pue7_copper_cables": 12,
+    "rf_climate_stations": 10,
+    "food_thermal_properties": 8,
+    "rmrs_marine_limits": 1
   },
   "revokedCatalogVersions": [],
   "signingKeyId": "offline-dev-pending-signing"

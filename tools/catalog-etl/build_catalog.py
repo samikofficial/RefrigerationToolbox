@@ -254,6 +254,56 @@ def create_schema(conn: sqlite3.Connection) -> None:
             conductivity_w_mk           REAL NOT NULL CHECK (conductivity_w_mk > 0),
             source_id                   TEXT NOT NULL REFERENCES data_sources(source_id)
         );
+
+        CREATE TABLE rf_pue7_copper_cables (
+            cable_id                  TEXT PRIMARY KEY NOT NULL,
+            cross_section_mm2         REAL NOT NULL CHECK (cross_section_mm2 > 0),
+            cores                     INTEGER NOT NULL CHECK (cores > 0),
+            insulation                TEXT NOT NULL,
+            installation              TEXT NOT NULL,
+            max_continuous_current_a  REAL NOT NULL CHECK (max_continuous_current_a > 0),
+            resistivity_20c_ohm_mm2_m REAL NOT NULL CHECK (resistivity_20c_ohm_mm2_m > 0),
+            verification_status       TEXT NOT NULL,
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id)
+        );
+
+        CREATE TABLE rf_climate_stations (
+            station_id                   TEXT PRIMARY KEY NOT NULL,
+            city_ru                      TEXT NOT NULL,
+            city_en                      TEXT NOT NULL,
+            t_ext_0_98_c                 REAL NOT NULL,
+            t_hottest_month_mean_max_c   REAL NOT NULL,
+            verification_status          TEXT NOT NULL,
+            source_id                    TEXT NOT NULL REFERENCES data_sources(source_id)
+        );
+
+        CREATE TABLE food_thermal_properties (
+            product_id                TEXT PRIMARY KEY NOT NULL,
+            name_en                   TEXT NOT NULL,
+            name_ru                   TEXT NOT NULL,
+            water_fraction            REAL NOT NULL CHECK (water_fraction >= 0.0 AND water_fraction <= 1.0),
+            cryoscopic_temp_c         REAL NOT NULL,
+            cp_above_freezing_kj_kgk  REAL NOT NULL CHECK (cp_above_freezing_kj_kgk > 0),
+            cp_below_freezing_kj_kgk  REAL NOT NULL CHECK (cp_below_freezing_kj_kgk > 0),
+            latent_heat_kj_kg         REAL NOT NULL CHECK (latent_heat_kj_kg >= 0),
+            verification_status       TEXT NOT NULL,
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id)
+        );
+
+        CREATE TABLE rmrs_marine_limits (
+            profile_id                TEXT PRIMARY KEY NOT NULL,
+            roll_static_deg           REAL NOT NULL CHECK (roll_static_deg > 0),
+            roll_dynamic_deg          REAL NOT NULL CHECK (roll_dynamic_deg > 0),
+            trim_static_deg           REAL NOT NULL CHECK (trim_static_deg > 0),
+            trim_dynamic_deg          REAL NOT NULL CHECK (trim_dynamic_deg > 0),
+            seawater_standard_c       REAL NOT NULL,
+            seawater_tropical_c       REAL NOT NULL,
+            min_standby_compressors   INTEGER NOT NULL CHECK (min_standby_compressors >= 0),
+            min_standby_seawater_pumps INTEGER NOT NULL CHECK (min_standby_seawater_pumps >= 0),
+            min_standby_brine_pumps   INTEGER NOT NULL CHECK (min_standby_brine_pumps >= 0),
+            verification_status       TEXT NOT NULL,
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id)
+        );
         """
     )
 
@@ -267,6 +317,22 @@ def main() -> int:
     sec_fluids_data = json.loads(sec_fluids_path.read_text(encoding="utf-8"))
     sec_fluids_sha = sha256_file(sec_fluids_path)
     sec_source_id = f"coolprop-{sec_fluids_data['coolprop_version']}-incomp"
+
+    pue_path = DATA_VERIFIED / "rf_pue7_copper_cables_v1.json"
+    pue_data = json.loads(pue_path.read_text(encoding="utf-8"))
+    pue_sha = sha256_file(pue_path)
+
+    sp131_path = DATA_VERIFIED / "rf_sp131_climate_stations_v1.json"
+    sp131_data = json.loads(sp131_path.read_text(encoding="utf-8"))
+    sp131_sha = sha256_file(sp131_path)
+
+    food_path = DATA_VERIFIED / "food_thermal_properties_v1.json"
+    food_data = json.loads(food_path.read_text(encoding="utf-8"))
+    food_sha = sha256_file(food_path)
+
+    rmrs_path = DATA_VERIFIED / "rmrs_marine_limits_v1.json"
+    rmrs_data = json.loads(rmrs_path.read_text(encoding="utf-8"))
+    rmrs_sha = sha256_file(rmrs_path)
 
     ecoline_v1 = [r for r in ecoline_data["records"] if r.get("v1_refrigerant_scope") is True]
     screw_v1 = [r for r in screw_data["records"] if r.get("v1_refrigerant_scope") is True]
@@ -344,6 +410,32 @@ def main() -> int:
                 "licenseStatus": "open_source_mit",
             }
         )
+
+        # 1c. Register 4 RF/ASHRAE normative reference sources (pending_verification until official PDFs hashed)
+        normative_sources = [
+            (pue_data["source_id"], "RF PUE-7 Table 1.3.6 & GOST 22483-2012", "Minenergo RF / Rosstandart", "PUE-7-T1.3.6", pue_sha),
+            (sp131_data["source_id"], "SP 131.13330.2020 Table 4.1 Climate Stations", "Minstroy RF", "SP-131.13330.2020", sp131_sha),
+            (food_data["source_id"], "ASHRAE Refrigeration Thermal Properties of Foods Table 3", "ASHRAE / VNIKhI", "ASHRAE-FOOD-T3", food_sha),
+            (rmrs_data["source_id"], "RMRS Rules Part VII & Part XII Marine Limits", "RMRS", "RMRS-VII-XII", rmrs_sha),
+        ]
+        for nsid, ntitle, npub, ndoc, nsha in normative_sources:
+            conn.execute(
+                """
+                INSERT INTO data_sources (
+                    source_id, title, publisher, document_code, version,
+                    published_date, retrieved_date, sha256, verification_status, notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (nsid, ntitle, npub, ndoc, "v1", None, "2026-12-22", nsha, "pending_verification", "pending_pdf_verification"),
+            )
+            catalog_sources.append(
+                {
+                    "sourceId": nsid,
+                    "sha256": nsha,
+                    "verificationStatus": "pending_verification",
+                    "licenseStatus": "public_normative_reference",
+                }
+            )
 
         # 2. Insert compressors + compressor_electrical
         seen_keys: set[tuple[str, str, str]] = set()
@@ -530,6 +622,109 @@ def main() -> int:
                 )
                 sec_fluid_count += 1
 
+        # 5. Insert RF PUE-7 copper cables (12 rows)
+        pue_count = 0
+        pue_rho = float(pue_data["conductor_material"]["resistivity_20C_ohm_mm2_per_m"])
+        for idx, c in enumerate(pue_data["cables"]):
+            conn.execute(
+                """
+                INSERT INTO rf_pue7_copper_cables (
+                    cable_id, cross_section_mm2, cores, insulation, installation,
+                    max_continuous_current_a, resistivity_20c_ohm_mm2_m, verification_status, source_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    f"pue7_cu_3c_{c['cross_section_mm2']}_{idx}",
+                    float(c["cross_section_mm2"]),
+                    int(c["cores"]),
+                    c["insulation"],
+                    c["installation"],
+                    float(c["max_continuous_current_A"]),
+                    pue_rho,
+                    pue_data["verification_status"],
+                    pue_data["source_id"],
+                ),
+            )
+            pue_count += 1
+
+        # 6. Insert RF SP 131.13330.2020 climate stations (10 rows)
+        station_count = 0
+        for s in sp131_data["stations"]:
+            st_id = re.sub(r"[^a-z0-9]+", "_", s["city_en"].lower()).strip("_")
+            conn.execute(
+                """
+                INSERT INTO rf_climate_stations (
+                    station_id, city_ru, city_en, t_ext_0_98_c, t_hottest_month_mean_max_c,
+                    verification_status, source_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    st_id,
+                    s["city_ru"],
+                    s["city_en"],
+                    float(s["t_ext_0_98_C"]),
+                    float(s["t_hottest_month_mean_max_C"]),
+                    sp131_data["verification_status"],
+                    sp131_data["source_id"],
+                ),
+            )
+            station_count += 1
+
+        # 7. Insert ASHRAE food thermal properties (8 rows)
+        food_count = 0
+        for p in food_data["products"]:
+            conn.execute(
+                """
+                INSERT INTO food_thermal_properties (
+                    product_id, name_en, name_ru, water_fraction, cryoscopic_temp_c,
+                    cp_above_freezing_kj_kgk, cp_below_freezing_kj_kgk, latent_heat_kj_kg,
+                    verification_status, source_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    p["product_id"],
+                    p["name_en"],
+                    p["name_ru"],
+                    float(p["water_fraction"]),
+                    float(p["cryoscopic_temp_C"]),
+                    float(p["cp_above_freezing_kJ_kgK"]),
+                    float(p["cp_below_freezing_kJ_kgK"]),
+                    float(p["latent_heat_kJ_kg"]),
+                    food_data["verification_status"],
+                    food_data["source_id"],
+                ),
+            )
+            food_count += 1
+
+        # 8. Insert RMRS marine limits (1 row)
+        inc = rmrs_data["inclination_limits_deg"]
+        sw = rmrs_data["seawater_design_temperatures_C"]
+        red = rmrs_data["redundancy_rules"]
+        conn.execute(
+            """
+            INSERT INTO rmrs_marine_limits (
+                profile_id, roll_static_deg, roll_dynamic_deg, trim_static_deg, trim_dynamic_deg,
+                seawater_standard_c, seawater_tropical_c, min_standby_compressors,
+                min_standby_seawater_pumps, min_standby_brine_pumps, verification_status, source_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "rmrs_default_v1",
+                float(inc["roll_static_deg"]),
+                float(inc["roll_dynamic_deg"]),
+                float(inc["trim_static_deg"]),
+                float(inc["trim_dynamic_deg"]),
+                float(sw["standard_unrestricted_service_C"]),
+                float(sw["tropical_service_C"]),
+                int(red["min_standby_compressors"]),
+                int(red["min_standby_seawater_pumps"]),
+                int(red["min_standby_brine_pumps"]),
+                rmrs_data["verification_status"],
+                rmrs_data["source_id"],
+            ),
+        )
+        rmrs_count = 1
+
         conn.commit()
 
         # Integrity & FK checks
@@ -567,6 +762,10 @@ def main() -> int:
             "compressor_electrical": elec_count,
             "rating_grid_points": grid_count,
             "secondary_fluid_properties": sec_fluid_count,
+            "rf_pue7_copper_cables": pue_count,
+            "rf_climate_stations": station_count,
+            "food_thermal_properties": food_count,
+            "rmrs_marine_limits": rmrs_count,
         },
         "revokedCatalogVersions": [],
         "signingKeyId": "offline-dev-pending-signing",
@@ -574,7 +773,7 @@ def main() -> int:
 
     MANIFEST_OUT.write_text(json.dumps(bundle_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Built {SQLITE_OUT.relative_to(ROOT)} ({sqlite_size} bytes, sha256={sqlite_sha})")
-    print(f"Counts: ecoline_v1={len(ecoline_v1)}, screw_v1={len(screw_v1)}, total={comp_count}, electrical={elec_count}, r410a_points={grid_count}, secondary_fluid_points={sec_fluid_count}")
+    print(f"Counts: ecoline_v1={len(ecoline_v1)}, screw_v1={len(screw_v1)}, total={comp_count}, electrical={elec_count}, r410a_points={grid_count}, secondary_fluid_points={sec_fluid_count}, pue={pue_count}, stations={station_count}, food={food_count}, rmrs={rmrs_count}")
     return 0
 
 
