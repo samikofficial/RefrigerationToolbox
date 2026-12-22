@@ -1,0 +1,35 @@
+name: iOS AppUI macOS CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  build-ios-appui:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16
+        run: sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer 2>/dev/null || xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          cd AppUI
+          xcodegen generate
+
+      - name: Build iOS Simulator target
+        run: |
+          xcodebuild build \
+            -project AppUI/RefrigerationToolbox.xcodeproj \
+            -scheme RefrigerationToolbox \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO

@@ -1,0 +1,50 @@
+name: Swift Core CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  swift-test-and-catalog:
+    runs-on: ubuntu-latest
+    container: swift:6.0
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Swift package test suite
+        run: swift test
+
+      - name: Verify SQLite catalog integrity and manifest SHA-256
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, sqlite3, pathlib
+
+          verified = pathlib.Path("data/verified")
+          sqlite_path = verified / "equipment_catalog_v1.sqlite"
+          manifest_path = verified / "catalog_manifest_v1.json"
+
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          expected_sha = manifest["file"]["sha256"].lower()
+          expected_size = int(manifest["file"]["sizeBytes"])
+
+          raw = sqlite_path.read_bytes()
+          actual_sha = hashlib.sha256(raw).hexdigest()
+          assert len(raw) == expected_size, f"Size mismatch: {len(raw)} != {expected_size}"
+          assert actual_sha == expected_sha, f"SHA-256 mismatch: {actual_sha} != {expected_sha}"
+          assert manifest["contentDigest"].lower() == actual_sha, "contentDigest mismatch"
+
+          conn = sqlite3.connect(f"file:{sqlite_path}?mode=ro", uri=True)
+          try:
+              ic = conn.execute("PRAGMA integrity_check").fetchone()
+              assert ic and ic[0] == "ok", f"integrity_check failed: {ic}"
+              fks = conn.execute("PRAGMA foreign_key_check").fetchall()
+              assert not fks, f"foreign_key_check failed: {fks}"
+          finally:
+              conn.close()
+
+          print(f"OK: {sqlite_path} ({actual_sha})")
+          EOF
