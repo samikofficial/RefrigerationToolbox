@@ -1,0 +1,870 @@
+{
+  "schemaVersion": "1.0",
+  "status": "verified_coolprop_reference",
+  "coolprop_version": "8.1.0",
+  "backend": "INCOMP",
+  "reference_pressure_Pa": 101325.0,
+  "units": {
+    "T_K": "K",
+    "density_kg_m3": "kg/m3",
+    "cp_J_kgK": "J/(kg*K)",
+    "viscosity_Pa_s": "Pa*s",
+    "conductivity_W_mK": "W/(m*K)"
+  },
+  "total_fluids": 9,
+  "total_points": 105,
+  "fluids": [
+    {
+      "fluid_kind": "water",
+      "coolprop_fluid_string": "Water",
+      "concentration_mass_fraction": 0.0,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 273.16,
+      "t_min_valid_K": 273.16,
+      "t_max_valid_K": 2000.0,
+      "grid_step_K": 5.0,
+      "point_count": 8,
+      "points": [
+        {
+          "T_K": 275.16,
+          "density_kg_m3": 999.9433278492418,
+          "cp_J_kgK": 4212.994896596209,
+          "viscosity_Pa_s": 0.0016729558813328327,
+          "conductivity_W_mK": 0.5606869198999331
+        },
+        {
+          "T_K": 280.16,
+          "density_kg_m3": 999.9037989816524,
+          "cp_J_kgK": 4200.611043604475,
+          "viscosity_Pa_s": 0.0014266095659713825,
+          "conductivity_W_mK": 0.572335866875581
+        },
+        {
+          "T_K": 285.16,
+          "density_kg_m3": 999.4992054518284,
+          "cp_J_kgK": 4192.141755883094,
+          "viscosity_Pa_s": 0.0012337000337832736,
+          "conductivity_W_mK": 0.5829132784940594
+        },
+        {
+          "T_K": 290.16,
+          "density_kg_m3": 998.7762398749345,
+          "cp_J_kgK": 4186.452311398753,
+          "viscosity_Pa_s": 0.0010795290347671862,
+          "conductivity_W_mK": 0.5925954809039943
+        },
+        {
+          "T_K": 295.16,
+          "density_kg_m3": 997.7712181198215,
+          "cp_J_kgK": 4182.777578824314,
+          "viscosity_Pa_s": 0.0009541692518071724,
+          "conductivity_W_mK": 0.6015108459307846
+        },
+        {
+          "T_K": 300.16,
+          "density_kg_m3": 996.513000110205,
+          "cp_J_kgK": 4180.584380579417,
+          "viscosity_Pa_s": 0.0008507172650639704,
+          "conductivity_W_mK": 0.6097539964156512
+        },
+        {
+          "T_K": 305.16,
+          "density_kg_m3": 995.0249307140779,
+          "cp_J_kgK": 4179.495546646334,
+          "viscosity_Pa_s": 0.0007642482825080768,
+          "conductivity_W_mK": 0.6173955103773318
+        },
+        {
+          "T_K": 310.16,
+          "density_kg_m3": 993.3261737497551,
+          "cp_J_kgK": 4179.2443733724,
+          "viscosity_Pa_s": 0.0006911688876958314,
+          "conductivity_W_mK": 0.6244886841651438
+        }
+      ]
+    },
+    {
+      "fluid_kind": "meg",
+      "coolprop_fluid_string": "INCOMP::MEG[0.20]",
+      "concentration_mass_fraction": 0.2,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 265.2012172298166,
+      "t_min_valid_K": 173.15,
+      "t_max_valid_K": 373.15,
+      "grid_step_K": 5.0,
+      "point_count": 10,
+      "points": [
+        {
+          "T_K": 267.201217,
+          "density_kg_m3": 1029.9749151445553,
+          "cp_J_kgK": 3850.7208389897605,
+          "viscosity_Pa_s": 0.003986910152930539,
+          "conductivity_W_mK": 0.4767467853326829
+        },
+        {
+          "T_K": 272.201217,
+          "density_kg_m3": 1029.2276609774563,
+          "cp_J_kgK": 3859.208623292254,
+          "viscosity_Pa_s": 0.0032910110684828513,
+          "conductivity_W_mK": 0.4829743501490457
+        },
+        {
+          "T_K": 277.201217,
+          "density_kg_m3": 1028.293000625902,
+          "cp_J_kgK": 3867.8471466286446,
+          "viscosity_Pa_s": 0.0027483814455171603,
+          "conductivity_W_mK": 0.4890740195375707
+        },
+        {
+          "T_K": 282.201217,
+          "density_kg_m3": 1027.1747799263717,
+          "cp_J_kgK": 3876.6181911687636,
+          "viscosity_Pa_s": 0.0023209327891150727,
+          "conductivity_W_mK": 0.49504483938933436
+        },
+        {
+          "T_K": 287.201217,
+          "density_kg_m3": 1025.876844715343,
+          "cp_J_kgK": 3885.503539082442,
+          "viscosity_Pa_s": 0.001980930012002909,
+          "conductivity_W_mK": 0.5008858555954133
+        },
+        {
+          "T_K": 292.201217,
+          "density_kg_m3": 1024.4030408292945,
+          "cp_J_kgK": 3894.4849725395093,
+          "viscosity_Pa_s": 0.0017079684005025908,
+          "conductivity_W_mK": 0.5065961140468841
+        },
+        {
+          "T_K": 297.201217,
+          "density_kg_m3": 1022.7572141047049,
+          "cp_J_kgK": 3903.5442737097965,
+          "viscosity_Pa_s": 0.001486886380390048,
+          "conductivity_W_mK": 0.5121746606348232
+        },
+        {
+          "T_K": 302.201217,
+          "density_kg_m3": 1020.9432103780522,
+          "cp_J_kgK": 3912.663224763134,
+          "viscosity_Pa_s": 0.0013063095687585362,
+          "conductivity_W_mK": 0.5176205412503073
+        },
+        {
+          "T_K": 307.201217,
+          "density_kg_m3": 1018.9648754858151,
+          "cp_J_kgK": 3921.823607869353,
+          "viscosity_Pa_s": 0.00115762507630271,
+          "conductivity_W_mK": 0.5229328017844129
+        },
+        {
+          "T_K": 312.201217,
+          "density_kg_m3": 1016.8260552644722,
+          "cp_J_kgK": 3931.0072051982834,
+          "viscosity_Pa_s": 0.0010342519706338555,
+          "conductivity_W_mK": 0.5281104881282166
+        }
+      ]
+    },
+    {
+      "fluid_kind": "meg",
+      "coolprop_fluid_string": "INCOMP::MEG[0.30]",
+      "concentration_mass_fraction": 0.3,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 258.57422213921586,
+      "t_min_valid_K": 173.15,
+      "t_max_valid_K": 373.15,
+      "grid_step_K": 5.0,
+      "point_count": 11,
+      "points": [
+        {
+          "T_K": 260.574222,
+          "density_kg_m3": 1048.0379124633494,
+          "cp_J_kgK": 3618.9965142897727,
+          "viscosity_Pa_s": 0.00730445391496218,
+          "conductivity_W_mK": 0.43361749326717963
+        },
+        {
+          "T_K": 265.574222,
+          "density_kg_m3": 1046.9429778679098,
+          "cp_J_kgK": 3634.641290659802,
+          "viscosity_Pa_s": 0.005856675481555343,
+          "conductivity_W_mK": 0.4385417884562632
+        },
+        {
+          "T_K": 270.574222,
+          "density_kg_m3": 1045.683603049996,
+          "cp_J_kgK": 3650.153163072418,
+          "viscosity_Pa_s": 0.004758765708886644,
+          "conductivity_W_mK": 0.44342443551114513
+        },
+        {
+          "T_K": 275.574222,
+          "density_kg_m3": 1044.2633237095608,
+          "cp_J_kgK": 3665.5215584737925,
+          "viscosity_Pa_s": 0.003916262551566362,
+          "conductivity_W_mK": 0.4482634164289571
+        },
+        {
+          "T_K": 280.574222,
+          "density_kg_m3": 1042.6856755465567,
+          "cp_J_kgK": 3680.7359038100954,
+          "viscosity_Pa_s": 0.0032624070493405925,
+          "conductivity_W_mK": 0.4530567132068307
+        },
+        {
+          "T_K": 285.574222,
+          "density_kg_m3": 1040.9541942609355,
+          "cp_J_kgK": 3695.7856260274975,
+          "viscosity_Pa_s": 0.0027494632676834906,
+          "conductivity_W_mK": 0.4578023078418974
+        },
+        {
+          "T_K": 290.574222,
+          "density_kg_m3": 1039.0724155526502,
+          "cp_J_kgK": 3710.660152072169,
+          "viscosity_Pa_s": 0.0023429104125694054,
+          "conductivity_W_mK": 0.46249818233128875
+        },
+        {
+          "T_K": 295.574222,
+          "density_kg_m3": 1037.0438751216532,
+          "cp_J_kgK": 3725.3489088902797,
+          "viscosity_Pa_s": 0.002017511346343094,
+          "conductivity_W_mK": 0.4671423186721364
+        },
+        {
+          "T_K": 300.574222,
+          "density_kg_m3": 1034.8721086678966,
+          "cp_J_kgK": 3739.841323428002,
+          "viscosity_Pa_s": 0.0017546212685733205,
+          "conductivity_W_mK": 0.4717326988615719
+        },
+        {
+          "T_K": 305.574222,
+          "density_kg_m3": 1032.5606518913328,
+          "cp_J_kgK": 3754.126822631505,
+          "viscosity_Pa_s": 0.001540325305493532,
+          "conductivity_W_mK": 0.47626730489672675
+        },
+        {
+          "T_K": 310.574222,
+          "density_kg_m3": 1030.1130404919147,
+          "cp_J_kgK": 3768.1948334469603,
+          "viscosity_Pa_s": 0.0013641361759381462,
+          "conductivity_W_mK": 0.48074411877473255
+        }
+      ]
+    },
+    {
+      "fluid_kind": "meg",
+      "coolprop_fluid_string": "INCOMP::MEG[0.40]",
+      "concentration_mass_fraction": 0.4,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 249.33714164082545,
+      "t_min_valid_K": 173.15,
+      "t_max_valid_K": 373.15,
+      "grid_step_K": 5.0,
+      "point_count": 13,
+      "points": [
+        {
+          "T_K": 251.337142,
+          "density_kg_m3": 1067.123482529891,
+          "cp_J_kgK": 3335.871410594203,
+          "viscosity_Pa_s": 0.016556773898724127,
+          "conductivity_W_mK": 0.39310627729025804
+        },
+        {
+          "T_K": 256.337142,
+          "density_kg_m3": 1065.831652767558,
+          "cp_J_kgK": 3358.8951169577754,
+          "viscosity_Pa_s": 0.01267924978877101,
+          "conductivity_W_mK": 0.39694561938611583
+        },
+        {
+          "T_K": 261.337142,
+          "density_kg_m3": 1064.3865298387095,
+          "cp_J_kgK": 3381.6427465392744,
+          "viscosity_Pa_s": 0.009871554622389514,
+          "conductivity_W_mK": 0.40079340918282813
+        },
+        {
+          "T_K": 266.337142,
+          "density_kg_m3": 1062.7920866067723,
+          "cp_J_kgK": 3404.100664061211,
+          "viscosity_Pa_s": 0.007807922914925267,
+          "conductivity_W_mK": 0.4046469195335816
+        },
+        {
+          "T_K": 271.337142,
+          "density_kg_m3": 1061.0522959351722,
+          "cp_J_kgK": 3426.2552342460954,
+          "viscosity_Pa_s": 0.006269418535156593,
+          "conductivity_W_mK": 0.40850342329156275
+        },
+        {
+          "T_K": 276.337142,
+          "density_kg_m3": 1059.1711306873358,
+          "cp_J_kgK": 3448.092821816438,
+          "viscosity_Pa_s": 0.005106750098338887,
+          "conductivity_W_mK": 0.4123601933099581
+        },
+        {
+          "T_K": 281.337142,
+          "density_kg_m3": 1057.1525637266898,
+          "cp_J_kgK": 3469.5997914947498,
+          "viscosity_Pa_s": 0.004216686929369661,
+          "conductivity_W_mK": 0.41621450244195435
+        },
+        {
+          "T_K": 286.337142,
+          "density_kg_m3": 1055.0005679166604,
+          "cp_J_kgK": 3490.76250800354,
+          "viscosity_Pa_s": 0.0035268852715799217,
+          "conductivity_W_mK": 0.4200636235407379
+        },
+        {
+          "T_K": 291.337142,
+          "density_kg_m3": 1052.719116120674,
+          "cp_J_kgK": 3511.5673360653213,
+          "viscosity_Pa_s": 0.002985989962736525,
+          "conductivity_W_mK": 0.4239048294594954
+        },
+        {
+          "T_K": 296.337142,
+          "density_kg_m3": 1050.312181202157,
+          "cp_J_kgK": 3532.0006404026026,
+          "viscosity_Pa_s": 0.002557091122645659,
+          "conductivity_W_mK": 0.42773539305141345
+        },
+        {
+          "T_K": 301.337142,
+          "density_kg_m3": 1047.783736024536,
+          "cp_J_kgK": 3552.0487857378953,
+          "viscosity_Pa_s": 0.0022133430379416242,
+          "conductivity_W_mK": 0.43155258716967854
+        },
+        {
+          "T_K": 306.337142,
+          "density_kg_m3": 1045.1377534512371,
+          "cp_J_kgK": 3571.6981367937096,
+          "viscosity_Pa_s": 0.0019349944784156981,
+          "conductivity_W_mK": 0.43535368466747726
+        },
+        {
+          "T_K": 311.337142,
+          "density_kg_m3": 1042.3782063456872,
+          "cp_J_kgK": 3590.9350582925563,
+          "viscosity_Pa_s": 0.0017073518193174754,
+          "conductivity_W_mK": 0.4391359583979962
+        }
+      ]
+    },
+    {
+      "fluid_kind": "meg",
+      "coolprop_fluid_string": "INCOMP::MEG[0.50]",
+      "concentration_mass_fraction": 0.5,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 237.15557525916913,
+      "t_min_valid_K": 173.15,
+      "t_max_valid_K": 373.15,
+      "grid_step_K": 5.0,
+      "point_count": 15,
+      "points": [
+        {
+          "T_K": 239.155575,
+          "density_kg_m3": 1086.0546638656322,
+          "cp_J_kgK": 3002.808680363399,
+          "viscosity_Pa_s": 0.05513740613985024,
+          "conductivity_W_mK": 0.3565434508082428
+        },
+        {
+          "T_K": 244.155575,
+          "density_kg_m3": 1084.820866754282,
+          "cp_J_kgK": 3033.122286762624,
+          "viscosity_Pa_s": 0.03904313944781642,
+          "conductivity_W_mK": 0.35944163754369635
+        },
+        {
+          "T_K": 249.155575,
+          "density_kg_m3": 1083.4244743612821,
+          "cp_J_kgK": 3063.173792989119,
+          "viscosity_Pa_s": 0.028268795355290283,
+          "conductivity_W_mK": 0.36237357889339294
+        },
+        {
+          "T_K": 254.155575,
+          "density_kg_m3": 1081.8706440135331,
+          "cp_J_kgK": 3092.935794541736,
+          "viscosity_Pa_s": 0.02090763598875349,
+          "conductivity_W_mK": 0.3653361933165742
+        },
+        {
+          "T_K": 259.155575,
+          "density_kg_m3": 1080.1645330379356,
+          "cp_J_kgK": 3122.3808869193244,
+          "viscosity_Pa_s": 0.015780054750493627,
+          "conductivity_W_mK": 0.3683263992724817
+        },
+        {
+          "T_K": 264.155575,
+          "density_kg_m3": 1078.3112987613897,
+          "cp_J_kgK": 3151.481665620736,
+          "viscosity_Pa_s": 0.012141963334265269,
+          "conductivity_W_mK": 0.3713411152203569
+        },
+        {
+          "T_K": 269.155575,
+          "density_kg_m3": 1076.316098510796,
+          "cp_J_kgK": 3180.2107261448195,
+          "viscosity_Pa_s": 0.009515180981733455,
+          "conductivity_W_mK": 0.37437725961944146
+        },
+        {
+          "T_K": 274.155575,
+          "density_kg_m3": 1074.184089613055,
+          "cp_J_kgK": 3208.540663990427,
+          "viscosity_Pa_s": 0.007586890265480554,
+          "conductivity_W_mK": 0.3774317509289769
+        },
+        {
+          "T_K": 279.155575,
+          "density_kg_m3": 1071.920429395067,
+          "cp_J_kgK": 3236.4440746564082,
+          "viscosity_Pa_s": 0.006148937153949339,
+          "conductivity_W_mK": 0.38050150760820484
+        },
+        {
+          "T_K": 284.155575,
+          "density_kg_m3": 1069.5302751837326,
+          "cp_J_kgK": 3263.8935536416143,
+          "viscosity_Pa_s": 0.005060538077189388,
+          "conductivity_W_mK": 0.3835834481163668
+        },
+        {
+          "T_K": 289.155575,
+          "density_kg_m3": 1067.0187843059518,
+          "cp_J_kgK": 3290.8616964448956,
+          "viscosity_Pa_s": 0.004224979630071929,
+          "conductivity_W_mK": 0.38667449091270434
+        },
+        {
+          "T_K": 294.155575,
+          "density_kg_m3": 1064.3911140886255,
+          "cp_J_kgK": 3317.3210985651026,
+          "viscosity_Pa_s": 0.003574824373958719,
+          "conductivity_W_mK": 0.389771554456459
+        },
+        {
+          "T_K": 299.155575,
+          "density_kg_m3": 1061.6524218586537,
+          "cp_J_kgK": 3343.244355501086,
+          "viscosity_Pa_s": 0.0030623713893555655,
+          "conductivity_W_mK": 0.3928715572068724
+        },
+        {
+          "T_K": 304.155575,
+          "density_kg_m3": 1058.8078649429372,
+          "cp_J_kgK": 3368.604062751696,
+          "viscosity_Pa_s": 0.00265341361357494,
+          "conductivity_W_mK": 0.39597141762318605
+        },
+        {
+          "T_K": 309.155575,
+          "density_kg_m3": 1055.862600668376,
+          "cp_J_kgK": 3393.3728158157833,
+          "viscosity_Pa_s": 0.002323094529780281,
+          "conductivity_W_mK": 0.3990680541646416
+        }
+      ]
+    },
+    {
+      "fluid_kind": "mpg",
+      "coolprop_fluid_string": "INCOMP::MPG[0.20]",
+      "concentration_mass_fraction": 0.2,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 265.97710505710455,
+      "t_min_valid_K": 173.15,
+      "t_max_valid_K": 373.15,
+      "grid_step_K": 5.0,
+      "point_count": 10,
+      "points": [
+        {
+          "T_K": 267.977105,
+          "density_kg_m3": 1020.8579922350797,
+          "cp_J_kgK": 3925.7871213998933,
+          "viscosity_Pa_s": 0.0054537350355627606,
+          "conductivity_W_mK": 0.46553748921996124
+        },
+        {
+          "T_K": 272.977105,
+          "density_kg_m3": 1020.1113082377003,
+          "cp_J_kgK": 3935.587120680151,
+          "viscosity_Pa_s": 0.00434516469084976,
+          "conductivity_W_mK": 0.470936334945306
+        },
+        {
+          "T_K": 277.977105,
+          "density_kg_m3": 1019.1243761502583,
+          "cp_J_kgK": 3945.573291228863,
+          "viscosity_Pa_s": 0.0035186695874246513,
+          "conductivity_W_mK": 0.476290343313454
+        },
+        {
+          "T_K": 282.977105,
+          "density_kg_m3": 1017.9086665991781,
+          "cp_J_kgK": 3955.7214912867084,
+          "viscosity_Pa_s": 0.0028934652120269013,
+          "conductivity_W_mK": 0.4815946916679267
+        },
+        {
+          "T_K": 287.977105,
+          "density_kg_m3": 1016.4756502108846,
+          "cp_J_kgK": 3966.007579094369,
+          "viscosity_Pa_s": 0.0024139766765981256,
+          "conductivity_W_mK": 0.4868445573522457
+        },
+        {
+          "T_K": 292.977105,
+          "density_kg_m3": 1014.8367976118025,
+          "cp_J_kgK": 3976.407412892524,
+          "viscosity_Pa_s": 0.0020414107384792582,
+          "conductivity_W_mK": 0.4920351177099326
+        },
+        {
+          "T_K": 297.977105,
+          "density_kg_m3": 1013.0035794283563,
+          "cp_J_kgK": 3986.896850921855,
+          "viscosity_Pa_s": 0.0017483071562163343,
+          "conductivity_W_mK": 0.49716155008450885
+        },
+        {
+          "T_K": 302.977105,
+          "density_kg_m3": 1010.987466286971,
+          "cp_J_kgK": 3997.4517514230415,
+          "viscosity_Pa_s": 0.0015149649484242015,
+          "conductivity_W_mK": 0.5022190318194961
+        },
+        {
+          "T_K": 307.977105,
+          "density_kg_m3": 1008.7999288140711,
+          "cp_J_kgK": 4008.047972636765,
+          "viscosity_Pa_s": 0.0013270657407644382,
+          "conductivity_W_mK": 0.507202740258416
+        },
+        {
+          "T_K": 312.977105,
+          "density_kg_m3": 1006.4524376360814,
+          "cp_J_kgK": 4018.661372803705,
+          "viscosity_Pa_s": 0.001174072155219136,
+          "conductivity_W_mK": 0.5121078527447901
+        }
+      ]
+    },
+    {
+      "fluid_kind": "mpg",
+      "coolprop_fluid_string": "INCOMP::MPG[0.30]",
+      "concentration_mass_fraction": 0.3,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 260.3608959415299,
+      "t_min_valid_K": 173.15,
+      "t_max_valid_K": 373.15,
+      "grid_step_K": 5.0,
+      "point_count": 11,
+      "points": [
+        {
+          "T_K": 262.360896,
+          "density_kg_m3": 1034.4546481066093,
+          "cp_J_kgK": 3773.1136314860028,
+          "viscosity_Pa_s": 0.0129185549107783,
+          "conductivity_W_mK": 0.420004699274155
+        },
+        {
+          "T_K": 267.360896,
+          "density_kg_m3": 1033.2364243797722,
+          "cp_J_kgK": 3786.8064893463084,
+          "viscosity_Pa_s": 0.009684848141003935,
+          "conductivity_W_mK": 0.42390089565030287
+        },
+        {
+          "T_K": 272.360896,
+          "density_kg_m3": 1031.8046039900198,
+          "cp_J_kgK": 3800.4842738721136,
+          "viscosity_Pa_s": 0.007410783894698616,
+          "conductivity_W_mK": 0.4278306038610057
+        },
+        {
+          "T_K": 277.360896,
+          "density_kg_m3": 1030.169361508793,
+          "cp_J_kgK": 3814.138424418649,
+          "viscosity_Pa_s": 0.005781978941013628,
+          "conductivity_W_mK": 0.43178927434607456
+        },
+        {
+          "T_K": 282.360896,
+          "density_kg_m3": 1028.3408715075318,
+          "cp_J_kgK": 3827.760380341145,
+          "viscosity_Pa_s": 0.004594925284371344,
+          "conductivity_W_mK": 0.43577235754532057
+        },
+        {
+          "T_K": 287.360896,
+          "density_kg_m3": 1026.3293085576777,
+          "cp_J_kgK": 3841.341580994833,
+          "viscosity_Pa_s": 0.003715511100788162,
+          "conductivity_W_mK": 0.43977530389855474
+        },
+        {
+          "T_K": 292.360896,
+          "density_kg_m3": 1024.1448472306713,
+          "cp_J_kgK": 3854.8734657349423,
+          "viscosity_Pa_s": 0.003053833832783871,
+          "conductivity_W_mK": 0.4437935638455882
+        },
+        {
+          "T_K": 297.360896,
+          "density_kg_m3": 1021.7976620979529,
+          "cp_J_kgK": 3868.3474739167036,
+          "viscosity_Pa_s": 0.00254863439690258,
+          "conductivity_W_mK": 0.4478225878262319
+        },
+        {
+          "T_K": 302.360896,
+          "density_kg_m3": 1019.2979277309636,
+          "cp_J_kgK": 3881.755044895348,
+          "viscosity_Pa_s": 0.002157513619165341,
+          "conductivity_W_mK": 0.4518578262802971
+        },
+        {
+          "T_K": 307.360896,
+          "density_kg_m3": 1016.6558187011437,
+          "cp_J_kgK": 3895.087618026106,
+          "viscosity_Pa_s": 0.0018506827985848829,
+          "conductivity_W_mK": 0.45589472964759464
+        },
+        {
+          "T_K": 312.360896,
+          "density_kg_m3": 1013.8815095799345,
+          "cp_J_kgK": 3908.3366326642076,
+          "viscosity_Pa_s": 0.001606909568102023,
+          "conductivity_W_mK": 0.45992874836793574
+        }
+      ]
+    },
+    {
+      "fluid_kind": "mpg",
+      "coolprop_fluid_string": "INCOMP::MPG[0.40]",
+      "concentration_mass_fraction": 0.4,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 252.58175495305838,
+      "t_min_valid_K": 173.15,
+      "t_max_valid_K": 373.15,
+      "grid_step_K": 5.0,
+      "point_count": 12,
+      "points": [
+        {
+          "T_K": 254.581755,
+          "density_kg_m3": 1049.2706702911182,
+          "cp_J_kgK": 3580.1442804180283,
+          "viscosity_Pa_s": 0.04115010207943848,
+          "conductivity_W_mK": 0.37694176398452767
+        },
+        {
+          "T_K": 259.581755,
+          "density_kg_m3": 1047.6664167317356,
+          "cp_J_kgK": 3596.7699998967605,
+          "viscosity_Pa_s": 0.028476087046009922,
+          "conductivity_W_mK": 0.3798088589829326
+        },
+        {
+          "T_K": 264.581755,
+          "density_kg_m3": 1045.8657352314583,
+          "cp_J_kgK": 3613.3318942267556,
+          "viscosity_Pa_s": 0.020213430143298156,
+          "conductivity_W_mK": 0.38272778135733043
+        },
+        {
+          "T_K": 269.581755,
+          "density_kg_m3": 1043.8780107067428,
+          "cp_J_kgK": 3629.829678877794,
+          "viscosity_Pa_s": 0.014700657867205258,
+          "conductivity_W_mK": 0.3856957391938219
+        },
+        {
+          "T_K": 274.581755,
+          "density_kg_m3": 1041.712628074046,
+          "cp_J_kgK": 3646.2630693196556,
+          "viscosity_Pa_s": 0.010941007201042472,
+          "conductivity_W_mK": 0.3887099405785074
+        },
+        {
+          "T_K": 279.581755,
+          "density_kg_m3": 1039.378972249825,
+          "cp_J_kgK": 3662.631781022122,
+          "viscosity_Pa_s": 0.00832316211842734,
+          "conductivity_W_mK": 0.3917675935974876
+        },
+        {
+          "T_K": 284.581755,
+          "density_kg_m3": 1036.886428150536,
+          "cp_J_kgK": 3678.935529454974,
+          "viscosity_Pa_s": 0.006464227841262657,
+          "conductivity_W_mK": 0.394865906336863
+        },
+        {
+          "T_K": 289.581755,
+          "density_kg_m3": 1034.2443806926358,
+          "cp_J_kgK": 3695.1740300879906,
+          "viscosity_Pa_s": 0.005119516457226268,
+          "conductivity_W_mK": 0.3980020868827343
+        },
+        {
+          "T_K": 294.581755,
+          "density_kg_m3": 1031.4622147925813,
+          "cp_J_kgK": 3711.346998390953,
+          "viscosity_Pa_s": 0.0041296377107527035,
+          "conductivity_W_mK": 0.4011733433212019
+        },
+        {
+          "T_K": 299.581755,
+          "density_kg_m3": 1028.549315366829,
+          "cp_J_kgK": 3727.4541498336425,
+          "viscosity_Pa_s": 0.003388850571701955,
+          "conductivity_W_mK": 0.4043768837383665
+        },
+        {
+          "T_K": 304.581755,
+          "density_kg_m3": 1025.5150673318358,
+          "cp_J_kgK": 3743.4951998858382,
+          "viscosity_Pa_s": 0.002825771740358693,
+          "conductivity_W_mK": 0.4076099162203286
+        },
+        {
+          "T_K": 309.581755,
+          "density_kg_m3": 1022.3688556040582,
+          "cp_J_kgK": 3759.4698640173215,
+          "viscosity_Pa_s": 0.0023914024099235317,
+          "conductivity_W_mK": 0.41086964885318883
+        }
+      ]
+    },
+    {
+      "fluid_kind": "mpg",
+      "coolprop_fluid_string": "INCOMP::MPG[0.50]",
+      "concentration_mass_fraction": 0.5,
+      "reference_pressure_Pa": 101325.0,
+      "t_freeze_K": 240.9565312055972,
+      "t_min_valid_K": 173.15,
+      "t_max_valid_K": 373.15,
+      "grid_step_K": 5.0,
+      "point_count": 15,
+      "points": [
+        {
+          "T_K": 242.956531,
+          "density_kg_m3": 1064.159029290237,
+          "cp_J_kgK": 3336.056729081698,
+          "viscosity_Pa_s": 0.21653091930861545,
+          "conductivity_W_mK": 0.335819446571038
+        },
+        {
+          "T_K": 247.956531,
+          "density_kg_m3": 1062.4312511249088,
+          "cp_J_kgK": 3355.502459204017,
+          "viscosity_Pa_s": 0.1344624400751293,
+          "conductivity_W_mK": 0.33807721043343564
+        },
+        {
+          "T_K": 252.956531,
+          "density_kg_m3": 1060.5081758094275,
+          "cp_J_kgK": 3374.92272959886,
+          "viscosity_Pa_s": 0.08615828284606711,
+          "conductivity_W_mK": 0.34035535086854846
+        },
+        {
+          "T_K": 257.956531,
+          "density_kg_m3": 1058.3989050052655,
+          "cp_J_kgK": 3394.318226850558,
+          "viscosity_Pa_s": 0.056889229573163454,
+          "conductivity_W_mK": 0.34265431815876657
+        },
+        {
+          "T_K": 262.956531,
+          "density_kg_m3": 1056.1125403738959,
+          "cp_J_kgK": 3413.6896375434403,
+          "viscosity_Pa_s": 0.03865645578160421,
+          "conductivity_W_mK": 0.34497456258648007
+        },
+        {
+          "T_K": 267.956531,
+          "density_kg_m3": 1053.6581835767909,
+          "cp_J_kgK": 3433.0376482618385,
+          "viscosity_Pa_s": 0.026995723412756075,
+          "conductivity_W_mK": 0.34731653443407895
+        },
+        {
+          "T_K": 272.956531,
+          "density_kg_m3": 1051.0449362754234,
+          "cp_J_kgK": 3452.3629455900827,
+          "viscosity_Pa_s": 0.019349549352601057,
+          "conductivity_W_mK": 0.3496806839839533
+        },
+        {
+          "T_K": 277.956531,
+          "density_kg_m3": 1048.2819001312664,
+          "cp_J_kgK": 3471.6662161125028,
+          "viscosity_Pa_s": 0.01421581229850337,
+          "conductivity_W_mK": 0.3520674615184932
+        },
+        {
+          "T_K": 282.956531,
+          "density_kg_m3": 1045.3781768057922,
+          "cp_J_kgK": 3490.9481464134305,
+          "viscosity_Pa_s": 0.010691027322829609,
+          "conductivity_W_mK": 0.3544773173200888
+        },
+        {
+          "T_K": 287.956531,
+          "density_kg_m3": 1042.3428679604738,
+          "cp_J_kgK": 3510.209423077196,
+          "viscosity_Pa_s": 0.00821932444911158,
+          "conductivity_W_mK": 0.35691070167113004
+        },
+        {
+          "T_K": 292.956531,
+          "density_kg_m3": 1039.1850752567839,
+          "cp_J_kgK": 3529.450732688129,
+          "viscosity_Pa_s": 0.006451247843688969,
+          "conductivity_W_mK": 0.359368064854007
+        },
+        {
+          "T_K": 297.956531,
+          "density_kg_m3": 1035.9139003561952,
+          "cp_J_kgK": 3548.6727618305604,
+          "viscosity_Pa_s": 0.005162549637505093,
+          "conductivity_W_mK": 0.36184985715110984
+        },
+        {
+          "T_K": 302.956531,
+          "density_kg_m3": 1032.5384449201802,
+          "cp_J_kgK": 3567.876197088821,
+          "viscosity_Pa_s": 0.004206488025918174,
+          "conductivity_W_mK": 0.36435652884482855
+        },
+        {
+          "T_K": 307.956531,
+          "density_kg_m3": 1029.0678106102116,
+          "cp_J_kgK": 3587.0617250472405,
+          "viscosity_Pa_s": 0.0034852342175278528,
+          "conductivity_W_mK": 0.36688853021755324
+        },
+        {
+          "T_K": 312.956531,
+          "density_kg_m3": 1025.5110990877624,
+          "cp_J_kgK": 3606.23003229015,
+          "viscosity_Pa_s": 0.002932399721136734,
+          "conductivity_W_mK": 0.36944631155167396
+        }
+      ]
+    }
+  ]
+}
