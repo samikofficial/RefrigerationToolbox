@@ -12,7 +12,7 @@
 - **`PRAGMA integrity_check`:** `ok`
 - **`PRAGMA foreign_key_check`:** `0 errors`
 - **PDF Originals Hashed (`sources/manifest.json`):** `4`
-- **Swift Test Files (`Tests/`):** `28`
+- **Swift Test Files (`Tests/`):** `30`
 
 | SQLite Table | Row Count |
 |---|---|
@@ -104,12 +104,14 @@
 - `Tests/EquipmentDatabaseTests/BitzerOperatingRulesLoaderTests.swift`
 - `Tests/EquipmentDatabaseTests/BitzerRatingGridEvaluatorTests.swift`
 - `Tests/EquipmentDatabaseTests/EquipmentDatabaseTests.swift`
+- `Tests/EquipmentDatabaseTests/EquipmentSearchIndexTests.swift`
 - `Tests/EquipmentDatabaseTests/NormativeReferenceLoadersTests.swift`
 - `Tests/EquipmentDatabaseTests/SecondaryFluidCatalogLoaderTests.swift`
 - `Tests/EquipmentDatabaseTests/VerifiedCatalogLoaderTests.swift`
 - `Tests/ProjectStoreTests/ProjectArchiveCodecTests.swift`
 - `Tests/ProjectStoreTests/ProjectStoreTests.swift`
 - `Tests/ReportEngineTests/ModuleReportAdaptersTests.swift`
+- `Tests/ReportEngineTests/PHDiagramSVGExporterTests.swift`
 - `Tests/ReportEngineTests/ReportEngineTests.swift`
 - `Tests/ThermoEngineTests/CoolPropBridgeFactoryTests.swift`
 - `Tests/ThermoEngineTests/CoolPropGoldenTests.swift`
