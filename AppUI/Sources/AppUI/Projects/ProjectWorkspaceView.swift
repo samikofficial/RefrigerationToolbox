@@ -22,6 +22,7 @@ public final class ProjectWorkspaceViewModel {
     public var links: [SlotLinkRecord] = []
     public var isRecalculating: Bool = false
     public var errorMessage: String?
+    public var cachedModulePayloads: [ModuleCalculatedPayload] = []
     public var lastExportedArchiveURL: URL?
     public var lastExportedArchiveSHA256: String?
     public var archiveStatusMessage: String?
@@ -197,43 +198,54 @@ public final class ProjectWorkspaceViewModel {
         env: AppEnvironment
     ) throws -> EngineeringReportDocument {
         let projName = selectedProject?.name ?? "Standalone Project"
-        let trace = CalculationTrace(
-            moduleId: .m10,
-            mode: .fast,
-            thermoBackend: env.thermo.backendIdentifier,
-            inputs: [TracedInput(key: "projectName", label: "Project", valueDisplay: projName)],
-            assumptions: [
-                CalculationAssumption(
-                    parameter: "project_composition",
-                    assumedValueDisplay: "Slot graph snapshot",
-                    justification: "Draft composition from active ProjectStore slots",
-                    normativeBasis: "03-storage-reports-and-catalog-spec.md §3"
-                )
-            ],
-            steps: [],
-            warnings: [],
-            blockers: [],
-            sources: [
-                SourceCitation(
-                    sourceId: "bundled-catalog-\(env.activeCatalogPointer.catalogVersion)",
-                    documentCode: "Refrigeration Toolbox Catalog \(env.activeCatalogPointer.catalogVersion)",
-                    sha256: env.activeCatalogPointer.sha256
-                )
-            ]
-        )
+        var sections: [ReportSourceSection] = try cachedModulePayloads.map { payload in
+            try ModuleReportAdapterBridge.makeSection(
+                from: payload,
+                atmosphericReference: env.unitPreferences.atmosphericReference
+            )
+        }
 
-        let hasStale = slotStatuses.contains(where: \.isStaleForFinal)
-        let section = ReportSourceSection(
-            sectionId: "M10",
-            moduleId: .m10,
-            title: env.unitPreferences.isRU ? "Сводный состав проекта" : "Project Composition Summary",
-            runId: "project-compose-preview",
-            runResultDigest: env.activeCatalogPointer.sha256,
-            status: hasStale ? .warning : .valid,
-            isStaleForDraft: slotStatuses.contains(where: \.isStaleForDraft),
-            isStaleForFinal: hasStale,
-            trace: trace
-        )
+        if sections.isEmpty {
+            let trace = CalculationTrace(
+                moduleId: .m10,
+                mode: .fast,
+                thermoBackend: env.thermo.backendIdentifier,
+                inputs: [TracedInput(key: "projectName", label: "Project", valueDisplay: projName)],
+                assumptions: [
+                    CalculationAssumption(
+                        parameter: "project_composition",
+                        assumedValueDisplay: "Slot graph snapshot",
+                        justification: "Draft composition from active ProjectStore slots",
+                        normativeBasis: "03-storage-reports-and-catalog-spec.md §3"
+                    )
+                ],
+                steps: [],
+                warnings: [],
+                blockers: [],
+                sources: [
+                    SourceCitation(
+                        sourceId: "bundled-catalog-\(env.activeCatalogPointer.catalogVersion)",
+                        documentCode: "Refrigeration Toolbox Catalog \(env.activeCatalogPointer.catalogVersion)",
+                        sha256: env.activeCatalogPointer.sha256
+                    )
+                ]
+            )
+
+            let hasStale = slotStatuses.contains(where: \.isStaleForFinal)
+            sections.append(
+                ReportSourceSection(
+                    sectionId: "M10",
+                    moduleId: .m10,
+                    title: env.unitPreferences.isRU ? "Сводный состав проекта" : "Project Composition Summary",
+                    runId: "project-compose-preview",
+                    runResultDigest: env.activeCatalogPointer.sha256,
+                    status: hasStale ? .warning : .valid,
+                    isStaleForDraft: slotStatuses.contains(where: \.isStaleForDraft),
+                    isStaleForFinal: hasStale,
+                    trace: trace
+                )
+            )
+        }
 
         let bundle = ReportSourceBundle(
             projectId: selectedProject?.projectId,
@@ -248,7 +260,7 @@ public final class ProjectWorkspaceViewModel {
             ),
             requestedKind: kind,
             language: env.unitPreferences.language,
-            sections: [section]
+            sections: sections
         )
         return try ReportDocumentBuilder.build(from: bundle)
     }
