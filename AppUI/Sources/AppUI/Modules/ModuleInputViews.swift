@@ -1,5 +1,6 @@
 import CalculationCore
 import CoreUnits
+import EquipmentDatabase
 import SwiftUI
 import ThermoEngine
 
@@ -262,16 +263,66 @@ public struct ModuleInputViews: View {
         Section(isRU ? "Чиллер и хладоноситель (M15)" : "Chiller & Secondary Fluid (M15)") {
             refrigerantPicker(isRU: isRU)
             TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.refrigerant, isRU: isRU)
-            Picker(isRU ? "Хладоноситель" : "Secondary Fluid", selection: $vm.m15SecondaryFluid) {
-                Text("Water (verified @ 10 °C)").tag(M15SecondaryFluidKind.water)
+            Picker(isRU ? "Хладоноситель" : "Secondary Fluid", selection: Binding(
+                get: { vm.m15SecondaryFluidKind },
+                set: { newKind in
+                    vm.m15SecondaryFluidKind = newKind
+                    if newKind == .water {
+                        vm.m15ConcentrationPercent = 0.0
+                    } else if vm.m15ConcentrationPercent < 20.0 {
+                        vm.m15ConcentrationPercent = 30.0
+                    }
+                }
+            )) {
+                Text("Water (0%)").tag(SecondaryFluidCatalogKind.water)
+                Text("MEG (Ethylene Glycol)").tag(SecondaryFluidCatalogKind.meg)
+                Text("MPG (Propylene Glycol)").tag(SecondaryFluidCatalogKind.mpg)
             }
-            Text(
-                isRU
-                    ? "Для гликолей (MEG/MPG) и рассолов требуется таблица свойств из каталога."
-                    : "Glycol (MEG/MPG) & brine loops require verified catalog fluid tables."
-            )
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+
+            if vm.m15SecondaryFluidKind != .water {
+                Picker(isRU ? "Концентрация (масс. %)" : "Concentration (mass %)", selection: $vm.m15ConcentrationPercent) {
+                    Text("20%").tag(20.0)
+                    Text("30%").tag(30.0)
+                    Text("40%").tag(40.0)
+                    Text("50%").tag(50.0)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            if let catalog = env.secondaryFluidCatalog,
+               let table = catalog.tables.first(where: {
+                   $0.fluidKind == vm.m15SecondaryFluidKind &&
+                   abs($0.concentration.percent - (vm.m15SecondaryFluidKind == .water ? 0.0 : vm.m15ConcentrationPercent)) <= 1e-4
+               }) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(
+                        String(
+                            format: isRU
+                                ? "T замерз. = %.2f °C | диапазон [%.1f..%.1f] °C"
+                                : "T freeze = %.2f °C | range [%.1f..%.1f] °C",
+                            table.freezeTemp.value(in: .celsius),
+                            table.minValidTemp.value(in: .celsius),
+                            table.maxValidTemp.value(in: .celsius)
+                        )
+                    )
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.teal)
+                    Text("Source: coolprop-\(catalog.coolpropVersion)-incomp (\(table.coolpropFluidString))")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text(
+                    isRU
+                        ? "Таблица secondary_fluids_coolprop_v1.json не загружена."
+                        : "secondary_fluids_coolprop_v1.json is not loaded."
+                )
+                .font(.caption2)
+                .foregroundStyle(.red)
+            }
+
+            NumericQuantityField(label: isRU ? "Темп. кипения T₀" : "Evaporating Temp T₀", unit: "°C", text: $vm.evapTempText)
+            NumericQuantityField(label: isRU ? "Темп. конденсации Tc" : "Condensing Temp Tc", unit: "°C", text: $vm.condTempText)
             NumericQuantityField(label: isRU ? "Холодопроизводительность" : "Cooling Duty", unit: "kW", text: $vm.m15CoolingDutyText)
             NumericQuantityField(label: isRU ? "Т входа носителя" : "Fluid Inlet T", unit: "°C", text: $vm.m15FluidInletTempText)
             NumericQuantityField(label: isRU ? "Т выхода носителя" : "Fluid Outlet T", unit: "°C", text: $vm.m15FluidOutletTempText)

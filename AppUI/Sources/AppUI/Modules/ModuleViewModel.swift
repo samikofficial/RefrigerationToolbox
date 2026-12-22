@@ -159,8 +159,8 @@ public final class ModuleWorkspaceViewModel {
     public var m14StandbyCompressors: Int = 1
 
     // MARK: - M15 Chiller Drafts
-    public var m15SecondaryFluid: M15SecondaryFluidKind = .water
-    public var m15GlycolPercentText: String = "0.0"
+    public var m15SecondaryFluidKind: SecondaryFluidCatalogKind = .water
+    public var m15ConcentrationPercent: Double = 0.0
     public var m15CoolingDutyText: String = "80.0"
     public var m15FluidInletTempText: String = "12.0"
     public var m15FluidOutletTempText: String = "7.0"
@@ -184,6 +184,7 @@ public final class ModuleWorkspaceViewModel {
         let module = activeModule
         let currentMode = mode
         let thermo = env.thermo
+        let secondaryFluidCatalog = env.secondaryFluidCatalog
         let atm = env.unitPreferences.atmosphericReference
         let scale = env.unitPreferences.pressureScale
         let snapshot = captureSnapshot()
@@ -197,6 +198,7 @@ public final class ModuleWorkspaceViewModel {
                     module: module,
                     mode: currentMode,
                     thermo: thermo,
+                    secondaryFluidCatalog: secondaryFluidCatalog,
                     atm: atm,
                     scale: scale,
                     snapshot: snapshot
@@ -277,8 +279,8 @@ public final class ModuleWorkspaceViewModel {
         let m14PitchAngleText: String
         let m14StandbyCompressors: Int
 
-        let m15SecondaryFluid: M15SecondaryFluidKind
-        let m15GlycolPercentText: String
+        let m15SecondaryFluidKind: SecondaryFluidCatalogKind
+        let m15ConcentrationPercent: Double
         let m15CoolingDutyText: String
         let m15FluidInletTempText: String
         let m15FluidOutletTempText: String
@@ -340,8 +342,8 @@ public final class ModuleWorkspaceViewModel {
             m14RollAngleText: m14RollAngleText,
             m14PitchAngleText: m14PitchAngleText,
             m14StandbyCompressors: m14StandbyCompressors,
-            m15SecondaryFluid: m15SecondaryFluid,
-            m15GlycolPercentText: m15GlycolPercentText,
+            m15SecondaryFluidKind: m15SecondaryFluidKind,
+            m15ConcentrationPercent: m15ConcentrationPercent,
             m15CoolingDutyText: m15CoolingDutyText,
             m15FluidInletTempText: m15FluidInletTempText,
             m15FluidOutletTempText: m15FluidOutletTempText,
@@ -373,6 +375,7 @@ public final class ModuleWorkspaceViewModel {
         module: ModuleID,
         mode: CalculationMode,
         thermo: any ThermoProvider,
+        secondaryFluidCatalog: SecondaryFluidCatalogLoader?,
         atm: AtmosphericReference,
         scale: PressureDisplayScale,
         snapshot: InputSnapshot
@@ -624,17 +627,40 @@ public final class ModuleWorkspaceViewModel {
             return .m14(M14MarineRefrigerationCalculator().calculate(input: input))
 
         case .m15:
+            guard let catalog = secondaryFluidCatalog else {
+                throw EquipmentDatabaseError.invalidRecord(
+                    "Bundled secondary_fluids_coolprop_v1.json is not loaded; refusing to substitute hardcoded fluid properties."
+                )
+            }
+            let tInC = parseDouble(snapshot.m15FluidInletTempText) ?? 12.0
+            let tOutC = parseDouble(snapshot.m15FluidOutletTempText) ?? 7.0
+            let tMean = try Temperature.celsius(0.5 * (tInC + tOutC))
+            let concPct = snapshot.m15SecondaryFluidKind == .water ? 0.0 : snapshot.m15ConcentrationPercent
+            let eval = try catalog.evaluate(
+                fluidKind: snapshot.m15SecondaryFluidKind,
+                concentration: try Percentage(percent: concPct),
+                temperature: tMean
+            )
+            let mappedKind: M15SecondaryFluidKind
+            switch eval.fluidKind {
+            case .water: mappedKind = .water
+            case .meg: mappedKind = .ethyleneGlycol
+            case .mpg: mappedKind = .propyleneGlycol
+            }
             let fluidProps = M15VerifiedSecondaryFluidPoint(
-                fluidKind: .water,
-                concentration: try Percentage(percent: 0.0),
-                density: try Density.kgPerM3(999.7),
-                specificHeatCapacity: try SpecificHeatCapacity(value: 4.192, unit: .kilojoulePerKgK),
-                dynamicViscosity: try DynamicViscosity(value: 1.307, unit: .millipascalSecond),
-                thermalConductivity: try ThermalConductivity.wPerMK(0.580),
-                freezeTemp: try Temperature.celsius(0.0),
-                minValidTemp: try Temperature.celsius(0.0),
-                maxValidTemp: try Temperature.celsius(40.0),
-                sourceCitation: SourceCitation(sourceId: "ashrae-water-10c", documentCode: "ASHRAE Handbook Fundamentals — Pure Water @ 10 °C")
+                fluidKind: mappedKind,
+                concentration: eval.concentration,
+                density: eval.density,
+                specificHeatCapacity: eval.specificHeatCapacity,
+                dynamicViscosity: eval.dynamicViscosity,
+                thermalConductivity: eval.thermalConductivity,
+                freezeTemp: eval.freezeTemp,
+                minValidTemp: eval.minValidTemp,
+                maxValidTemp: eval.maxValidTemp,
+                sourceCitation: SourceCitation(
+                    sourceId: eval.provenance.sourceId,
+                    documentCode: eval.provenance.documentCode
+                )
             )
             let input = M15Input(
                 mode: mode,
@@ -644,8 +670,8 @@ public final class ModuleWorkspaceViewModel {
                 tempReference: mode == .detailed ? snapshot.tempReference : nil,
                 evaporatorMaterial: .stainlessSteel,
                 secondaryFluid: M15SecondaryFluidInput(
-                    inletTemp: try Temperature.celsius(parseDouble(snapshot.m15FluidInletTempText) ?? 12.0),
-                    outletTemp: try Temperature.celsius(parseDouble(snapshot.m15FluidOutletTempText) ?? 7.0),
+                    inletTemp: try Temperature.celsius(tInC),
+                    outletTemp: try Temperature.celsius(tOutC),
                     verifiedProperties: fluidProps
                 ),
                 coolingDuty: try ThermalPower.kW(parseDouble(snapshot.m15CoolingDutyText) ?? 80.0),

@@ -53,13 +53,22 @@ public struct UnitDisplayPreferences: Sendable, Hashable {
 }
 
 /// Root `@MainActor @Observable` dependency container for `AppUI` (`04-ios-appui-architecture.md` §6).
+/// Loads verified bundled datasets (`TabulatedCoolPropBackend`, `SecondaryFluidCatalogLoader`,
+/// `VerifiedCatalogJSONLoader`, `BitzerRatingGridEvaluator`, `CatalogBundleManifest`) without
+/// fabricating any fallback numbers if a resource is missing.
 @MainActor
 @Observable
 public final class AppEnvironment {
-    public let thermo: any ThermoProvider
+    public var thermo: any ThermoProvider
     public let projectStore: any (ProjectRepository & CalculationRunRepository & ProjectGraphRepository & CatalogSnapshotRepository & ReportExportRepository)
     public let entitlements: any EntitlementProvider
     public let catalogManager: CatalogUpdateManager
+
+    public var secondaryFluidCatalog: SecondaryFluidCatalogLoader?
+    public var bitzerCatalogBundle: VerifiedBitzerCatalogBundle?
+    public var bitzerR410AEvaluator: BitzerRatingGridEvaluator?
+    public var catalogManifest: CatalogBundleManifest?
+    public var dataLoadErrors: [String] = []
 
     public var unitPreferences: UnitDisplayPreferences
     public var activeTier: AccessTier = .free
@@ -73,23 +82,103 @@ public final class AppEnvironment {
     private var tierObservationTask: Task<Void, Never>?
 
     public init(
-        thermo: any ThermoProvider = CoolPropThermoEngine(),
+        thermo: (any ThermoProvider)? = nil,
         projectStore: any (ProjectRepository & CalculationRunRepository & ProjectGraphRepository & CatalogSnapshotRepository & ReportExportRepository) = InMemoryProjectStore(),
         entitlements: any EntitlementProvider = StoreKitEntitlementManager(),
         catalogManager: CatalogUpdateManager? = nil,
         unitPreferences: UnitDisplayPreferences = UnitDisplayPreferences(),
-        bundledCatalogPointer: ActiveCatalogPointer? = nil
+        bundledCatalogPointer: ActiveCatalogPointer? = nil,
+        resourceBundle: Bundle = .main
     ) {
-        self.thermo = thermo
         self.projectStore = projectStore
         self.entitlements = entitlements
         self.unitPreferences = unitPreferences
 
-        let defaultPointer = bundledCatalogPointer ?? ActiveCatalogPointer(
-            catalogVersion: "2026.12.07.1",
+        var loadErrors: [String] = []
+
+        // 1. Load TabulatedCoolPropBackend from bundled verified JSON (no fabricated defaults).
+        if let thermo {
+            self.thermo = thermo
+        } else if let url = resourceBundle.url(forResource: "thermo_saturation_tables_v1", withExtension: "json") {
+            do {
+                let data = try Data(contentsOf: url)
+                self.thermo = try TabulatedCoolPropBackend(jsonData: data)
+            } catch {
+                self.thermo = CoolPropThermoEngine(bridge: UnavailableCoolPropBridge(reason: error.localizedDescription))
+                loadErrors.append("thermo_saturation_tables_v1.json: \(error.localizedDescription)")
+            }
+        } else {
+            self.thermo = CoolPropThermoEngine(
+                bridge: UnavailableCoolPropBridge(reason: "Bundled thermo_saturation_tables_v1.json not found.")
+            )
+            loadErrors.append("Missing bundled resource: thermo_saturation_tables_v1.json")
+        }
+
+        // 2. Load SecondaryFluidCatalogLoader (CoolProp 8.1.0 INCOMP Water/MEG/MPG).
+        if let url = resourceBundle.url(forResource: "secondary_fluids_coolprop_v1", withExtension: "json") {
+            do {
+                self.secondaryFluidCatalog = try SecondaryFluidCatalogLoader(fileURL: url)
+            } catch {
+                loadErrors.append("secondary_fluids_coolprop_v1.json: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing bundled resource: secondary_fluids_coolprop_v1.json")
+        }
+
+        // 3. Load Verified BITZER v1 Catalog JSON + R410A Rating Grid Evaluator.
+        let loader = VerifiedCatalogJSONLoader()
+        if let ecoURL = resourceBundle.url(forResource: "bitzer_ecoline_full_catalog", withExtension: "json"),
+           let screwURL = resourceBundle.url(forResource: "bitzer_screw_full_catalog", withExtension: "json"),
+           let gridURL = resourceBundle.url(forResource: "bitzer_r410a_rating_grid", withExtension: "json") {
+            do {
+                let ecoSummary = try loader.loadCompressors(from: try Data(contentsOf: ecoURL))
+                let screwSummary = try loader.loadCompressors(from: try Data(contentsOf: screwURL))
+                let gridPoints = try loader.loadR410ARatingGrid(from: try Data(contentsOf: gridURL))
+                self.bitzerCatalogBundle = VerifiedBitzerCatalogBundle(
+                    ecolineV1Compressors: ecoSummary.records,
+                    ecolineOutOfScopeExcluded: ecoSummary.outOfScopeExcludedCount,
+                    screwV1Compressors: screwSummary.records,
+                    screwOutOfScopeExcluded: screwSummary.outOfScopeExcludedCount,
+                    r410aRatingGrid: gridPoints
+                )
+                self.bitzerR410AEvaluator = try BitzerRatingGridEvaluator(points: gridPoints)
+            } catch {
+                loadErrors.append("BITZER v1 catalog load error: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing one or more bundled BITZER catalog JSON resources.")
+        }
+
+        // 4. Load CatalogBundleManifest (real version, channel, SHA-256).
+        var resolvedPointer = bundledCatalogPointer
+        if let manifestURL = resourceBundle.url(forResource: "catalog_manifest_v1", withExtension: "json") {
+            do {
+                let manifestData = try Data(contentsOf: manifestURL)
+                let manifest = try JSONDecoder().decode(CatalogBundleManifest.self, from: manifestData)
+                self.catalogManifest = manifest
+                if resolvedPointer == nil {
+                    resolvedPointer = ActiveCatalogPointer(
+                        catalogVersion: manifest.catalogVersion,
+                        sha256: manifest.file.sha256,
+                        relativePath: "bundled/\(manifest.file.name)",
+                        channel: manifest.channel,
+                        schemaVersion: manifest.schemaVersion
+                    )
+                }
+            } catch {
+                loadErrors.append("catalog_manifest_v1.json: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing bundled resource: catalog_manifest_v1.json")
+        }
+
+        self.dataLoadErrors = loadErrors
+
+        let defaultPointer = resolvedPointer ?? ActiveCatalogPointer(
+            catalogVersion: "1.0.0",
             sha256: String(repeating: "0", count: 64),
             relativePath: "bundled/equipment_catalog_v1.sqlite",
-            channel: "release",
+            channel: "dev",
             schemaVersion: EquipmentDatabaseSchema.schemaVersion
         )
         self.activeCatalogPointer = defaultPointer
