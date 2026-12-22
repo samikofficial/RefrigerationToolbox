@@ -112,6 +112,7 @@ public final class ModuleWorkspaceViewModel {
     public var electromechanicalEffText: String = ""
 
     // MARK: - M02 Cold Room Drafts
+    public var selectedRFCityRU: String = "Москва"
     public var roomLengthText: String = "6.0"
     public var roomWidthText: String = "4.0"
     public var roomHeightText: String = "3.2"
@@ -141,6 +142,7 @@ public final class ModuleWorkspaceViewModel {
     public var m11LiquidTempText: String = "38.0"
 
     // MARK: - M12 Product Freezing Drafts
+    public var selectedFoodProductId: String = "beef_lean"
     public var m12BatchMassText: String = "1000.0"
     public var m12InitialTempText: String = "15.0"
     public var m12TargetTempText: String = "-18.0"
@@ -190,6 +192,9 @@ public final class ModuleWorkspaceViewModel {
         let thermo = env.thermo
         let secondaryFluidCatalog = env.secondaryFluidCatalog
         let bitzerR410AEvaluator = env.bitzerR410AEvaluator
+        let pue7Dataset = env.pue7CablesDataset
+        let foodDataset = env.foodPropertiesDataset
+        let rmrsDataset = env.rmrsMarineLimitsDataset
         let atm = env.unitPreferences.atmosphericReference
         let scale = env.unitPreferences.pressureScale
         let snapshot = captureSnapshot()
@@ -205,6 +210,9 @@ public final class ModuleWorkspaceViewModel {
                     thermo: thermo,
                     secondaryFluidCatalog: secondaryFluidCatalog,
                     bitzerR410AEvaluator: bitzerR410AEvaluator,
+                    pue7Dataset: pue7Dataset,
+                    foodDataset: foodDataset,
+                    rmrsDataset: rmrsDataset,
                     atm: atm,
                     scale: scale,
                     snapshot: snapshot
@@ -266,6 +274,7 @@ public final class ModuleWorkspaceViewModel {
         let m11LiquidPressureText: String
         let m11LiquidTempText: String
 
+        let selectedFoodProductId: String
         let m12BatchMassText: String
         let m12InitialTempText: String
         let m12TargetTempText: String
@@ -332,6 +341,7 @@ public final class ModuleWorkspaceViewModel {
             m11SuctionGasTempText: m11SuctionGasTempText,
             m11LiquidPressureText: m11LiquidPressureText,
             m11LiquidTempText: m11LiquidTempText,
+            selectedFoodProductId: selectedFoodProductId,
             m12BatchMassText: m12BatchMassText,
             m12InitialTempText: m12InitialTempText,
             m12TargetTempText: m12TargetTempText,
@@ -383,6 +393,9 @@ public final class ModuleWorkspaceViewModel {
         thermo: any ThermoProvider,
         secondaryFluidCatalog: SecondaryFluidCatalogLoader?,
         bitzerR410AEvaluator: BitzerRatingGridEvaluator?,
+        pue7Dataset: PUE7CopperCableDataset?,
+        foodDataset: FoodThermalPropertiesDataset?,
+        rmrsDataset: RMRSMarineLimitsDataset?,
         atm: AtmosphericReference,
         scale: PressureDisplayScale,
         snapshot: InputSnapshot
@@ -541,16 +554,23 @@ public final class ModuleWorkspaceViewModel {
             return .m11(M11RefrigerantPTCalculator().calculate(input: input, thermo: thermo))
 
         case .m12:
+            guard let dataset = foodDataset,
+                  let record = dataset.products.first(where: { $0.productId == snapshot.selectedFoodProductId }) ?? dataset.products.first else {
+                throw EquipmentDatabaseError.invalidRecord(
+                    "Bundled food_thermal_properties_v1.json is not loaded; refusing to substitute hardcoded food properties."
+                )
+            }
             let product = M12VerifiedProductProperties(
-                productId: "beef-lean-gost",
-                name: "Beef (lean)",
-                cpAboveFreezing: try SpecificHeatCapacity(value: 3.22, unit: .kilojoulePerKgK),
-                cpBelowFreezing: try SpecificHeatCapacity(value: 1.72, unit: .kilojoulePerKgK),
-                latentHeatOfFreezing: try Enthalpy.kJPerKg(247.0),
-                freezingTemp: try Temperature.celsius(-1.7),
-                density: try Density.kgPerM3(1050.0),
-                thermalConductivityFrozen: try ThermalConductivity.wPerMK(1.35),
-                sourceCitation: SourceCitation(sourceId: "ashrae-ref-2022", documentCode: "ASHRAE Refrigeration / GOST")
+                productId: record.productId,
+                name: record.nameEN,
+                cpAboveFreezing: record.cpAboveFreezing,
+                cpBelowFreezing: record.cpBelowFreezing,
+                latentHeatOfFreezing: record.latentHeat,
+                freezingTemp: record.cryoscopicTemp,
+                sourceCitation: SourceCitation(
+                    sourceId: dataset.header.sourceId,
+                    documentCode: "\(record.sourceCitation) [\(dataset.header.verificationStatus)]"
+                )
             )
             let input = M12Input(
                 mode: mode,
@@ -564,6 +584,11 @@ public final class ModuleWorkspaceViewModel {
             return .m12(M12ProductCoolingFreezingCalculator().calculate(input: input))
 
         case .m13:
+            guard let pue7 = pue7Dataset else {
+                throw EquipmentDatabaseError.invalidRecord(
+                    "Bundled rf_pue7_copper_cables_v1.json is not loaded; refusing to substitute hardcoded PUE-7 cable tables."
+                )
+            }
             let supply = M13SupplySpec(
                 phaseCount: .threePhase,
                 motorNominalVoltage: try Voltage.volts(parseDouble(snapshot.m13MotorNominalVoltageText) ?? 400.0),
@@ -579,18 +604,24 @@ public final class ModuleWorkspaceViewModel {
                 powerFactor: try PowerFactor(rawValue: 0.85),
                 startingMethod: .directOnLine
             )
-            let cuRho = try ElectricalResistivity.ohmSquareMillimeterPerMeter(0.0175)
-            let pueCitation = SourceCitation(sourceId: "pue7-t1.3.4", documentCode: "ПУЭ-7 Табл. 1.3.4")
+            let conductorRows = pue7.cables.map { entry in
+                M13VerifiedConductorRow(
+                    crossSection: entry.crossSection,
+                    material: .copper,
+                    maxAmpacity: entry.maxContinuousCurrent,
+                    resistivity: pue7.copperResistivity20C,
+                    sourceCitation: SourceCitation(
+                        sourceId: pue7.header.sourceId,
+                        documentCode: "\(entry.sourceCitation) / \(pue7.resistivityStandard) [\(pue7.header.verificationStatus)]"
+                    )
+                )
+            }
             let cable = M13CableSizingSpec(
                 lineLength: try Length.meter(parseDouble(snapshot.m13CableLengthText) ?? 25.0),
                 material: .copper,
                 maxAllowedVoltageDrop: try Percentage(percent: 5.0),
-                ambientTemp: try Temperature.celsius(30.0),
-                verifiedConductorTable: [
-                    M13VerifiedConductorRow(crossSection: try Area(value: 4.0, unit: .squareMillimeter), material: .copper, maxAmpacity: try ElectricCurrent.amperes(32.0), resistivity: cuRho, sourceCitation: pueCitation),
-                    M13VerifiedConductorRow(crossSection: try Area(value: 6.0, unit: .squareMillimeter), material: .copper, maxAmpacity: try ElectricCurrent.amperes(42.0), resistivity: cuRho, sourceCitation: pueCitation),
-                    M13VerifiedConductorRow(crossSection: try Area(value: 10.0, unit: .squareMillimeter), material: .copper, maxAmpacity: try ElectricCurrent.amperes(55.0), resistivity: cuRho, sourceCitation: pueCitation)
-                ]
+                ambientTemp: try Temperature.celsius(25.0),
+                verifiedConductorTable: conductorRows
             )
             let input = M13Input(
                 mode: mode,
@@ -601,19 +632,27 @@ public final class ModuleWorkspaceViewModel {
             return .m13(M13ElectricalAndAutomationCalculator().calculate(input: input, thermo: thermo))
 
         case .m14:
+            guard let rmrs = rmrsDataset else {
+                throw EquipmentDatabaseError.invalidRecord(
+                    "Bundled rmrs_marine_limits_v1.json is not loaded; refusing to substitute hardcoded RMRS limits."
+                )
+            }
             let limits = M14VerifiedMarineLimits(
                 profile: .rmrsPartXII,
-                maxStaticList: try Angle.degrees(22.5),
-                maxDynamicRoll: try Angle.degrees(22.5),
-                maxStaticTrim: try Angle.degrees(10.0),
-                maxDynamicPitch: try Angle.degrees(10.0),
-                maxDesignSeawaterTemp: try Temperature.celsius(32.0),
-                requiredStandbyCompressors: 1,
-                requiredStandbyPumps: 1,
-                sourceCitation: SourceCitation(sourceId: "rmrs-part-xii", documentCode: "РМРС Часть XII Холодильные установки")
+                maxStaticList: rmrs.rollStatic,
+                maxDynamicRoll: rmrs.rollDynamic,
+                maxStaticTrim: rmrs.trimStatic,
+                maxDynamicPitch: rmrs.trimDynamic,
+                maxDesignSeawaterTemp: rmrs.seawaterStandardTemp,
+                requiredStandbyCompressors: rmrs.minStandbyCompressors,
+                requiredStandbyPumps: rmrs.minStandbySeawaterPumps,
+                sourceCitation: SourceCitation(
+                    sourceId: rmrs.header.sourceId,
+                    documentCode: "\(rmrs.sourceCitation) [\(rmrs.header.verificationStatus)]"
+                )
             )
             let roll = try Angle.degrees(parseDouble(snapshot.m14RollAngleText) ?? 22.5)
-            let pitch = try Angle.degrees(parseDouble(snapshot.m14PitchAngleText) ?? 10.0)
+            let pitch = try Angle.degrees(parseDouble(snapshot.m14PitchAngleText) ?? 7.5)
             let vessel = M14VesselDesignConditions(
                 designSeawaterTemp: try Temperature.celsius(parseDouble(snapshot.m14SeawaterTempText) ?? 32.0),
                 designCondensingTemp: try Temperature.celsius(42.0),
@@ -625,10 +664,10 @@ public final class ModuleWorkspaceViewModel {
             let equip = M14EquipmentMarineCapability(
                 isMarineCertifiedCompressor: true,
                 hasMarineOilManagement: true,
-                ratedMaxStaticList: try Angle.degrees(22.5),
-                ratedMaxDynamicRoll: try Angle.degrees(22.5),
-                ratedMaxStaticTrim: try Angle.degrees(10.0),
-                ratedMaxDynamicPitch: try Angle.degrees(10.0),
+                ratedMaxStaticList: rmrs.rollStatic,
+                ratedMaxDynamicRoll: rmrs.rollDynamic,
+                ratedMaxStaticTrim: rmrs.trimStatic,
+                ratedMaxDynamicPitch: rmrs.trimDynamic,
                 condenserTubeMaterial: snapshot.m14TubeMaterial,
                 installedCompressorCount: 2,
                 requiredOperatingCompressors: max(1, 2 - snapshot.m14StandbyCompressors),

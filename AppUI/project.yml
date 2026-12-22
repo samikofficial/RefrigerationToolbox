@@ -70,6 +70,7 @@ targets:
       - path: Sources/AppUI
     resources:
       - path: Sources/AppUI/Resources/PrivacyInfo.xcprivacy
+      - path: Sources/AppUI/Resources/Localizable.xcstrings
       - path: ../data/verified/thermo_saturation_tables_v1.json
       - path: ../data/verified/secondary_fluids_coolprop_v1.json
       - path: ../data/verified/bitzer_ecoline_full_catalog.json

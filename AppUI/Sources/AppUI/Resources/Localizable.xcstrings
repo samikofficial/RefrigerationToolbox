@@ -1,0 +1,138 @@
+{
+  "sourceLanguage": "ru",
+  "version": "1.0",
+  "strings": {
+    "tab.modules": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Калькуляторы" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Modules" } }
+      }
+    },
+    "tab.projects": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Проекты" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Projects" } }
+      }
+    },
+    "tab.catalog": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Справочник" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Catalog" } }
+      }
+    },
+    "tab.settings": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Настройки" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Settings" } }
+      }
+    },
+    "module.1.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Термодинамический цикл и p-h" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Thermodynamic Cycle & p-h" } }
+      }
+    },
+    "module.2.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Тепловой расчёт камеры" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Cold Room Heat Load" } }
+      }
+    },
+    "module.3.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Подбор компрессоров" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Compressor Selection" } }
+      }
+    },
+    "module.4.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Хладагенты, P/T, SH/SC и заправка" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Refrigerants, P/T, SH/SC & Charge" } }
+      }
+    },
+    "module.5.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Теплообменники, ТРВ, трубы и сосуды" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Heat Exchangers, Valves, Pipes & Vessels" } }
+      }
+    },
+    "module.6.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Годовой COP и энергозатраты" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Annual COP & Energy Cost" } }
+      }
+    },
+    "module.7.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Охлаждение и заморозка продуктов" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Product Cooling & Freezing" } }
+      }
+    },
+    "module.8.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Электрика и автоматика" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Electrical & Automation" } }
+      }
+    },
+    "module.9.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Судовые установки (РМРС)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Marine Refrigeration (RMRS)" } }
+      }
+    },
+    "module.10.title": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Чиллеры и промышленные ХС" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Chillers & Industrial Systems" } }
+      }
+    },
+    "mode.fast.banner": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Применяются стандартные допущения методики — будут показаны в отчёте" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Standard engineering assumptions are applied — logged in the report" } }
+      }
+    },
+    "mode.fast.label": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Быстрый (.fast)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Fast (.fast)" } }
+      }
+    },
+    "mode.detailed.label": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Подробный (.detailed)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Detailed (.detailed)" } }
+      }
+    },
+    "pressure.bar_abs": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "бар(а)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "bar(a)" } }
+      }
+    },
+    "pressure.bar_gauge": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "бар(и)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "bar(g)" } }
+      }
+    },
+    "status.valid": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Валидно" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Valid" } }
+      }
+    },
+    "status.warning": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Предупреждения" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Warnings" } }
+      }
+    },
+    "status.blocked": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Заблокировано — расчётные числа скрыты" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Blocked — computed numbers suppressed" } }
+      }
+    }
+  }
+}
