@@ -121,6 +121,31 @@ public struct ModuleInputViews: View {
     @ViewBuilder
     private func m02Inputs(isRU: Bool, isDetailed: Bool) -> some View {
         Section(isRU ? "Геометрия и климат камеры (M02)" : "Chamber Geometry & Climate (M02)") {
+            if let climate = env.rfClimateDataset {
+                Picker(isRU ? "Город РФ (СП 131.13330.2020)" : "RF Station (SP 131.13330.2020)", selection: Binding(
+                    get: { vm.selectedRFCityRU },
+                    set: { city in
+                        vm.selectedRFCityRU = city
+                        if let st = climate.stations.first(where: { $0.cityRU == city }) {
+                            vm.ambientTempText = String(format: "%.1f", st.tExt098.value(in: .celsius))
+                        }
+                    }
+                )) {
+                    ForEach(climate.stations, id: \.cityRU) { st in
+                        Text("\(isRU ? st.cityRU : st.cityEN) (\(String(format: "%.1f", st.tExt098.value(in: .celsius))) °C)").tag(st.cityRU)
+                    }
+                }
+                if let activeStation = climate.stations.first(where: { $0.cityRU == vm.selectedRFCityRU }) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(activeStation.sourceCitation)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Label(climate.header.verificationStatus, systemImage: "doc.badge.clock")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
             NumericQuantityField(label: isRU ? "Длина L" : "Length L", unit: "m", text: $vm.roomLengthText)
             NumericQuantityField(label: isRU ? "Ширина W" : "Width W", unit: "m", text: $vm.roomWidthText)
             NumericQuantityField(label: isRU ? "Высота H" : "Height H", unit: "m", text: $vm.roomHeightText)
@@ -213,6 +238,31 @@ public struct ModuleInputViews: View {
     @ViewBuilder
     private func m12Inputs(isRU: Bool) -> some View {
         Section(isRU ? "Охлаждение и заморозка (M12)" : "Product Cooling & Freezing (M12)") {
+            if let foods = env.foodPropertiesDataset {
+                Picker(isRU ? "Продукт (ASHRAE Табл. 3)" : "Product (ASHRAE Table 3)", selection: $vm.selectedFoodProductId) {
+                    ForEach(foods.products, id: \.productId) { item in
+                        Text(isRU ? item.nameRU : item.nameEN).tag(item.productId)
+                    }
+                }
+                if let selected = foods.products.first(where: { $0.productId == vm.selectedFoodProductId }) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(
+                            String(
+                                format: "T_cr=%.1f °C | Cp+=%.2f | Cp-=%.2f kJ/kg·K | L=%.1f kJ/kg",
+                                selected.cryoscopicTemp.value(in: .celsius),
+                                selected.cpAboveFreezing.value(in: .kilojoulePerKgK),
+                                selected.cpBelowFreezing.value(in: .kilojoulePerKgK),
+                                selected.latentHeat.value(in: .kilojoulePerKg)
+                            )
+                        )
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.teal)
+                        Label(foods.header.verificationStatus, systemImage: "doc.badge.clock")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
             NumericQuantityField(label: isRU ? "Масса партии" : "Batch Mass", unit: "kg", text: $vm.m12BatchMassText)
             NumericQuantityField(label: isRU ? "Начальная Т" : "Initial Temp", unit: "°C", text: $vm.m12InitialTempText)
             NumericQuantityField(label: isRU ? "Конечная Т" : "Target Temp", unit: "°C", text: $vm.m12TargetTempText)
@@ -225,6 +275,15 @@ public struct ModuleInputViews: View {
     @ViewBuilder
     private func m13Inputs(isRU: Bool) -> some View {
         Section(isRU ? "Сеть, двигатель и кабель ПУЭ-7 (M13)" : "Grid, Motor & PUE-7 Cable (M13)") {
+            if let pue7 = env.pue7CablesDataset {
+                Text(
+                    isRU
+                        ? "Загружено \(pue7.cables.count) сечений ПУЭ-7 Табл. 1.3.6 (ρ=\(String(format: "%.6f", pue7.copperResistivity20C.value(in: .ohmSquareMillimeterPerMeter))) Ом·мм²/м)"
+                        : "Loaded \(pue7.cables.count) PUE-7 Table 1.3.6 sections (ρ=\(String(format: "%.6f", pue7.copperResistivity20C.value(in: .ohmSquareMillimeterPerMeter))) Ω·mm²/m)"
+                )
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.teal)
+            }
             NumericQuantityField(label: isRU ? "Напряжение сети" : "Grid Voltage", unit: "V", text: $vm.m13GridVoltageText)
             NumericQuantityField(label: isRU ? "Номинал двигателя" : "Motor Voltage", unit: "V", text: $vm.m13MotorNominalVoltageText)
             NumericQuantityField(label: "FLA", unit: "A", text: $vm.m13MotorFLAText)
@@ -238,6 +297,21 @@ public struct ModuleInputViews: View {
     @ViewBuilder
     private func m14Inputs(isRU: Bool) -> some View {
         Section(isRU ? "Судовые условия РМРС (M14)" : "Marine Conditions RMRS (M14)") {
+            if let rmrs = env.rmrsMarineLimitsDataset {
+                Text(
+                    String(
+                        format: "RMRS: roll %.1f°/%.1f° | trim %.1f°/%.1f° | SW %.0f/%.0f °C",
+                        rmrs.rollStatic.value(in: .degree),
+                        rmrs.rollDynamic.value(in: .degree),
+                        rmrs.trimStatic.value(in: .degree),
+                        rmrs.trimDynamic.value(in: .degree),
+                        rmrs.seawaterStandardTemp.value(in: .celsius),
+                        rmrs.seawaterTropicalTemp.value(in: .celsius)
+                    )
+                )
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.teal)
+            }
             refrigerantPicker(isRU: isRU)
             Picker(isRU ? "Материал трубок конд." : "Condenser Tube Material", selection: $vm.m14TubeMaterial) {
                 Text("CuNi 90/10").tag(M14TubeMaterial.cuNi90_10)

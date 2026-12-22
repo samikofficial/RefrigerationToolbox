@@ -69,6 +69,10 @@ public final class AppEnvironment {
     public var bitzerCatalogBundle: VerifiedBitzerCatalogBundle?
     public var bitzerR410AEvaluator: BitzerRatingGridEvaluator?
     public var catalogManifest: CatalogBundleManifest?
+    public var pue7CablesDataset: PUE7CopperCableDataset?
+    public var rfClimateDataset: RFClimateStationsDataset?
+    public var foodPropertiesDataset: FoodThermalPropertiesDataset?
+    public var rmrsMarineLimitsDataset: RMRSMarineLimitsDataset?
     public var dataLoadErrors: [String] = []
 
     public var unitPreferences: UnitDisplayPreferences
@@ -167,6 +171,47 @@ public final class AppEnvironment {
             }
         } else {
             loadErrors.append("Missing bundled resource: catalog_manifest_v1.json")
+        }
+
+        // 5. Load 4 audited normative datasets (ПУЭ-7, СП 131.13330.2020, ASHRAE foods, РМРС).
+        if let url = resourceBundle.url(forResource: "rf_pue7_copper_cables_v1", withExtension: "json") {
+            do {
+                self.pue7CablesDataset = try NormativeReferenceLoaders.loadPUE7CopperCables(from: url)
+            } catch {
+                loadErrors.append("rf_pue7_copper_cables_v1.json: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing bundled resource: rf_pue7_copper_cables_v1.json")
+        }
+
+        if let url = resourceBundle.url(forResource: "rf_sp131_climate_stations_v1", withExtension: "json") {
+            do {
+                self.rfClimateDataset = try NormativeReferenceLoaders.loadRFClimateStations(from: url)
+            } catch {
+                loadErrors.append("rf_sp131_climate_stations_v1.json: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing bundled resource: rf_sp131_climate_stations_v1.json")
+        }
+
+        if let url = resourceBundle.url(forResource: "food_thermal_properties_v1", withExtension: "json") {
+            do {
+                self.foodPropertiesDataset = try NormativeReferenceLoaders.loadFoodThermalProperties(from: url)
+            } catch {
+                loadErrors.append("food_thermal_properties_v1.json: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing bundled resource: food_thermal_properties_v1.json")
+        }
+
+        if let url = resourceBundle.url(forResource: "rmrs_marine_limits_v1", withExtension: "json") {
+            do {
+                self.rmrsMarineLimitsDataset = try NormativeReferenceLoaders.loadRMRSMarineLimits(from: url)
+            } catch {
+                loadErrors.append("rmrs_marine_limits_v1.json: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing bundled resource: rmrs_marine_limits_v1.json")
         }
 
         self.dataLoadErrors = loadErrors

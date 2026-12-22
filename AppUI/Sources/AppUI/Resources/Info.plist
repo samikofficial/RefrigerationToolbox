@@ -44,5 +44,40 @@
 	<array>
 		<string>arm64</string>
 	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Refrigeration Toolbox Project Archive</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.refrigerationtoolbox.project</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.refrigerationtoolbox.project</string>
+			<key>UTTypeDescription</key>
+			<string>Refrigeration Toolbox Project Archive (.rtproj)</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>rtproj</string>
+				</array>
+				<key>public.mime-type</key>
+				<string>application/vnd.refrigerationtoolbox.project+json</string>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>
