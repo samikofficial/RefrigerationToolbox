@@ -296,7 +296,37 @@ public struct ModuleInputViews: View {
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.teal)
             }
-            NumericQuantityField(label: isRU ? "Напряжение сети" : "Grid Voltage", unit: "V", text: $vm.m13GridVoltageText)
+            if let queryService = env.compressorQueryService {
+                Picker(isRU ? "Компрессор BITZER (M13)" : "BITZER Compressor (M13)", selection: Binding(
+                    get: { vm.selectedM13CompressorId },
+                    set: { newId in
+                        vm.selectedM13CompressorId = newId
+                        if let comp = queryService.records.first(where: { $0.compressorId == newId }),
+                           let mra = comp.maxOperatingCurrent {
+                            vm.m13MotorMRAText = String(format: "%.1f", mra.value(in: .ampere))
+                        }
+                    }
+                )) {
+                    Text(isRU ? "Ручной ввод токов" : "Manual current entry").tag("")
+                    ForEach(queryService.query(.init(sortBy: .modelAscending)), id: \.compressorId) { comp in
+                        let mraTag = comp.maxOperatingCurrent.map { String(format: "%.1f A", $0.value(in: .ampere)) } ?? "MRA=n/a"
+                        Text("\(comp.model) (\(mraTag))").tag(comp.compressorId)
+                    }
+                }
+            }
+            Picker(isRU ? "Способ пуска" : "Starting Method", selection: $vm.m13StartingMethodIndex) {
+                Text("DOL").tag(0)
+                Text("PW 50/50").tag(1)
+                Text("Y-Δ").tag(2)
+                Text("VFD").tag(3)
+            }
+            .pickerStyle(.segmented)
+            Picker(isRU ? "Напряжение сети" : "Grid Voltage", selection: $vm.m13GridVoltageText) {
+                Text("380 V").tag("380.0")
+                Text("400 V").tag("400.0")
+                Text("420 V").tag("420.0")
+            }
+            .pickerStyle(.segmented)
             NumericQuantityField(label: isRU ? "Номинал двигателя" : "Motor Voltage", unit: "V", text: $vm.m13MotorNominalVoltageText)
             NumericQuantityField(label: "FLA", unit: "A", text: $vm.m13MotorFLAText)
             NumericQuantityField(label: "MRA", unit: "A", text: $vm.m13MotorMRAText)
