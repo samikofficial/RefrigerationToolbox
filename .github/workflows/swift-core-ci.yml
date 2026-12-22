@@ -21,6 +21,9 @@ jobs:
       - name: Validate JSON schemas and verified dataset envelopes
         run: python3 tools/catalog-etl/validate_schemas.py
 
+      - name: Run Python catalog ETL unit tests
+        run: python3 -m unittest tools/catalog-etl/test_catalog_etl.py
+
       - name: Verify SQLite catalog integrity and manifest SHA-256
         run: |
           python3 - <<'EOF'
