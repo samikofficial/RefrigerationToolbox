@@ -34,7 +34,19 @@ public struct ModuleInputViews: View {
             m14Inputs(isRU: isRU)
         case .m15:
             m15Inputs(isRU: isRU)
-        case .m04, .m05, .m06, .m07, .m08, .m09, .m10:
+        case .m04:
+            m04Inputs(isRU: isRU)
+        case .m05:
+            m05Inputs(isRU: isRU)
+        case .m06:
+            m06Inputs(isRU: isRU)
+        case .m07:
+            m07Inputs(isRU: isRU)
+        case .m08:
+            m08Inputs(isRU: isRU)
+        case .m09:
+            m09Inputs(isRU: isRU)
+        case .m10:
             linkedModuleCard(module: vm.activeModule, isRU: isRU)
         }
     }
@@ -404,7 +416,87 @@ public struct ModuleInputViews: View {
         }
     }
 
-    // MARK: - M04..M09 Project-Linked Modules
+    // MARK: - M04..M09 Interactive Inputs
+    @ViewBuilder
+    private func m04Inputs(isRU: Bool) -> some View {
+        Section(isRU ? "Теплообменник (M04)" : "Heat Exchanger (M04)") {
+            refrigerantPicker(isRU: isRU)
+            Picker(isRU ? "Назначение" : "Role", selection: $vm.m04Role) {
+                Text(isRU ? "Конденсатор" : "Condenser").tag(M04ExchangerRole.condenser)
+                Text(isRU ? "Испаритель" : "Evaporator").tag(M04ExchangerRole.evaporator)
+            }
+            .pickerStyle(.segmented)
+            NumericQuantityField(label: isRU ? "Тепловая нагрузка Q" : "Heat Duty Q", unit: "kW", text: $vm.m04HeatDutyKWText)
+            NumericQuantityField(label: isRU ? "Т насыщения" : "Saturation Temp", unit: "°C", text: $vm.m04SatTempText)
+            NumericQuantityField(label: isRU ? "Т входа среды" : "Secondary Inlet T", unit: "°C", text: $vm.m04FluidInletTempText)
+            NumericQuantityField(label: isRU ? "Т выхода среды" : "Secondary Outlet T", unit: "°C", text: $vm.m04FluidOutletTempText)
+            NumericQuantityField(label: isRU ? "Чистый U" : "Clean U", unit: "W/m²·K", text: $vm.m04CleanUText)
+        }
+    }
+
+    @ViewBuilder
+    private func m05Inputs(isRU: Bool) -> some View {
+        Section(isRU ? "Трубопроводы и ТРВ (M05)" : "Piping & Valve Sizing (M05)") {
+            refrigerantPicker(isRU: isRU)
+            NumericQuantityField(label: isRU ? "Массовый расход" : "Mass Flow", unit: "kg/h", text: $vm.m05MassFlowKgHText)
+            NumericQuantityField(label: isRU ? "Внутр. диаметр" : "Inner Diameter", unit: "mm", text: $vm.m05LineInnerDiaMMText)
+            NumericQuantityField(label: isRU ? "Длина линии" : "Line Length", unit: "m", text: $vm.m05LineLengthMText)
+            NumericQuantityField(label: isRU ? "Подъём (стояк)" : "Vertical Lift", unit: "m", text: $vm.m05VerticalLiftMText)
+            NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
+            NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
+        }
+    }
+
+    @ViewBuilder
+    private func m06Inputs(isRU: Bool) -> some View {
+        Section(isRU ? "Ресивер и сосуды (M06 / ТР ТС 032)" : "Receiver & Vessels (M06 / TR TS 032)") {
+            refrigerantPicker(isRU: isRU)
+            NumericQuantityField(label: isRU ? "Заправка системы" : "System Charge", unit: "kg", text: $vm.m06SystemChargeKgText)
+            NumericQuantityField(label: isRU ? "Макс. расчётная Т" : "Max Design Temp", unit: "°C", text: $vm.m06MaxDesignTempText)
+        }
+    }
+
+    @ViewBuilder
+    private func m07Inputs(isRU: Bool) -> some View {
+        Section(isRU ? "2-ступ. цикл и ECO (M07)" : "Two-Stage & ECO Cycle (M07)") {
+            refrigerantPicker(isRU: isRU)
+            Picker(isRU ? "Топология" : "Topology", selection: $vm.m07Topology) {
+                Text("ECO").tag(M07Topology.economizerSubcooler)
+                Text("SHK 2-stage").tag(M07Topology.twoStageIntercoolerFull)
+            }
+            .pickerStyle(.segmented)
+            NumericQuantityField(label: "T₀", unit: "°C", text: $vm.m07EvapTempText)
+            NumericQuantityField(label: "Tc", unit: "°C", text: $vm.m07CondTempText)
+            NumericQuantityField(label: "Q₀", unit: "kW", text: $vm.m07CoolingCapacityKWText)
+            NumericQuantityField(label: "SH (dew)", unit: "ΔK", text: $vm.superheatText)
+            NumericQuantityField(label: "SC (bubble)", unit: "ΔK", text: $vm.subcoolingText)
+        }
+    }
+
+    @ViewBuilder
+    private func m08Inputs(isRU: Bool) -> some View {
+        Section(isRU ? "Объёмы контура и заправка (M08)" : "Circuit Volumes & Charge (M08)") {
+            refrigerantPicker(isRU: isRU)
+            NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
+            NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
+            NumericQuantityField(label: isRU ? "Испаритель" : "Evaporator", unit: "L", text: $vm.m08EvapVolumeLText)
+            NumericQuantityField(label: isRU ? "Конденсатор" : "Condenser", unit: "L", text: $vm.m08CondVolumeLText)
+            NumericQuantityField(label: isRU ? "Ресивер" : "Receiver", unit: "L", text: $vm.m08ReceiverVolumeLText)
+            NumericQuantityField(label: isRU ? "Жидкостная линия" : "Liquid Line", unit: "L", text: $vm.m08LiquidLineVolumeLText)
+            NumericQuantityField(label: isRU ? "Линия всасывания" : "Suction Line", unit: "L", text: $vm.m08SuctionLineVolumeLText)
+        }
+    }
+
+    @ViewBuilder
+    private func m09Inputs(isRU: Bool) -> some View {
+        Section(isRU ? "Годовой COP и тариф (M09)" : "Annual COP & Energy Tariff (M09)") {
+            NumericQuantityField(label: isRU ? "Расчётная нагрузка" : "Design Load", unit: "kW", text: $vm.m09DesignLoadKWText)
+            NumericQuantityField(label: isRU ? "Ном. эл. мощность" : "Rated Comp. Power", unit: "kW (el)", text: $vm.m09RatedCompPowerKWText)
+            NumericQuantityField(label: isRU ? "Тариф" : "Tariff", unit: "RUB/kWh", text: $vm.m09TariffRUBPerKWhText)
+        }
+    }
+
+    // MARK: - M10 Project-Linked Module
     @ViewBuilder
     private func linkedModuleCard(module: ModuleID, isRU: Bool) -> some View {
         Section(isRU ? "Связанный модуль \(module.rawValue)" : "Linked Module \(module.rawValue)") {

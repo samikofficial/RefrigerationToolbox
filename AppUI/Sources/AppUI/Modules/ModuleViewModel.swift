@@ -134,6 +134,42 @@ public final class ModuleWorkspaceViewModel {
     public var isVfdOperation: Bool = false
     public var parallelCount: Int = 1
 
+    // MARK: - M04 Heat Exchanger Drafts
+    public var m04Role: M04ExchangerRole = .condenser
+    public var m04HeatDutyKWText: String = "20.0"
+    public var m04SatTempText: String = "42.0"
+    public var m04FluidInletTempText: String = "30.0"
+    public var m04FluidOutletTempText: String = "36.0"
+    public var m04CleanUText: String = "850.0"
+
+    // MARK: - M05 Expansion & Piping Drafts
+    public var m05MassFlowKgHText: String = "360.0"
+    public var m05LineInnerDiaMMText: String = "22.0"
+    public var m05LineLengthMText: String = "15.0"
+    public var m05VerticalLiftMText: String = "3.0"
+
+    // MARK: - M06 Vessels Drafts
+    public var m06SystemChargeKgText: String = "12.0"
+    public var m06MaxDesignTempText: String = "50.0"
+
+    // MARK: - M07 Two-Stage / ECO Drafts
+    public var m07Topology: M07Topology = .economizerSubcooler
+    public var m07EvapTempText: String = "-35.0"
+    public var m07CondTempText: String = "40.0"
+    public var m07CoolingCapacityKWText: String = "25.0"
+
+    // MARK: - M08 Charge & Retrofit Drafts
+    public var m08EvapVolumeLText: String = "8.0"
+    public var m08CondVolumeLText: String = "10.0"
+    public var m08ReceiverVolumeLText: String = "15.0"
+    public var m08LiquidLineVolumeLText: String = "2.5"
+    public var m08SuctionLineVolumeLText: String = "6.0"
+
+    // MARK: - M09 Annual Energy & Cost Drafts
+    public var m09DesignLoadKWText: String = "15.0"
+    public var m09RatedCompPowerKWText: String = "5.5"
+    public var m09TariffRUBPerKWhText: String = "7.50"
+
     // MARK: - M11 P/T & SH/SC Drafts
     public var m11ModeIndex: Int = 0 // 0: P from T, 1: T from P, 2: Field SH/SC
     public var m11SuctionPressureText: String = "3.340"
@@ -268,6 +304,36 @@ public final class ModuleWorkspaceViewModel {
         let isVfdOperation: Bool
         let parallelCount: Int
 
+        let m04Role: M04ExchangerRole
+        let m04HeatDutyKWText: String
+        let m04SatTempText: String
+        let m04FluidInletTempText: String
+        let m04FluidOutletTempText: String
+        let m04CleanUText: String
+
+        let m05MassFlowKgHText: String
+        let m05LineInnerDiaMMText: String
+        let m05LineLengthMText: String
+        let m05VerticalLiftMText: String
+
+        let m06SystemChargeKgText: String
+        let m06MaxDesignTempText: String
+
+        let m07Topology: M07Topology
+        let m07EvapTempText: String
+        let m07CondTempText: String
+        let m07CoolingCapacityKWText: String
+
+        let m08EvapVolumeLText: String
+        let m08CondVolumeLText: String
+        let m08ReceiverVolumeLText: String
+        let m08LiquidLineVolumeLText: String
+        let m08SuctionLineVolumeLText: String
+
+        let m09DesignLoadKWText: String
+        let m09RatedCompPowerKWText: String
+        let m09TariffRUBPerKWhText: String
+
         let m11ModeIndex: Int
         let m11SuctionPressureText: String
         let m11SuctionGasTempText: String
@@ -336,6 +402,30 @@ public final class ModuleWorkspaceViewModel {
             frequencyHzText: frequencyHzText,
             isVfdOperation: isVfdOperation,
             parallelCount: parallelCount,
+            m04Role: m04Role,
+            m04HeatDutyKWText: m04HeatDutyKWText,
+            m04SatTempText: m04SatTempText,
+            m04FluidInletTempText: m04FluidInletTempText,
+            m04FluidOutletTempText: m04FluidOutletTempText,
+            m04CleanUText: m04CleanUText,
+            m05MassFlowKgHText: m05MassFlowKgHText,
+            m05LineInnerDiaMMText: m05LineInnerDiaMMText,
+            m05LineLengthMText: m05LineLengthMText,
+            m05VerticalLiftMText: m05VerticalLiftMText,
+            m06SystemChargeKgText: m06SystemChargeKgText,
+            m06MaxDesignTempText: m06MaxDesignTempText,
+            m07Topology: m07Topology,
+            m07EvapTempText: m07EvapTempText,
+            m07CondTempText: m07CondTempText,
+            m07CoolingCapacityKWText: m07CoolingCapacityKWText,
+            m08EvapVolumeLText: m08EvapVolumeLText,
+            m08CondVolumeLText: m08CondVolumeLText,
+            m08ReceiverVolumeLText: m08ReceiverVolumeLText,
+            m08LiquidLineVolumeLText: m08LiquidLineVolumeLText,
+            m08SuctionLineVolumeLText: m08SuctionLineVolumeLText,
+            m09DesignLoadKWText: m09DesignLoadKWText,
+            m09RatedCompPowerKWText: m09RatedCompPowerKWText,
+            m09TariffRUBPerKWhText: m09TariffRUBPerKWhText,
             m11ModeIndex: m11ModeIndex,
             m11SuctionPressureText: m11SuctionPressureText,
             m11SuctionGasTempText: m11SuctionGasTempText,
@@ -743,9 +833,142 @@ public final class ModuleWorkspaceViewModel {
             )
             return .m15(M15ChillerAndIndustrialCalculator().calculate(input: input, thermo: thermo))
 
-        case .m04, .m05, .m06, .m07, .m08, .m09, .m10:
-            // Delegated to ProjectWorkspace or dedicated sub-module flow; return empty traced placeholder if invoked standalone without project context.
-            throw UnitError.nonFiniteValue(quantity: "Use Project Workspace or specialized input form for \(module.rawValue)")
+        case .m04:
+            let input = M04HeatExchangerInput(
+                mode: mode,
+                role: snapshot.m04Role,
+                refrigerant: snapshot.refrigerant,
+                saturationTemp: try Temperature.celsius(parseDouble(snapshot.m04SatTempText) ?? 42.0),
+                tempReference: mode == .detailed ? snapshot.tempReference : nil,
+                heatDuty: .direct(try ThermalPower.kW(parseDouble(snapshot.m04HeatDutyKWText) ?? 20.0)),
+                secondaryFluid: M04SecondaryFluidSpec(
+                    inletTemp: try Temperature.celsius(parseDouble(snapshot.m04FluidInletTempText) ?? 30.0),
+                    outletTemp: try Temperature.celsius(parseDouble(snapshot.m04FluidOutletTempText) ?? 36.0)
+                ),
+                cleanOverallU: try parseDouble(snapshot.m04CleanUText).map { try HeatTransferCoeff.wPerM2K($0) }
+            )
+            return .m04(M04HeatExchangerCalculator.calculate(input: input, thermo: thermo))
+
+        case .m05:
+            let t0 = try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0)
+            let tc = try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0)
+            let sh = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0)
+            let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
+            let suction = try thermo.suctionVaporState(
+                refrigerant: snapshot.refrigerant,
+                evaporatingTemp: t0,
+                reference: snapshot.tempReference,
+                superheat: sh
+            )
+            let condSat = try thermo.saturationPressures(
+                refrigerant: snapshot.refrigerant,
+                at: tc,
+                reference: snapshot.tempReference
+            )
+            let discharge = try thermo.isentropicCompression(
+                refrigerant: snapshot.refrigerant,
+                suctionState: suction,
+                dischargePressure: condSat.pressure
+            )
+            let liquid = try thermo.subcooledLiquidState(
+                refrigerant: snapshot.refrigerant,
+                condensingTemp: tc,
+                reference: snapshot.tempReference,
+                subcooling: sc
+            )
+            let line = M05LineSpec(
+                id: "suction-main",
+                role: .suction,
+                material: snapshot.refrigerant.isCopperCompatible ? .copper : .steel,
+                innerDiameter: try Length.millimeter(parseDouble(snapshot.m05LineInnerDiaMMText) ?? 22.0),
+                straightLength: try Length.meter(parseDouble(snapshot.m05LineLengthMText) ?? 15.0),
+                verticalLift: try Length.meter(parseDouble(snapshot.m05VerticalLiftMText) ?? 3.0)
+            )
+            let input = M05ExpansionAndPipingInput(
+                mode: mode,
+                refrigerant: snapshot.refrigerant,
+                massFlow: try MassFlow.kgPerHour(parseDouble(snapshot.m05MassFlowKgHText) ?? 360.0),
+                suctionState: suction,
+                dischargeState: discharge,
+                liquidState: liquid,
+                lines: [line]
+            )
+            return .m05(M05ExpansionAndPipingCalculator.calculate(input: input, thermo: thermo))
+
+        case .m06:
+            let input = M06VesselsInput(
+                mode: mode,
+                refrigerant: snapshot.refrigerant,
+                systemRefrigerantCharge: try Mass.kg(parseDouble(snapshot.m06SystemChargeKgText) ?? 12.0),
+                maxDesignTemp: try Temperature.celsius(parseDouble(snapshot.m06MaxDesignTempText) ?? 50.0),
+                atmosphericReference: atm
+            )
+            return .m06(M06VesselsAndOilCalculator.calculate(input: input, thermo: thermo))
+
+        case .m07:
+            let input = M07TwoStageInput(
+                mode: mode,
+                topology: snapshot.m07Topology,
+                refrigerant: snapshot.refrigerant,
+                evaporatingTemp: try Temperature.celsius(parseDouble(snapshot.m07EvapTempText) ?? -35.0),
+                evapTempReference: mode == .detailed ? snapshot.tempReference : nil,
+                condensingTemp: try Temperature.celsius(parseDouble(snapshot.m07CondTempText) ?? 40.0),
+                condTempReference: mode == .detailed ? snapshot.tempReference : nil,
+                usefulSuperheat: try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0),
+                condenserSubcooling: try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0),
+                targetCoolingCapacity: try ThermalPower.kW(parseDouble(snapshot.m07CoolingCapacityKWText) ?? 25.0)
+            )
+            return .m07(M07TwoStageAndEcoCalculator.calculate(input: input, thermo: thermo))
+
+        case .m08:
+            let charge = M08ChargeSpec(
+                refrigerant: snapshot.refrigerant,
+                evaporatingTemp: try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0),
+                condensingTemp: try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0),
+                evapTempReference: mode == .detailed ? snapshot.tempReference : nil,
+                condTempReference: mode == .detailed ? snapshot.tempReference : nil,
+                usefulSuperheat: try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0),
+                subcooling: try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0),
+                evaporatorVolume: try Volume.liter(parseDouble(snapshot.m08EvapVolumeLText) ?? 8.0),
+                condenserVolume: try Volume.liter(parseDouble(snapshot.m08CondVolumeLText) ?? 10.0),
+                receiverVolume: try Volume.liter(parseDouble(snapshot.m08ReceiverVolumeLText) ?? 15.0),
+                liquidLineVolume: try Volume.liter(parseDouble(snapshot.m08LiquidLineVolumeLText) ?? 2.5),
+                suctionLineVolume: try Volume.liter(parseDouble(snapshot.m08SuctionLineVolumeLText) ?? 6.0)
+            )
+            let input = M08Input(mode: mode, chargeSpec: charge)
+            return .m08(M08ChargeAndRetrofitCalculator.calculate(input: input, thermo: thermo))
+
+        case .m09:
+            let bins = [
+                M09TemperatureBin(id: "winter", label: "Winter", ambientTemp: try Temperature.celsius(-10.0), duration: try TimeDuration.hours(2200.0)),
+                M09TemperatureBin(id: "shoulder", label: "Spring/Autumn", ambientTemp: try Temperature.celsius(10.0), duration: try TimeDuration.hours(4360.0)),
+                M09TemperatureBin(id: "summer", label: "Summer", ambientTemp: try Temperature.celsius(28.0), duration: try TimeDuration.hours(2200.0))
+            ]
+            let load = M09CoolingLoadProfile.constant(try ThermalPower.kW(parseDouble(snapshot.m09DesignLoadKWText) ?? 15.0))
+            let comp = M09CompressorSystemSpec.parametricEnvelope(
+                ratedCoolingCapacity: try ThermalPower.kW((parseDouble(snapshot.m09DesignLoadKWText) ?? 15.0) * 1.15),
+                ratedCompressorPower: try ElectricalPower.kW(parseDouble(snapshot.m09RatedCompPowerKWText) ?? 5.5),
+                condenserApproachDT: try TemperatureDelta.kelvinDelta(10.0),
+                minAllowedCondensingTemp: try Temperature.celsius(20.0),
+                maxAllowedCondensingTemp: try Temperature.celsius(55.0),
+                hasHeadPressureControl: true,
+                minControlledCondensingTemp: try Temperature.celsius(25.0)
+            )
+            let tariff = M09ElectricityTariff.flat(
+                rate: try EnergyCostRate(perKWh: parseDouble(snapshot.m09TariffRUBPerKWhText) ?? 7.50, currency: .rub)
+            )
+            let input = M09Input(
+                mode: mode,
+                bins: bins,
+                loadProfile: load,
+                compressorSystem: comp,
+                tariff: tariff,
+                expectedAnnualHours: try TimeDuration.hours(8760.0)
+            )
+            return .m09(M09EnergyAndCostCalculator.calculate(input: input, thermo: thermo))
+
+        case .m10:
+            throw UnitError.nonFiniteValue(quantity: "Use Projects tab for M10 BOM composition.")
         }
     }
 }

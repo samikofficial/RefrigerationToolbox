@@ -10,6 +10,9 @@ options:
 packages:
   RefrigerationCore:
     path: ..
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    from: 6.29.0
 
 settings:
   base:
@@ -68,6 +71,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources/AppUI
+      - path: Sources/StorageGRDB
     resources:
       - path: Sources/AppUI/Resources/PrivacyInfo.xcprivacy
       - path: Sources/AppUI/Resources/Localizable.xcstrings
@@ -113,6 +117,8 @@ targets:
         product: ReportEngine
       - package: RefrigerationCore
         product: CatalogUpdate
+      - package: GRDB
+        product: GRDB
       - sdk: Charts.framework
       - sdk: PDFKit.framework
       - sdk: StoreKit.framework
