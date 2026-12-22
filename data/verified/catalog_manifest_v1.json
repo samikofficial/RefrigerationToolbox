@@ -1,0 +1,50 @@
+{
+  "manifestVersion": 1,
+  "catalogVersion": "1.0.0",
+  "schemaVersion": 1,
+  "channel": "dev",
+  "minAppVersion": "1.0.0",
+  "createdAt": "2026-12-07T00:00:00Z",
+  "file": {
+    "name": "equipment_catalog_v1.sqlite",
+    "sizeBytes": 253952,
+    "sha256": "9645b7db97650771b0b0a8add4724236bb3e05d09ce3eaa764fedde0fe2df6a7"
+  },
+  "contentDigest": "9645b7db97650771b0b0a8add4724236bb3e05d09ce3eaa764fedde0fe2df6a7",
+  "sources": [
+    {
+      "sourceId": "bitzer-kp-180",
+      "sha256": "1a304a4f734050fa15659868230a4ea45c1b2ab74f2b63fb315685d03a2a4602",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "bitzer-sp-100",
+      "sha256": "368bfd496864df712de80d6f01a5ee3d9336830e39860c8c22f1b69ba07b5d85",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "bitzer-csh-csw",
+      "sha256": "41f75203b1c1adaf8e1be56f42bcde5f67cd59886f5d360d67d9d87b2f3d2269",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "bitzer-kp-101-rus",
+      "sha256": "dc5458dc456ff5d29fa0e7f08129f947c0f42d326afbef5e65243487f7e40b20",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    }
+  ],
+  "recordCounts": {
+    "data_sources": 4,
+    "ecoline_v1_models": 136,
+    "screw_v1_models": 90,
+    "compressors_unique": 224,
+    "compressor_electrical": 243,
+    "rating_grid_points": 256
+  },
+  "revokedCatalogVersions": [],
+  "signingKeyId": "offline-dev-pending-signing"
+}
