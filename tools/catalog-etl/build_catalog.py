@@ -237,6 +237,23 @@ def create_schema(conn: sqlite3.Connection) -> None:
             page                      INTEGER,
             table_ref                 TEXT
         );
+
+        CREATE TABLE secondary_fluid_properties (
+            point_id                    TEXT PRIMARY KEY NOT NULL,
+            fluid_kind                  TEXT NOT NULL CHECK (fluid_kind IN ('water', 'meg', 'mpg')),
+            coolprop_fluid_string       TEXT NOT NULL,
+            concentration_mass_fraction REAL NOT NULL CHECK (concentration_mass_fraction >= 0.0 AND concentration_mass_fraction <= 1.0),
+            reference_pressure_pa       REAL NOT NULL CHECK (reference_pressure_pa > 0),
+            t_freeze_k                  REAL NOT NULL CHECK (t_freeze_k > 0),
+            t_min_valid_k               REAL NOT NULL CHECK (t_min_valid_k > 0),
+            t_max_valid_k               REAL NOT NULL CHECK (t_max_valid_k > t_min_valid_k),
+            t_k                         REAL NOT NULL CHECK (t_k > 0),
+            density_kg_m3               REAL NOT NULL CHECK (density_kg_m3 > 0),
+            cp_j_kgk                    REAL NOT NULL CHECK (cp_j_kgk > 0),
+            viscosity_pa_s              REAL NOT NULL CHECK (viscosity_pa_s > 0),
+            conductivity_w_mk           REAL NOT NULL CHECK (conductivity_w_mk > 0),
+            source_id                   TEXT NOT NULL REFERENCES data_sources(source_id)
+        );
         """
     )
 
@@ -246,6 +263,10 @@ def main() -> int:
     ecoline_data = json.loads((DATA_VERIFIED / "bitzer_ecoline_full_catalog.json").read_text(encoding="utf-8"))
     screw_data = json.loads((DATA_VERIFIED / "bitzer_screw_full_catalog.json").read_text(encoding="utf-8"))
     r410a_data = json.loads((DATA_VERIFIED / "bitzer_r410a_rating_grid.json").read_text(encoding="utf-8"))
+    sec_fluids_path = DATA_VERIFIED / "secondary_fluids_coolprop_v1.json"
+    sec_fluids_data = json.loads(sec_fluids_path.read_text(encoding="utf-8"))
+    sec_fluids_sha = sha256_file(sec_fluids_path)
+    sec_source_id = f"coolprop-{sec_fluids_data['coolprop_version']}-incomp"
 
     ecoline_v1 = [r for r in ecoline_data["records"] if r.get("v1_refrigerant_scope") is True]
     screw_v1 = [r for r in screw_data["records"] if r.get("v1_refrigerant_scope") is True]
@@ -293,6 +314,36 @@ def main() -> int:
                     "licenseStatus": "manufacturer_public_catalog",
                 }
             )
+
+        # 1b. Register CoolProp INCOMP secondary-fluid source
+        conn.execute(
+            """
+            INSERT INTO data_sources (
+                source_id, title, publisher, document_code, version,
+                published_date, retrieved_date, sha256, verification_status, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                sec_source_id,
+                "CoolProp INCOMP Secondary Fluid Tables (Water, MEG, MPG)",
+                "CoolProp Project",
+                f"CoolProp-{sec_fluids_data['coolprop_version']}-INCOMP",
+                sec_fluids_data["coolprop_version"],
+                None,
+                "2026-12-22",
+                sec_fluids_sha,
+                "verified",
+                "Generated via scripts/generate_secondary_fluids.py in Docker python:3.12-slim.",
+            ),
+        )
+        catalog_sources.append(
+            {
+                "sourceId": sec_source_id,
+                "sha256": sec_fluids_sha,
+                "verificationStatus": "verified",
+                "licenseStatus": "open_source_mit",
+            }
+        )
 
         # 2. Insert compressors + compressor_electrical
         seen_keys: set[tuple[str, str, str]] = set()
@@ -440,6 +491,45 @@ def main() -> int:
             )
             grid_count += 1
 
+        # 4. Insert CoolProp INCOMP secondary_fluid_properties (105 verified rows)
+        sec_fluid_count = 0
+        for fluid in sec_fluids_data["fluids"]:
+            f_kind = fluid["fluid_kind"]
+            f_str = fluid["coolprop_fluid_string"]
+            conc = float(fluid["concentration_mass_fraction"])
+            p_ref = float(fluid["reference_pressure_Pa"])
+            t_fr = float(fluid["t_freeze_K"])
+            t_min = float(fluid["t_min_valid_K"])
+            t_max = float(fluid["t_max_valid_K"])
+            for idx, pt in enumerate(fluid["points"]):
+                pt_id = f"{f_kind}_{int(round(conc * 100))}pct_{idx}"
+                conn.execute(
+                    """
+                    INSERT INTO secondary_fluid_properties (
+                        point_id, fluid_kind, coolprop_fluid_string, concentration_mass_fraction,
+                        reference_pressure_pa, t_freeze_k, t_min_valid_k, t_max_valid_k,
+                        t_k, density_kg_m3, cp_j_kgk, viscosity_pa_s, conductivity_w_mk, source_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        pt_id,
+                        f_kind,
+                        f_str,
+                        conc,
+                        p_ref,
+                        t_fr,
+                        t_min,
+                        t_max,
+                        float(pt["T_K"]),
+                        float(pt["density_kg_m3"]),
+                        float(pt["cp_J_kgK"]),
+                        float(pt["viscosity_Pa_s"]),
+                        float(pt["conductivity_W_mK"]),
+                        sec_source_id,
+                    ),
+                )
+                sec_fluid_count += 1
+
         conn.commit()
 
         # Integrity & FK checks
@@ -476,6 +566,7 @@ def main() -> int:
             "compressors_unique": comp_count,
             "compressor_electrical": elec_count,
             "rating_grid_points": grid_count,
+            "secondary_fluid_properties": sec_fluid_count,
         },
         "revokedCatalogVersions": [],
         "signingKeyId": "offline-dev-pending-signing",
@@ -483,7 +574,7 @@ def main() -> int:
 
     MANIFEST_OUT.write_text(json.dumps(bundle_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Built {SQLITE_OUT.relative_to(ROOT)} ({sqlite_size} bytes, sha256={sqlite_sha})")
-    print(f"Counts: ecoline_v1={len(ecoline_v1)}, screw_v1={len(screw_v1)}, total={comp_count}, electrical={elec_count}, r410a_points={grid_count}")
+    print(f"Counts: ecoline_v1={len(ecoline_v1)}, screw_v1={len(screw_v1)}, total={comp_count}, electrical={elec_count}, r410a_points={grid_count}, secondary_fluid_points={sec_fluid_count}")
     return 0
 
 

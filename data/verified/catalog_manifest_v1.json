@@ -7,10 +7,10 @@
   "createdAt": "2026-12-07T00:00:00Z",
   "file": {
     "name": "equipment_catalog_v1.sqlite",
-    "sizeBytes": 253952,
-    "sha256": "9645b7db97650771b0b0a8add4724236bb3e05d09ce3eaa764fedde0fe2df6a7"
+    "sizeBytes": 278528,
+    "sha256": "0fcf8416635083f082d89b5a82ed86bf599bc029c8e427f9452da7d3dc5b3cdf"
   },
-  "contentDigest": "9645b7db97650771b0b0a8add4724236bb3e05d09ce3eaa764fedde0fe2df6a7",
+  "contentDigest": "0fcf8416635083f082d89b5a82ed86bf599bc029c8e427f9452da7d3dc5b3cdf",
   "sources": [
     {
       "sourceId": "bitzer-kp-180",
@@ -35,15 +35,22 @@
       "sha256": "dc5458dc456ff5d29fa0e7f08129f947c0f42d326afbef5e65243487f7e40b20",
       "verificationStatus": "verified",
       "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "coolprop-8.1.0-incomp",
+      "sha256": "d4dfd72548f4d79e83a41374631661e582f1a667f521809865428e13897013a5",
+      "verificationStatus": "verified",
+      "licenseStatus": "open_source_mit"
     }
   ],
   "recordCounts": {
-    "data_sources": 4,
+    "data_sources": 5,
     "ecoline_v1_models": 136,
     "screw_v1_models": 90,
     "compressors_unique": 224,
     "compressor_electrical": 243,
-    "rating_grid_points": 256
+    "rating_grid_points": 256,
+    "secondary_fluid_properties": 105
   },
   "revokedCatalogVersions": [],
   "signingKeyId": "offline-dev-pending-signing"
