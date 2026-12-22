@@ -186,6 +186,8 @@ public final class ModuleWorkspaceViewModel {
     public var m12ChamberAirTempText: String = "-28.0"
 
     // MARK: - M13 Electrical Drafts
+    public var selectedM13CompressorId: String = ""
+    public var m13StartingMethodIndex: Int = 0 // 0: DOL, 1: PW 50/50, 2: Y-Δ, 3: VFD
     public var m13GridVoltageText: String = "400.0"
     public var m13MotorNominalVoltageText: String = "400.0"
     public var m13MotorFLAText: String = "18.5"
@@ -231,6 +233,7 @@ public final class ModuleWorkspaceViewModel {
         let pue7Dataset = env.pue7CablesDataset
         let foodDataset = env.foodPropertiesDataset
         let rmrsDataset = env.rmrsMarineLimitsDataset
+        let compressorQueryService = env.compressorQueryService
         let atm = env.unitPreferences.atmosphericReference
         let scale = env.unitPreferences.pressureScale
         let snapshot = captureSnapshot()
@@ -249,6 +252,7 @@ public final class ModuleWorkspaceViewModel {
                     pue7Dataset: pue7Dataset,
                     foodDataset: foodDataset,
                     rmrsDataset: rmrsDataset,
+                    compressorQueryService: compressorQueryService,
                     atm: atm,
                     scale: scale,
                     snapshot: snapshot
@@ -347,6 +351,8 @@ public final class ModuleWorkspaceViewModel {
         let m12DurationHoursText: String
         let m12ChamberAirTempText: String
 
+        let selectedM13CompressorId: String
+        let m13StartingMethodIndex: Int
         let m13GridVoltageText: String
         let m13MotorNominalVoltageText: String
         let m13MotorFLAText: String
@@ -437,6 +443,8 @@ public final class ModuleWorkspaceViewModel {
             m12TargetTempText: m12TargetTempText,
             m12DurationHoursText: m12DurationHoursText,
             m12ChamberAirTempText: m12ChamberAirTempText,
+            selectedM13CompressorId: selectedM13CompressorId,
+            m13StartingMethodIndex: m13StartingMethodIndex,
             m13GridVoltageText: m13GridVoltageText,
             m13MotorNominalVoltageText: m13MotorNominalVoltageText,
             m13MotorFLAText: m13MotorFLAText,
@@ -486,6 +494,7 @@ public final class ModuleWorkspaceViewModel {
         pue7Dataset: PUE7CopperCableDataset?,
         foodDataset: FoodThermalPropertiesDataset?,
         rmrsDataset: RMRSMarineLimitsDataset?,
+        compressorQueryService: CompressorCatalogQueryService?,
         atm: AtmosphericReference,
         scale: PressureDisplayScale,
         snapshot: InputSnapshot
@@ -679,6 +688,33 @@ public final class ModuleWorkspaceViewModel {
                     "Bundled rf_pue7_copper_cables_v1.json is not loaded; refusing to substitute hardcoded PUE-7 cable tables."
                 )
             }
+            let startingMethod: M13StartingMethod
+            switch snapshot.m13StartingMethodIndex {
+            case 1: startingMethod = .partWinding50_50(lraFraction: nil)
+            case 2: startingMethod = .starDelta
+            case 3: startingMethod = .externalVFD(minHz: try Frequency.hz(25.0), maxHz: try Frequency.hz(60.0))
+            default: startingMethod = .directOnLine
+            }
+
+            if !snapshot.selectedM13CompressorId.isEmpty,
+               let comp = compressorQueryService?.records.first(where: { $0.compressorId == snapshot.selectedM13CompressorId }) {
+                let req = M13BitzerElectricalRequest(
+                    mode: mode,
+                    compressor: comp,
+                    lockedRotorCurrentLRA: try parseDouble(snapshot.m13MotorLRAText).flatMap { $0 > 0 ? try ElectricCurrent.amperes($0) : nil },
+                    motorNominalVoltage: try Voltage.volts(parseDouble(snapshot.m13MotorNominalVoltageText) ?? 400.0),
+                    gridVoltage: try Voltage.volts(parseDouble(snapshot.m13GridVoltageText) ?? 400.0),
+                    supplyFrequency: try Frequency.hz(parseDouble(snapshot.frequencyHzText) ?? 50.0),
+                    powerFactor: try PowerFactor(rawValue: 0.85),
+                    startingMethod: startingMethod,
+                    cableLineLength: try Length.meter(parseDouble(snapshot.m13CableLengthText) ?? 25.0),
+                    pue7Dataset: pue7,
+                    maxAllowedVoltageDrop: try Percentage(percent: 5.0),
+                    ambientTempForCable: try Temperature.celsius(25.0)
+                )
+                return .m13(M13BitzerElectricalAdapter().calculate(request: req))
+            }
+
             let supply = M13SupplySpec(
                 phaseCount: .threePhase,
                 motorNominalVoltage: try Voltage.volts(parseDouble(snapshot.m13MotorNominalVoltageText) ?? 400.0),
@@ -692,7 +728,7 @@ public final class ModuleWorkspaceViewModel {
                 maxOperatingCurrentMRA: try ElectricCurrent.amperes(parseDouble(snapshot.m13MotorMRAText) ?? 22.0),
                 lockedRotorCurrentLRA: try ElectricCurrent.amperes(parseDouble(snapshot.m13MotorLRAText) ?? 112.0),
                 powerFactor: try PowerFactor(rawValue: 0.85),
-                startingMethod: .directOnLine
+                startingMethod: startingMethod
             )
             let conductorRows = pue7.cables.map { entry in
                 M13VerifiedConductorRow(

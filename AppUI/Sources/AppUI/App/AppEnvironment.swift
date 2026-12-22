@@ -67,6 +67,7 @@ public final class AppEnvironment {
 
     public var secondaryFluidCatalog: SecondaryFluidCatalogLoader?
     public var bitzerCatalogBundle: VerifiedBitzerCatalogBundle?
+    public var compressorQueryService: CompressorCatalogQueryService?
     public var bitzerR410AEvaluator: BitzerRatingGridEvaluator?
     public var catalogManifest: CatalogBundleManifest?
     public var pue7CablesDataset: PUE7CopperCableDataset?
@@ -142,6 +143,7 @@ public final class AppEnvironment {
                     screwOutOfScopeExcluded: screwSummary.outOfScopeExcludedCount,
                     r410aRatingGrid: gridPoints
                 )
+                self.compressorQueryService = CompressorCatalogQueryService(bundle: self.bitzerCatalogBundle!)
                 self.bitzerR410AEvaluator = try BitzerRatingGridEvaluator(points: gridPoints)
             } catch {
                 loadErrors.append("BITZER v1 catalog load error: \(error.localizedDescription)")
@@ -228,10 +230,15 @@ public final class AppEnvironment {
         if let catalogManager {
             self.catalogManager = catalogManager
         } else {
+            #if canImport(CryptoKit)
+            let verifier: any CatalogSignatureVerifier = CryptoKitCatalogVerifier(pinnedPublicKeysByID: [:])
+            #else
+            let verifier: any CatalogSignatureVerifier = DefaultAppCatalogSignatureVerifier()
+            #endif
             self.catalogManager = CatalogUpdateManager(
                 bundledCatalog: defaultPointer,
                 pointerStore: InMemoryCatalogPointerStore(initial: defaultPointer),
-                signatureVerifier: DefaultAppCatalogSignatureVerifier(),
+                signatureVerifier: verifier,
                 sqliteValidator: DefaultAppCatalogSQLiteValidator(),
                 trustedKeyIds: ["rt-catalog-2026-ed25519"],
                 supportedSchemaRange: 1...EquipmentDatabaseSchema.schemaVersion,

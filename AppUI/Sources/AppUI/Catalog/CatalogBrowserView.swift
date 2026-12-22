@@ -11,6 +11,9 @@ public struct CatalogBrowserView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var searchText: String = ""
     @State private var selectedTab: CatalogSectionTab = .bitzerCompressors
+    @State private var selectedSeriesFilter: String = "ALL"
+    @State private var maxMRAText: String = ""
+    @State private var sortOrder: CompressorSortOrder = .modelAscending
     @State private var selectedR410AModel: String = ""
     @State private var lookupToC: String = "-10.0"
     @State private var lookupTcC: String = "40.0"
@@ -105,18 +108,44 @@ public struct CatalogBrowserView: View {
 
     @ViewBuilder
     private func bitzerCompressorsSections(isRU: Bool) -> some View {
-        if let bundle = env.bitzerCatalogBundle {
-            let ecoFiltered = filterCompressors(bundle.ecolineV1Compressors)
-            let screwFiltered = filterCompressors(bundle.screwV1Compressors)
-
-            Section(isRU ? "ECOLINE v1 (\(ecoFiltered.count) из \(bundle.ecolineV1Compressors.count))" : "ECOLINE v1 (\(ecoFiltered.count) of \(bundle.ecolineV1Compressors.count))") {
-                ForEach(ecoFiltered, id: \.compressorId) { comp in
-                    compressorRow(comp)
+        if let queryService = env.compressorQueryService {
+            Section(isRU ? "Фильтры каталога" : "Catalog Filters") {
+                Picker(isRU ? "Серия" : "Series", selection: $selectedSeriesFilter) {
+                    Text(isRU ? "Все серии" : "All Series").tag("ALL")
+                    ForEach(queryService.availableSeries, id: \.self) { series in
+                        Text(series).tag(series)
+                    }
+                }
+                NumericQuantityField(
+                    label: isRU ? "Макс. ток MRA" : "Max MRA Current",
+                    unit: "A",
+                    text: $maxMRAText
+                )
+                Picker(isRU ? "Сортировка" : "Sort", selection: $sortOrder) {
+                    Text(isRU ? "Модель A–Z" : "Model A–Z").tag(CompressorSortOrder.modelAscending)
+                    Text(isRU ? "V (50 Гц) ↑" : "Disp. ↑").tag(CompressorSortOrder.displacementAscending)
+                    Text(isRU ? "V (50 Гц) ↓" : "Disp. ↓").tag(CompressorSortOrder.displacementDescending)
+                    Text("MRA ↑").tag(CompressorSortOrder.currentAscending)
                 }
             }
 
-            Section(isRU ? "Винтовые HS/CSH/CSW v1 (\(screwFiltered.count) из \(bundle.screwV1Compressors.count))" : "Screw HS/CSH/CSW v1 (\(screwFiltered.count) of \(bundle.screwV1Compressors.count))") {
-                ForEach(screwFiltered, id: \.compressorId) { comp in
+            let parsedMaxMRA = Double(maxMRAText.replacingOccurrences(of: ",", with: ".")).flatMap {
+                try? ElectricCurrent.amperes($0)
+            }
+            let filter = CompressorCatalogFilter(
+                series: selectedSeriesFilter == "ALL" ? nil : [selectedSeriesFilter],
+                searchText: searchText.isEmpty ? nil : searchText,
+                maxOperatingCurrent: parsedMaxMRA,
+                sortBy: sortOrder
+            )
+            let results = queryService.query(filter)
+
+            Section(
+                isRU
+                    ? "BITZER v1 (\(results.count) из \(queryService.records.count))"
+                    : "BITZER v1 (\(results.count) of \(queryService.records.count))"
+            ) {
+                ForEach(results, id: \.compressorId) { comp in
                     compressorRow(comp)
                 }
             }
