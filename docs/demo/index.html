@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Refrigeration Toolbox — Engineering Demo Hub</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#ffffff; --border:#e2e8f0; --text:#0f172a; --muted:#475569; --accent:#0369a1; --warn:#b45309; --warnbg:#fef3c7; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; line-height: 1.5; }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    h1 { margin: 0 0 6px 0; font-size: 26px; }
+    h2 { margin: 28px 0 12px 0; font-size: 18px; color: var(--accent); }
+    .sub { color: var(--muted); margin-bottom: 18px; font-size: 14px; }
+    .banner { background: var(--warnbg); border: 1px solid #fcd34d; color: var(--warn); padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .card .val { font-size: 22px; font-weight: 700; color: var(--text); }
+    .card .lbl { font-size: 12px; color: var(--muted); }
+    .links { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 24px 0; }
+    .btn { display: inline-block; padding: 9px 14px; background: var(--accent); color: #fff; text-decoration: none; border-radius: 7px; font-size: 13px; font-weight: 600; }
+    .btn.alt { background: #334155; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    /* Pure CSS Tabs */
+    .tabs { display: flex; flex-wrap: wrap; }
+    .tabs input[type=radio] { display: none; }
+    .tabs label { padding: 8px 14px; cursor: pointer; background: #e2e8f0; border-radius: 6px 6px 0 0; margin-right: 4px; font-size: 13px; font-weight: 600; }
+    .tabs .panel { display: none; width: 100%; order: 1; }
+    .tabs input:checked + label { background: var(--accent); color: #fff; }
+    .tabs input#t1:checked ~ #p1, .tabs input#t2:checked ~ #p2 { display: block; }
+    code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Refrigeration Toolbox — Engineering Demo Hub</h1>
+  <div class="sub">Offline snapshot • CoolProp 8.1.0 HEOS / INCOMP • Catalog v1.0.0 (<code>dev</code>) • SHA-256: <code>e93ccb643cbbc334…</code></div>
+
+  <div class="banner">
+    <strong>AGENTS.md §2.9 Status: CANDIDATE.</strong>
+    Вся база проверена перекрёстным AI-аудитом и локальными тестами Swift/Python. Статус <code>APPROVED</code> присваивается только после подключения нативного <code>CoolProp.xcframework</code> на iOS, архивации официальных PDF нормативов (<code>pending_pdf_verification</code>) и сверки Golden-эталонов производителей.
+  </div>
+
+  <div class="links">
+    <a class="btn" href="demo_r448a_report.html">Открыть демо-отчёт R448A (HTML + lg p-h SVG)</a>
+    <a class="btn alt" href="demo_r448a_bom.csv">Скачать спецификацию BOM (CSV Excel RU)</a>
+    <a class="btn alt" href="demo_r448a_report.json">Открыть Canonical JSON отчёт</a>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="val">136</div><div class="lbl">BITZER ECOLINE v1</div></div>
+    <div class="card"><div class="val">90</div><div class="lbl">BITZER Screw v1</div></div>
+    <div class="card"><div class="val">256</div><div class="lbl">Точек R410A KP-101</div></div>
+    <div class="card"><div class="val">9 / 105</div><div class="lbl">Вода / MEG / MPG (INCOMP)</div></div>
+    <div class="card"><div class="val">10</div><div class="lbl">Города РФ (СП 131.13330)</div></div>
+    <div class="card"><div class="val">8 / 12</div><div class="lbl">Продукты / Кабели ПУЭ-7</div></div>
+  </div>
+
+  <h2>9 закрытых хладагентов v1 (CoolProp 8.1.0 HEOS, Patm = 1.01325 bar(a))</h2>
+  <div class="tabs">
+    <input type="radio" name="pt" id="t1" checked>
+    <label for="t1">Кипение T_dew = −10 °C</label>
+    <input type="radio" name="pt" id="t2">
+    <label for="t2">Конденсация T_dew = +45 °C</label>
+
+    <div class="panel" id="p1">
+      <table>
+        <thead><tr><th>Код</th><th>CoolProp</th><th>T_bubble, °C</th><th>T_dew, °C</th><th>Glide, ΔK</th><th>P_abs, bar(a)</th><th>P_gauge, bar(g)</th></tr></thead>
+        <tbody><tr><td><strong>R404A</strong></td><td>R404A.mix</td><td>-10.56</td><td>-10.00</td><td>0.56</td><td>4.3071</td><td>3.2939</td></tr><tr><td><strong>R134a</strong></td><td>R134a</td><td>-10.00</td><td>-10.00</td><td>0.00</td><td>2.0060</td><td>0.9928</td></tr><tr><td><strong>R507</strong></td><td>R507A</td><td>-10.02</td><td>-10.00</td><td>0.02</td><td>4.4928</td><td>3.4795</td></tr><tr><td><strong>R448A</strong></td><td>R448A.mix</td><td>-16.22</td><td>-10.00</td><td>6.22</td><td>3.5795</td><td>2.5663</td></tr><tr><td><strong>R449A</strong></td><td>R449A.mix</td><td>-15.78</td><td>-10.00</td><td>5.78</td><td>3.5872</td><td>2.5739</td></tr><tr><td><strong>R32</strong></td><td>R32</td><td>-10.00</td><td>-10.00</td><td>0.00</td><td>5.8263</td><td>4.8131</td></tr><tr><td><strong>R410A</strong></td><td>R410A</td><td>-10.10</td><td>-10.00</td><td>0.10</td><td>5.7266</td><td>4.7134</td></tr><tr><td><strong>R290</strong></td><td>R290</td><td>-10.00</td><td>-10.00</td><td>0.00</td><td>3.4528</td><td>2.4395</td></tr><tr><td><strong>R717</strong></td><td>R717</td><td>-10.00</td><td>-10.00</td><td>0.00</td><td>2.9064</td><td>1.8931</td></tr></tbody>
+      </table>
+    </div>
+    <div class="panel" id="p2">
+      <table>
+        <thead><tr><th>Код</th><th>CoolProp</th><th>T_bubble, °C</th><th>T_dew, °C</th><th>Glide, ΔK</th><th>P_abs, bar(a)</th><th>P_gauge, bar(g)</th></tr></thead>
+        <tbody><tr><td><strong>R404A</strong></td><td>R404A.mix</td><td>44.69</td><td>45.00</td><td>0.31</td><td>20.4421</td><td>19.4288</td></tr><tr><td><strong>R134a</strong></td><td>R134a</td><td>45.00</td><td>45.00</td><td>0.00</td><td>11.5983</td><td>10.5850</td></tr><tr><td><strong>R507</strong></td><td>R507A</td><td>44.96</td><td>45.00</td><td>0.04</td><td>21.0237</td><td>20.0105</td></tr><tr><td><strong>R448A</strong></td><td>R448A.mix</td><td>40.02</td><td>45.00</td><td>4.98</td><td>18.8388</td><td>17.8256</td></tr><tr><td><strong>R449A</strong></td><td>R449A.mix</td><td>40.35</td><td>45.00</td><td>4.65</td><td>18.7395</td><td>17.7263</td></tr><tr><td><strong>R32</strong></td><td>R32</td><td>45.00</td><td>45.00</td><td>0.00</td><td>27.9460</td><td>26.9327</td></tr><tr><td><strong>R410A</strong></td><td>R410A</td><td>44.88</td><td>45.00</td><td>0.12</td><td>27.2596</td><td>26.2464</td></tr><tr><td><strong>R290</strong></td><td>R290</td><td>45.00</td><td>45.00</td><td>0.00</td><td>15.3421</td><td>14.3289</td></tr><tr><td><strong>R717</strong></td><td>R717</td><td>45.00</td><td>45.00</td><td>0.00</td><td>17.8152</td><td>16.8019</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>Вторичные хладоносители (CoolProp 8.1.0 INCOMP)</h2>
+  <table>
+    <thead><tr><th>Хладоноситель</th><th>Концентрация (масс.)</th><th>T замерзания</th><th>Точек сетки</th></tr></thead>
+    <tbody><tr><td>Water</td><td>0%</td><td>0.01 °C</td><td>8</td></tr><tr><td>INCOMP::MEG[0.20]</td><td>20%</td><td>-7.95 °C</td><td>10</td></tr><tr><td>INCOMP::MEG[0.30]</td><td>30%</td><td>-14.58 °C</td><td>11</td></tr><tr><td>INCOMP::MEG[0.40]</td><td>40%</td><td>-23.81 °C</td><td>13</td></tr><tr><td>INCOMP::MEG[0.50]</td><td>50%</td><td>-35.99 °C</td><td>15</td></tr><tr><td>INCOMP::MPG[0.20]</td><td>20%</td><td>-7.17 °C</td><td>10</td></tr><tr><td>INCOMP::MPG[0.30]</td><td>30%</td><td>-12.79 °C</td><td>11</td></tr><tr><td>INCOMP::MPG[0.40]</td><td>40%</td><td>-20.57 °C</td><td>12</td></tr><tr><td>INCOMP::MPG[0.50]</td><td>50%</td><td>-32.19 °C</td><td>15</td></tr></tbody>
+  </table>
+
+  <h2>Морские нормативы РМРС (<code>pending_pdf_verification</code>)</h2>
+  <div class="card" style="font-size:13px;">
+    Крен (стат./динам.): <strong>15.0° / 22.5°</strong> •
+    Дифферент (стат./динам.): <strong>5.0° / 7.5°</strong> •
+    Забортная вода (станд./тропич.): <strong>+32 °C / +35 °C</strong>
+  </div>
+</div>
+</body>
+</html>
