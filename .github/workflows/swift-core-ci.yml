@@ -18,6 +18,9 @@ jobs:
       - name: Run Swift package test suite
         run: swift test
 
+      - name: Validate JSON schemas and verified dataset envelopes
+        run: python3 tools/catalog-etl/validate_schemas.py
+
       - name: Verify SQLite catalog integrity and manifest SHA-256
         run: |
           python3 - <<'EOF'
