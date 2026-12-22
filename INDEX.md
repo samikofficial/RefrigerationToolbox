@@ -14,6 +14,12 @@
 * [docs/README.md](docs/README.md) — обзор технической документации.
 * [docs/context-and-workflow.md](docs/context-and-workflow.md) — правила `checkpoints/`, `/context`, `/btw`, `/compact`, субагентов.
 * [docs/coolprop-verification-plan.md](docs/coolprop-verification-plan.md) — план верификации CoolProp на 9 хладагентах для iOS.
+* [docs/engineering-verification-status.md](docs/engineering-verification-status.md) — матрица верификации и готовности (`M01`–`M15`, 9 хладагентов, SQLite, `AGENTS.md` §2.9).
+* [docs/app-store-release-checklist.md](docs/app-store-release-checklist.md) — чек-лист подготовки к TestFlight и App Store.
+* [docs/github-and-macos-quickstart.md](docs/github-and-macos-quickstart.md) — пошаговый старт: GitHub, macOS CI, Xcode 16, `CoolProp.xcframework` и расширение каталогов.
+* [docs/demo/index.html](docs/demo/index.html) — автономный HTML/CSS демо-хаб с живым `lg p-h` отчётом `R448A` и сравнением `R404A`/`R448A`/`R290`.
+* [AppUI/Metadata/app-store-ru-en.md](AppUI/Metadata/app-store-ru-en.md) — готовые RU/EN метаданные App Store Connect и заметки для App Review.
+* [AppUI/Metadata/privacy-policy-ru-en.md](AppUI/Metadata/privacy-policy-ru-en.md) — политика конфиденциальности и условия StoreKit 2 подписки (RU/EN).
 * [architecture/README.md](architecture/README.md) — архитектурные решения (ADR), схемы SPM и SQLite.
 * [architecture/00-system-architecture.md](architecture/00-system-architecture.md) — системная архитектура iOS (SPM-модули, строгие физические единицы `CoreUnits`, контракт `ThermoEngine`, схема SQLite `EquipmentDatabase`, трассировка `CalculationTrace`).
 * [architecture/01-ten-modules-spec.md](architecture/01-ten-modules-spec.md) — спецификация 10 инженерных модулей (`M01`–`M10`): входы, Быстрый/Подробный режимы, выходы, блокировки, Golden/Boundary тесты и композиция.
