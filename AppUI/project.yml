@@ -82,6 +82,7 @@ targets:
       - path: ../data/verified/bitzer_ecoline_full_catalog.json
       - path: ../data/verified/bitzer_screw_full_catalog.json
       - path: ../data/verified/bitzer_r410a_rating_grid.json
+      - path: ../data/verified/bitzer_operating_rules.json
       - path: ../data/verified/equipment_catalog_v1.sqlite
       - path: ../data/verified/catalog_manifest_v1.json
       - path: ../data/verified/rf_pue7_copper_cables_v1.json
