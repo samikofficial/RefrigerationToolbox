@@ -131,5 +131,30 @@ final class PlantScenarioComparatorTests: XCTestCase {
         XCTAssertEqual(resWorse.status, .warning)
         XCTAssertTrue(resWorse.warnings.contains { $0.code == "SCENARIO_NON_RECOVERABLE_PAYBACK" })
         XCTAssertNil(resWorse.output?.rankedAlternatives.first?.simplePaybackDuration)
+
+        // Cross-field currency mismatch: CAPEX in USD vs OPEX in RUB => Blocker
+        let baseUSDcapex = PlantScenarioSnapshot(
+            id: "base-usd",
+            name: "Base USD CAPEX",
+            refrigerant: .R404A,
+            coolingCapacity: try ThermalPower.kW(10.0),
+            electricalPower: try ElectricalPower(value: 5.0, unit: .kilowatt),
+            cop: try COP(rawValue: 2.0),
+            annualOperatingCost: try CurrencyAmount(amount: 100_000, currency: .rub),
+            capex: try CurrencyAmount(amount: 5_000, currency: .usd)
+        )
+        let altUSDcapex = PlantScenarioSnapshot(
+            id: "alt-usd",
+            name: "Alt USD CAPEX",
+            refrigerant: .R448A,
+            coolingCapacity: try ThermalPower.kW(10.0),
+            electricalPower: try ElectricalPower(value: 4.5, unit: .kilowatt),
+            cop: try COP(rawValue: 2.2),
+            annualOperatingCost: try CurrencyAmount(amount: 80_000, currency: .rub),
+            capex: try CurrencyAmount(amount: 6_000, currency: .usd)
+        )
+        let resCrossCurr = comparator.compare(baseline: baseUSDcapex, alternatives: [altUSDcapex])
+        XCTAssertEqual(resCrossCurr.status, .blocked)
+        XCTAssertTrue(resCrossCurr.blockers.contains { $0.code == "SCENARIO_CURRENCY_MISMATCH" })
     }
 }

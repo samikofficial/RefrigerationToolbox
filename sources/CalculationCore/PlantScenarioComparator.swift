@@ -211,9 +211,17 @@ public struct PlantScenarioComparator: Sendable {
                 }
             }
 
-            // Simple payback strictly when capexDelta > 0 and annualCostSavings > 0
+            // Simple payback strictly when capexDelta > 0 and annualCostSavings > 0 with identical currency
             var payback: TimeDuration? = nil
             if let dCapex = capexDelta, let savings = annualCostSavings {
+                guard dCapex.currency == savings.currency else {
+                    trace.addBlocker(
+                        code: "SCENARIO_CURRENCY_MISMATCH",
+                        message: "Cannot compute payback for '\(alt.name)': CAPEX currency (\(dCapex.currency.rawValue)) differs from annual operating cost currency (\(savings.currency.rawValue)).",
+                        parameter: "capex"
+                    )
+                    return trace.build(output: nil)
+                }
                 if dCapex.amount > 0.0 {
                     if savings.amount > 0.0 {
                         let years = dCapex.amount / savings.amount
