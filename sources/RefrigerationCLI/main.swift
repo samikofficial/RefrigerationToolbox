@@ -30,7 +30,7 @@ private func printUsage() {
     Usage:
       RefrigerationCLI [--data-dir <path>] pt <refrigerant> <temp_C>
       RefrigerationCLI [--data-dir <path>] catalog-stats
-      RefrigerationCLI [--data-dir <path>] compare-scenarios
+      RefrigerationCLI [--data-dir <path>] compare-scenarios [--out <dir>]
       RefrigerationCLI [--data-dir <path>] demo-report <out_dir>
     """)
 }
@@ -107,7 +107,7 @@ private func runCatalogStats(dataDir: URL) throws -> Int32 {
     return 0
 }
 
-private func runCompareScenarios(dataDir: URL) throws -> Int32 {
+private func runCompareScenarios(dataDir: URL, outDirPath: String?) throws -> Int32 {
     let thermo = try TabulatedCoolPropBackend(
         fileURL: dataDir.appendingPathComponent("thermo_saturation_tables_v1.json")
     )
@@ -173,6 +173,18 @@ private func runCompareScenarios(dataDir: URL) throws -> Int32 {
             alt.copChangePercent.rawRatio,
             dP
         ))
+    }
+
+    if let outDirPath {
+        let outDir = URL(fileURLWithPath: outDirPath, isDirectory: true)
+        try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        let htmlURL = outDir.appendingPathComponent("demo_scenario_comparison.html")
+        let csvURL = outDir.appendingPathComponent("demo_scenario_comparison.csv")
+        try ScenarioComparisonHTMLExporter.export(cmp, language: .ru).write(to: htmlURL)
+        try ScenarioComparisonCSVExporter.export(cmp, dialect: .excelRU).write(to: csvURL)
+        print("Exported scenario comparison:")
+        print("  HTML: \(htmlURL.path)")
+        print("  CSV : \(csvURL.path)")
     }
     return 0
 }
@@ -314,7 +326,11 @@ do {
     case "catalog-stats":
         code = try runCatalogStats(dataDir: dataDir)
     case "compare-scenarios":
-        code = try runCompareScenarios(dataDir: dataDir)
+        var outDirPath: String? = nil
+        if let outIdx = args.firstIndex(of: "--out"), outIdx + 1 < args.count {
+            outDirPath = args[outIdx + 1]
+        }
+        code = try runCompareScenarios(dataDir: dataDir, outDirPath: outDirPath)
     case "demo-report":
         guard args.count >= 2 else {
             stderr("Usage: RefrigerationCLI demo-report <out_dir>")

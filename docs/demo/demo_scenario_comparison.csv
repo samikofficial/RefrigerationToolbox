@@ -1,0 +1,3 @@
+﻿rank;scenario_id;scenario_name;refrigerant;cop_delta;cop_change_pct;power_savings_kw;annual_energy_savings_kwh;annual_cost_savings;currency;simple_payback_years;en378_status
+1;alt-r290;Natural R290;R290;0,2182;9,73;0,395;;;;;
+2;alt-r448a;Retrofit R448A;R448A;0,1619;7,22;0,300;;;;;

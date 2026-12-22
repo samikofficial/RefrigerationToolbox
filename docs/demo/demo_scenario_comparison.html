@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Сравнение сценариев установки</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;margin:24px;color:#111;background:#fff}
+table{border-collapse:collapse;width:100%;margin-top:12px}
+th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;font-size:13px}
+th{background:#f1f5f9}
+.blocked{border:2px solid #dc2626;background:#fef2f2;padding:12px;border-radius:6px;margin:12px 0}
+.warning{border:1px solid #d97706;background:#fffbeb;padding:10px;border-radius:6px;margin:12px 0}
+</style>
+</head>
+<body>
+<h1>Сравнение сценариев холодильной установки</h1>
+<p><strong>Базовый сценарий:</strong> Baseline R404A (<code>R404A</code>), COP = 2,244</p>
+<table><thead><tr><th>Ранг</th><th>Сценарий</th><th>Хладагент</th><th>ΔCOP</th><th>ΔCOP (%)</th><th>ΔP_el (kW)</th><th>Экономия (kWh/год)</th><th>Экономия (в год)</th><th>Окупаемость (лет)</th><th>EN 378</th></tr></thead><tbody>
+<tr><td>#1</td><td>Natural R290</td><td><code>R290</code></td><td>0,218</td><td>9,73%</td><td>0,395</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>#2</td><td>Retrofit R448A</td><td><code>R448A</code></td><td>0,162</td><td>7,22%</td><td>0,300</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+</tbody></table>
+<h2>Источники данных</h2><ul><li><code>thermo-backend-CoolPropTabulated(8.1.0/HEOS)</code> — ThermoEngine (CoolPropTabulated(8.1.0/HEOS))</li></ul>
+</body>
+</html>
