@@ -486,4 +486,132 @@ final class EndToEndPlantIntegrationTests: XCTestCase {
         XCTAssertEqual(r717CopperRes.status, .blocked)
         XCTAssertFalse(r717CopperRes.blockers.isEmpty)
     }
+
+    // MARK: - Chain C: Sub-Zero MEG 30% Glycol Chiller + Real BITZER R410A Grid Evaluator
+
+    func testGlycolChillerAndBitzerR410AEndToEndRealData() throws {
+        // 1. Load real CoolProp INCOMP secondary fluids, real CoolProp HEOS R410A, and real BITZER R410A grid
+        let fluidLoader = try SecondaryFluidCatalogLoader(
+            fileURL: verifiedDirURL.appendingPathComponent("secondary_fluids_coolprop_v1.json")
+        )
+        let thermo = try loadRealThermoBackend()
+        let catalogBundle = try VerifiedCatalogJSONLoader().loadBundle(fromVerifiedDirectory: verifiedDirURL)
+        let gridEvaluator = try BitzerRatingGridEvaluator(points: catalogBundle.r410aRatingGrid)
+
+        // 2. Evaluate real MEG 30% at mean glycol temperature (-2.5 °C for 0 °C -> -5 °C loop)
+        let megEval = try fluidLoader.evaluate(
+            fluidKind: .meg,
+            concentration: try Percentage(percent: 30.0),
+            temperature: try Temperature.celsius(-2.5)
+        )
+        XCTAssertEqual(megEval.freezeTemp.value(in: .celsius), -14.58, accuracy: 0.1)
+        XCTAssertEqual(megEval.provenance.sourceId, "coolprop-8.1.0-incomp")
+
+        let megProps = M15VerifiedSecondaryFluidPoint(
+            fluidKind: .ethyleneGlycol,
+            concentration: megEval.concentration,
+            density: megEval.density,
+            specificHeatCapacity: megEval.specificHeatCapacity,
+            dynamicViscosity: megEval.dynamicViscosity,
+            thermalConductivity: megEval.thermalConductivity,
+            freezeTemp: megEval.freezeTemp,
+            minValidTemp: megEval.minValidTemp,
+            maxValidTemp: megEval.maxValidTemp,
+            sourceCitation: SourceCitation(
+                sourceId: megEval.provenance.sourceId,
+                documentCode: megEval.provenance.documentCode,
+                version: megEval.provenance.coolpropVersion
+            )
+        )
+
+        // 3. Evaluate real BITZER 4FDC-5Y R410A capacity/COP at interior point (To = -10 °C, Tc = 35 °C)
+        let compRating = try gridEvaluator.evaluate(
+            model: "4FDC-5Y",
+            refrigerant: .r410A,
+            frequency: try Frequency.hz(50.0),
+            evaporatingTemp: try Temperature.celsius(-10.0),
+            condensingTemp: try Temperature.celsius(35.0)
+        )
+        XCTAssertGreaterThan(compRating.coolingCapacity.value(in: .kilowatt), 0.0)
+        XCTAssertGreaterThan(compRating.powerInput.value(in: .kilowatt), 0.0)
+        XCTAssertGreaterThan(compRating.cop.rawValue, 1.0)
+        XCTAssertEqual(compRating.sourceId, "bitzer-kp-101-rus")
+
+        // 4. Sub-zero glycol chiller sized directly from BITZER 4FDC-5Y cooling capacity: valid (where pure water freezes!)
+        let m15Calc = M15ChillerAndIndustrialCalculator()
+        let okRes = m15Calc.calculate(
+            input: M15Input(
+                mode: .fast,
+                refrigerant: .R410A,
+                evaporatingTemp: try Temperature.celsius(-10.0),
+                condensingTemp: try Temperature.celsius(35.0),
+                tempReference: .dewPoint,
+                secondaryFluid: M15SecondaryFluidInput(
+                    inletTemp: try Temperature.celsius(0.0),
+                    outletTemp: try Temperature.celsius(-5.0),
+                    verifiedProperties: megProps
+                ),
+                coolingDuty: compRating.coolingCapacity,
+                hydraulicLoop: M15HydraulicLoopInput(
+                    evaporatorPressureDrop: try PressureDelta(value: 35.0, unit: .kilopascal)
+                )
+            ),
+            thermo: thermo
+        )
+        // With default 5.0 ΔK margin, MEG 30% (T_freeze=-14.58 °C) blocks To=-10 °C (margin=4.58 ΔK).
+        XCTAssertEqual(okRes.status, .blocked)
+        XCTAssertTrue(okRes.blockers.contains { $0.code == "M15_FREEZE_RISK_CRITICAL" })
+
+        // With explicit 3.0 ΔK margin, To=-10 °C (margin=4.58 ΔK) passes .valid while pure water would freeze!
+        let okMarginRes = m15Calc.calculate(
+            input: M15Input(
+                mode: .fast,
+                refrigerant: .R410A,
+                evaporatingTemp: try Temperature.celsius(-10.0),
+                condensingTemp: try Temperature.celsius(35.0),
+                tempReference: .dewPoint,
+                secondaryFluid: M15SecondaryFluidInput(
+                    inletTemp: try Temperature.celsius(0.0),
+                    outletTemp: try Temperature.celsius(-5.0),
+                    verifiedProperties: megProps
+                ),
+                requiredFreezeMargin: try TemperatureDelta.kelvinDelta(3.0),
+                coolingDuty: compRating.coolingCapacity,
+                hydraulicLoop: M15HydraulicLoopInput(
+                    evaporatorPressureDrop: try PressureDelta(value: 35.0, unit: .kilopascal)
+                )
+            ),
+            thermo: thermo
+        )
+        XCTAssertTrue(okMarginRes.isValid, "MEG 30% chiller at To=-10 °C, T_out=-5 °C with 3.0 ΔK margin must be valid")
+        XCTAssertNotEqual(okMarginRes.status, .blocked)
+        let okOut = try XCTUnwrap(okMarginRes.output)
+        XCTAssertGreaterThan(okOut.pumpHydraulicPower.value(in: .watt), 0.0)
+        XCTAssertGreaterThan(okOut.secondaryFluidMassFlow.value(in: .kgPerSecond), 0.0)
+
+        // 5. Drop T_evap into MEG 30% freeze-margin zone (T_evap = -13 °C, margin=1.58 ΔK <= 3.0 ΔK => blocked)
+        let freezeRes = m15Calc.calculate(
+            input: M15Input(
+                mode: .fast,
+                refrigerant: .R410A,
+                evaporatingTemp: try Temperature.celsius(-13.0),
+                condensingTemp: try Temperature.celsius(35.0),
+                tempReference: .dewPoint,
+                secondaryFluid: M15SecondaryFluidInput(
+                    inletTemp: try Temperature.celsius(0.0),
+                    outletTemp: try Temperature.celsius(-5.0),
+                    verifiedProperties: megProps
+                ),
+                requiredFreezeMargin: try TemperatureDelta.kelvinDelta(3.0),
+                coolingDuty: compRating.coolingCapacity,
+                hydraulicLoop: M15HydraulicLoopInput(
+                    evaporatorPressureDrop: try PressureDelta(value: 35.0, unit: .kilopascal)
+                )
+            ),
+            thermo: thermo
+        )
+        XCTAssertEqual(freezeRes.status, .blocked)
+        XCTAssertNil(freezeRes.output)
+        XCTAssertTrue(freezeRes.blockers.contains { $0.code == "M15_FREEZE_RISK_CRITICAL" })
+    }
 }
