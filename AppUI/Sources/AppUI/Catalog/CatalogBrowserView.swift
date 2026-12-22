@@ -317,7 +317,12 @@ public struct CatalogBrowserView: View {
                     rulesOilResult = nil
                     rulesVFDResult = nil
                     rulesError = nil
-                    let hz = Double(rulesFrequencyHz.replacingOccurrences(of: ",", with: ".")) ?? 50.0
+                    guard let hz = Double(rulesFrequencyHz.replacingOccurrences(of: ",", with: ".")), hz.isFinite, hz > 0 else {
+                        rulesError = isRU
+                            ? "Введите корректную положительную частоту (Гц)."
+                            : "Enter a valid positive frequency (Hz)."
+                        return
+                    }
                     do {
                         rulesVFDResult = try loader.validateVFDAndCapacityControl(
                             series: rulesSeries,

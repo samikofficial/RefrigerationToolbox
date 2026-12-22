@@ -8,6 +8,7 @@ import ThermoEngine
 /// Binds both `bar(a)` (leading) and `bar(g)` (trailing) Y-axes to the active `AtmosphericReference`.
 public struct PHDiagramChartView: View {
     public let cycleOutput: M01CycleOutput
+    public let domeCurve: PHDomeCurve?
     public let saturationDomePoints: [(hLiquid: Double, hVapor: Double, pAbsBar: Double)]
     public let atmosphericReference: AtmosphericReference
     public let isRU: Bool
@@ -16,11 +17,13 @@ public struct PHDiagramChartView: View {
 
     public init(
         cycleOutput: M01CycleOutput,
+        domeCurve: PHDomeCurve? = nil,
         saturationDomePoints: [(hLiquid: Double, hVapor: Double, pAbsBar: Double)] = [],
         atmosphericReference: AtmosphericReference,
         isRU: Bool
     ) {
         self.cycleOutput = cycleOutput
+        self.domeCurve = domeCurve
         self.saturationDomePoints = saturationDomePoints
         self.atmosphericReference = atmosphericReference
         self.isRU = isRU
@@ -47,21 +50,42 @@ public struct PHDiagramChartView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Chart {
-                ForEach(saturationDomePoints.indices, id: \.self) { idx in
-                    let pt = saturationDomePoints[idx]
-                    LineMark(
-                        x: .value("h (kJ/kg)", pt.hLiquid),
-                        y: .value("P bar(a)", pt.pAbsBar),
-                        series: .value("Curve", "Saturated Liquid (Q=0)")
-                    )
-                    .foregroundStyle(.blue.opacity(0.6))
+                if let dome = domeCurve {
+                    ForEach(dome.liquidLine.indices, id: \.self) { idx in
+                        let pt = dome.liquidLine[idx]
+                        LineMark(
+                            x: .value("h (kJ/kg)", pt.enthalpy.value(in: .kilojoulePerKg)),
+                            y: .value("P bar(a)", pt.pressure.value(in: .bar)),
+                            series: .value("Curve", "Saturated Liquid (Q=0)")
+                        )
+                        .foregroundStyle(.blue.opacity(0.6))
+                    }
+                    ForEach(dome.vaporLine.indices, id: \.self) { idx in
+                        let pt = dome.vaporLine[idx]
+                        LineMark(
+                            x: .value("h (kJ/kg)", pt.enthalpy.value(in: .kilojoulePerKg)),
+                            y: .value("P bar(a)", pt.pressure.value(in: .bar)),
+                            series: .value("Curve", "Saturated Vapor (Q=1)")
+                        )
+                        .foregroundStyle(.red.opacity(0.6))
+                    }
+                } else {
+                    ForEach(saturationDomePoints.indices, id: \.self) { idx in
+                        let pt = saturationDomePoints[idx]
+                        LineMark(
+                            x: .value("h (kJ/kg)", pt.hLiquid),
+                            y: .value("P bar(a)", pt.pAbsBar),
+                            series: .value("Curve", "Saturated Liquid (Q=0)")
+                        )
+                        .foregroundStyle(.blue.opacity(0.6))
 
-                    LineMark(
-                        x: .value("h (kJ/kg)", pt.hVapor),
-                        y: .value("P bar(a)", pt.pAbsBar),
-                        series: .value("Curve", "Saturated Vapor (Q=1)")
-                    )
-                    .foregroundStyle(.red.opacity(0.6))
+                        LineMark(
+                            x: .value("h (kJ/kg)", pt.hVapor),
+                            y: .value("P bar(a)", pt.pAbsBar),
+                            series: .value("Curve", "Saturated Vapor (Q=1)")
+                        )
+                        .foregroundStyle(.red.opacity(0.6))
+                    }
                 }
 
                 ForEach(cyclePoints) { item in

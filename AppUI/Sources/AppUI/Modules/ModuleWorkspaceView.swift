@@ -232,8 +232,12 @@ public struct ModuleWorkspaceView: View {
                 }
 
                 Section(isRU ? "Диаграмма lg p - h" : "lg p - h Diagram") {
+                    let dome: PHDomeCurve? = (env.thermo as? TabulatedCoolPropBackend).flatMap { tabulated in
+                        try? PHCurveGenerator.generateDome(refrigerant: out.refrigerant, thermo: tabulated, sampleCount: 40)
+                    }
                     PHDiagramChartView(
                         cycleOutput: out,
+                        domeCurve: dome,
                         atmosphericReference: env.unitPreferences.atmosphericReference,
                         isRU: isRU
                     )
