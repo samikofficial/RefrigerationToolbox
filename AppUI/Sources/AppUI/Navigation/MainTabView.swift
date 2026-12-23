@@ -30,6 +30,7 @@ public struct MainTabView: View {
                     Label(isRU ? "Настройки" : "Settings", systemImage: "gearshape.fill")
                 }
         }
+        .tint(AppTheme.accent)
     }
 }
 
