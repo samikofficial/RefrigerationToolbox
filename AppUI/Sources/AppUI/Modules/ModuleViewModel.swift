@@ -147,6 +147,10 @@ public final class ModuleWorkspaceViewModel {
     public var m05LineInnerDiaMMText: String = "22.0"
     public var m05LineLengthMText: String = "15.0"
     public var m05VerticalLiftMText: String = "3.0"
+    public var m05PipeSizingRole: M05LineRole = .suction
+    public var m05PipeSizingResult: CalculationResult<PipeSizingRecommendationOutput>?
+    public var m05PipeSizingError: String?
+    public var isRunningPipeSizing: Bool = false
 
     // MARK: - M06 Vessels Drafts
     public var m06SystemChargeKgText: String = "12.0"
@@ -1005,6 +1009,108 @@ public final class ModuleWorkspaceViewModel {
 
         case .m10:
             throw UnitError.nonFiniteValue(quantity: "Use Projects tab for M10 BOM composition.")
+        }
+    }
+
+    // MARK: - M05 EN 12735-1 Copper Pipe Auto-Sizing Advisor
+
+    private struct PipeSizingSnapshot: Sendable {
+        let mode: CalculationMode
+        let refrigerant: Refrigerant
+        let role: M05LineRole
+        let tempReference: TemperatureReference
+        let evapTempText: String
+        let condTempText: String
+        let superheatText: String
+        let subcoolingText: String
+        let massFlowKgHText: String
+        let lineLengthMText: String
+        let verticalLiftMText: String
+    }
+
+    public func runPipeSizingAdvisor(env: AppEnvironment) {
+        m05PipeSizingError = nil
+        m05PipeSizingResult = nil
+
+        let thermo = env.thermo
+        let snapshot = PipeSizingSnapshot(
+            mode: mode,
+            refrigerant: refrigerant,
+            role: m05PipeSizingRole,
+            tempReference: tempReference,
+            evapTempText: evapTempText,
+            condTempText: condTempText,
+            superheatText: superheatText,
+            subcoolingText: subcoolingText,
+            massFlowKgHText: m05MassFlowKgHText,
+            lineLengthMText: m05LineLengthMText,
+            verticalLiftMText: m05VerticalLiftMText
+        )
+
+        isRunningPipeSizing = true
+        Task { [weak self] in
+            guard let self else { return }
+            let outcome: Result<CalculationResult<PipeSizingRecommendationOutput>, Error> = await Task.detached(priority: .userInitiated) {
+                guard let t0Val = Self.parseDouble(snapshot.evapTempText),
+                      let tcVal = Self.parseDouble(snapshot.condTempText),
+                      let shVal = Self.parseDouble(snapshot.superheatText),
+                      let scVal = Self.parseDouble(snapshot.subcoolingText),
+                      let mfVal = Self.parseDouble(snapshot.massFlowKgHText),
+                      let lenVal = Self.parseDouble(snapshot.lineLengthMText),
+                      let liftVal = Self.parseDouble(snapshot.verticalLiftMText) else {
+                    throw UnitError.nonFiniteValue(quantity: "M05 Pipe Sizing parameters")
+                }
+
+                let t0 = try Temperature.celsius(t0Val)
+                let tc = try Temperature.celsius(tcVal)
+                let sh = try TemperatureDelta.kelvinDelta(shVal)
+                let sc = try TemperatureDelta.kelvinDelta(scVal)
+                let suction = try thermo.suctionVaporState(
+                    refrigerant: snapshot.refrigerant,
+                    evaporatingTemp: t0,
+                    reference: snapshot.tempReference,
+                    superheat: sh
+                )
+                let condSat = try thermo.saturationPressures(
+                    refrigerant: snapshot.refrigerant,
+                    at: tc,
+                    reference: snapshot.tempReference
+                )
+                let discharge = try thermo.isentropicCompression(
+                    refrigerant: snapshot.refrigerant,
+                    suctionState: suction,
+                    dischargePressure: condSat.pressure
+                )
+                let liquid = try thermo.subcooledLiquidState(
+                    refrigerant: snapshot.refrigerant,
+                    condensingTemp: tc,
+                    reference: snapshot.tempReference,
+                    subcooling: sc
+                )
+                let req = PipeSizingRequest(
+                    mode: snapshot.mode,
+                    refrigerant: snapshot.refrigerant,
+                    role: snapshot.role,
+                    massFlow: try MassFlow.kgPerHour(mfVal),
+                    suctionState: suction,
+                    dischargeState: discharge,
+                    liquidState: liquid,
+                    straightLength: try Length.meter(lenVal),
+                    verticalLift: try Length.meter(liftVal)
+                )
+                return PipeSizingAdvisor.recommendStandardCopperPipe(request: req, thermo: thermo)
+            }.result
+
+            self.isRunningPipeSizing = false
+            switch outcome {
+            case .success(let res):
+                self.m05PipeSizingResult = res
+                if res.status != .blocked, let rec = res.output {
+                    self.m05LineInnerDiaMMText = String(format: "%.2f", rec.recommendedSize.innerDiameter.value(in: .millimeter))
+                }
+            case .failure(let err):
+                self.m05PipeSizingError = err.localizedDescription
+            }
         }
     }
 }

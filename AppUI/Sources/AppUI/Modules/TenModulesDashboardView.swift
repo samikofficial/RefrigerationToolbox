@@ -158,6 +158,15 @@ public struct TenModulesDashboardView: View {
                         )
                         .font(.subheadline.weight(.medium))
                     }
+                    NavigationLink {
+                        PsychrometricsView()
+                    } label: {
+                        Label(
+                            isRU ? "Психрометрия влажного воздуха (ASHRAE)" : "Moist Air Psychrometrics (ASHRAE)",
+                            systemImage: "humidity.fill"
+                        )
+                        .font(.subheadline.weight(.medium))
+                    }
                 }
 
                 Section(isRU ? "10 инженерных разделов" : "10 Engineering Modules") {
