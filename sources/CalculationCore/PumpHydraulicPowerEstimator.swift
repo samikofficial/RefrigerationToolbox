@@ -26,14 +26,14 @@ public struct PumpHydraulicPowerInput: Sendable, Hashable, Codable {
 }
 
 public struct PumpHydraulicPowerOutput: Sendable, Hashable, Codable {
-    public let hydraulicPower: ElectricalPower
-    public let shaftPower: ElectricalPower
+    public let hydraulicPower: MechanicalPower
+    public let shaftPower: MechanicalPower
     public let electricalPower: ElectricalPower
     public let overallEfficiency: Percentage
 
     public init(
-        hydraulicPower: ElectricalPower,
-        shaftPower: ElectricalPower,
+        hydraulicPower: MechanicalPower,
+        shaftPower: MechanicalPower,
         electricalPower: ElectricalPower,
         overallEfficiency: Percentage
     ) {
@@ -132,8 +132,8 @@ public struct PumpHydraulicPowerEstimator: Sendable {
 
         do {
             let output = PumpHydraulicPowerOutput(
-                hydraulicPower: try ElectricalPower(value: pHydW, unit: .watt),
-                shaftPower: try ElectricalPower(value: pShaftW, unit: .watt),
+                hydraulicPower: try MechanicalPower(value: pHydW, unit: .watt),
+                shaftPower: try MechanicalPower(value: pShaftW, unit: .watt),
                 electricalPower: try ElectricalPower(value: pElecW, unit: .watt),
                 overallEfficiency: try Percentage.fromFraction(etaOverall)
             )
