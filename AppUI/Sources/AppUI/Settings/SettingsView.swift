@@ -94,6 +94,14 @@ public struct SettingsView: View {
                             systemImage: "book.closed"
                         )
                     }
+                    NavigationLink {
+                        UnitConverterView()
+                    } label: {
+                        Label(
+                            isRU ? "Конвертер величин (CoreUnits)" : "Engineering Unit Converter (CoreUnits)",
+                            systemImage: "arrow.left.arrow.right.square"
+                        )
+                    }
                 }
             }
             .navigationTitle(isRU ? "Настройки" : "Settings")

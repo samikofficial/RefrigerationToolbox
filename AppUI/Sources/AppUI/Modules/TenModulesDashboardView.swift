@@ -149,6 +149,15 @@ public struct TenModulesDashboardView: View {
                         )
                         .font(.subheadline.weight(.medium))
                     }
+                    NavigationLink {
+                        UnitConverterView()
+                    } label: {
+                        Label(
+                            isRU ? "Конвертер величин (CoreUnits)" : "Engineering Unit Converter (CoreUnits)",
+                            systemImage: "arrow.left.arrow.right.square"
+                        )
+                        .font(.subheadline.weight(.medium))
+                    }
                 }
 
                 Section(isRU ? "10 инженерных разделов" : "10 Engineering Modules") {
