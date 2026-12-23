@@ -29,6 +29,8 @@ private func printUsage() {
 
     Usage:
       RefrigerationCLI [--data-dir <path>] pt <refrigerant> <temp_C>
+      RefrigerationCLI [--data-dir <path>] psychro <T_dry_C> <RH_percent>
+      RefrigerationCLI [--data-dir <path>] size-pipe <refrigerant> <suction|discharge|liquid> <T_sat_C> <mass_flow_kg_s>
       RefrigerationCLI [--data-dir <path>] catalog-stats
       RefrigerationCLI [--data-dir <path>] compare-scenarios [--out <dir>]
       RefrigerationCLI [--data-dir <path>] demo-report <out_dir>
@@ -75,6 +77,133 @@ private func runPT(dataDir: URL, refrigerantCode: String, tempStr: String) throw
     print(String(format: "Glide       : %.2f ΔK", sat.glide.value(in: .kelvinDelta)))
     print(String(format: "P_abs       : %.4f bar(a) (%.1f kPa(a))", pAbs.value(in: .bar), pAbs.value(in: .kilopascal)))
     print(String(format: "P_gauge     : %.4f bar(g) (Patm = 1.01325 bar(a))", pGauge.value(in: .bar)))
+    return 0
+}
+
+private func runPsychro(dryBulbStr: String, rhStr: String) throws -> Int32 {
+    guard let dryBulbC = Double(dryBulbStr), dryBulbC.isFinite else {
+        stderr("Error: invalid dry-bulb temperature '\(dryBulbStr)'.")
+        return 1
+    }
+    guard let rhPct = Double(rhStr), rhPct.isFinite else {
+        stderr("Error: invalid relative humidity '\(rhStr)'.")
+        return 1
+    }
+
+    let res = PsychrometricsCalculator().calculate(
+        input: PsychrometricsInput(
+            mode: .fast,
+            dryBulbTemp: try Temperature.celsius(dryBulbC),
+            relativeHumidity: try Percentage(percent: rhPct),
+            atmosphericReference: .standardSeaLevel
+        )
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+
+    print(String(format: "Dry-bulb   : %.2f °C | RH: %.1f %% | Patm: 1.01325 bar(a)", dryBulbC, rhPct))
+    print(String(format: "T_dew      : %.2f °C", out.dewPointTemp.value(in: .celsius)))
+    print(String(format: "T_wb       : %.2f °C", out.wetBulbTemp.value(in: .celsius)))
+    print(String(format: "W          : %.3f g/kg_da", out.humidityRatio.rawRatio * 1000.0))
+    print(String(format: "h          : %.2f kJ/kg_da", out.specificEnthalpy.value(in: .kilojoulePerKg)))
+    print(String(format: "rho        : %.4f kg/m³", out.moistAirDensity.value(in: .kgPerCubicMeter)))
+    print("Source     : \(PsychrometricsCalculator.sourceCitation.documentCode) (\(PsychrometricsCalculator.sourceCitation.sourceId))")
+    return 0
+}
+
+private func runSizePipe(
+    dataDir: URL,
+    refrigerantCode: String,
+    roleStr: String,
+    tSatStr: String,
+    massFlowStr: String
+) throws -> Int32 {
+    guard let ref = Refrigerant(rawValue: refrigerantCode) else {
+        let supported = Refrigerant.allCases.map(\.rawValue).joined(separator: ", ")
+        stderr("Error: unsupported refrigerant '\(refrigerantCode)'. Supported: \(supported)")
+        return 1
+    }
+    guard let role = M05LineRole(rawValue: roleStr.lowercased()) else {
+        stderr("Error: invalid line role '\(roleStr)'. Supported: suction, discharge, liquid")
+        return 1
+    }
+    guard let tSatC = Double(tSatStr), tSatC.isFinite else {
+        stderr("Error: invalid saturation temperature '\(tSatStr)'.")
+        return 1
+    }
+    guard let mDotKgS = Double(massFlowStr), mDotKgS.isFinite, mDotKgS > 0.0 else {
+        stderr("Error: invalid mass flow '\(massFlowStr)'. Must be a finite positive number (kg/s).")
+        return 1
+    }
+
+    let thermo = try TabulatedCoolPropBackend(
+        fileURL: dataDir.appendingPathComponent("thermo_saturation_tables_v1.json")
+    )
+
+    let evapC: Double
+    let condC: Double
+    switch role {
+    case .suction:
+        evapC = tSatC
+        condC = max(tSatC + 40.0, 35.0)
+    case .discharge, .liquid:
+        condC = tSatC
+        evapC = min(tSatC - 40.0, -10.0)
+    }
+
+    let cycleRes = M01CycleCalculator.calculate(
+        input: M01CycleInput(
+            mode: .fast,
+            refrigerant: ref,
+            evaporationSpec: .temperature(try Temperature.celsius(evapC), reference: .dewPoint),
+            condensationSpec: .temperature(try Temperature.celsius(condC), reference: .dewPoint),
+            usefulSuperheat: try TemperatureDelta.kelvinDelta(7.0),
+            subcooling: try TemperatureDelta.kelvinDelta(3.0)
+        ),
+        thermo: thermo
+    )
+    guard cycleRes.isValid, let cycle = cycleRes.output else {
+        stderr("BLOCKED (cycle): \(cycleRes.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+
+    let res = PipeSizingAdvisor.recommendStandardCopperPipe(
+        request: PipeSizingRequest(
+            mode: .fast,
+            refrigerant: ref,
+            role: role,
+            massFlow: try MassFlow(value: mDotKgS, unit: .kgPerSecond),
+            suctionState: cycle.compressorSuctionState,
+            dischargeState: cycle.actualDischargeState,
+            liquidState: cycle.condenserOutletState,
+            straightLength: try Length(value: 10.0, unit: .meter),
+            verticalLift: try Length(value: 0.0, unit: .meter)
+        ),
+        thermo: thermo
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+
+    let sz = out.recommendedSize
+    let ev = out.recommendedEvaluation
+    print("Refrigerant : \(ref.rawValue) | Role: \(role.rawValue) | T_sat: \(String(format: "%.1f", tSatC)) °C dew | m_dot: \(String(format: "%.4f", mDotKgS)) kg/s")
+    print("Backend     : \(thermo.backendIdentifier) | Eq. Length: 10.0 m | Vertical Lift: 0.0 m")
+    print(String(format: "Recommended : %@ (OD %.2f mm × %.2f mm, ID %.2f mm)", sz.nominalInch, sz.outerDiameter.value(in: .millimeter), sz.wallThickness.value(in: .millimeter), sz.innerDiameter.value(in: .millimeter)))
+    if let vFull = ev.velocityFullLoad {
+        print(String(format: "Velocity    : %.2f m/s (full load)", vFull.value(in: .metersPerSecond)))
+    }
+    if let dp = ev.pressureDrop {
+        print(String(format: "Pressure ΔP : %.2f kPa", dp.value(in: .kilopascal)))
+    }
+    if let dT = ev.equivalentSatTempDrop {
+        print(String(format: "Sat Temp ΔT : %.3f ΔK", dT.value(in: .kelvinDelta)))
+    }
+    print("Oil Return  : \(ev.oilReturnStatus.rawValue)")
+    print("Source      : \(sz.sourceCitation.documentCode) (\(sz.sourceCitation.sourceId))")
     return 0
 }
 
@@ -323,6 +452,24 @@ do {
             exit(1)
         }
         code = try runPT(dataDir: dataDir, refrigerantCode: args[1], tempStr: args[2])
+    case "psychro":
+        guard args.count >= 3 else {
+            stderr("Usage: RefrigerationCLI psychro <T_dry_C> <RH_percent>")
+            exit(1)
+        }
+        code = try runPsychro(dryBulbStr: args[1], rhStr: args[2])
+    case "size-pipe":
+        guard args.count >= 5 else {
+            stderr("Usage: RefrigerationCLI size-pipe <refrigerant> <suction|discharge|liquid> <T_sat_C> <mass_flow_kg_s>")
+            exit(1)
+        }
+        code = try runSizePipe(
+            dataDir: dataDir,
+            refrigerantCode: args[1],
+            roleStr: args[2],
+            tSatStr: args[3],
+            massFlowStr: args[4]
+        )
     case "catalog-stats":
         code = try runCatalogStats(dataDir: dataDir)
     case "compare-scenarios":
