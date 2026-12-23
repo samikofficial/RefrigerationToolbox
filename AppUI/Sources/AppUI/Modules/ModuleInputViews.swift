@@ -181,6 +181,14 @@ public struct ModuleInputViews: View {
             NumericQuantityField(label: isRU ? "Т конечная" : "Target T", unit: "°C", text: $vm.targetTempText)
             NumericQuantityField(label: isRU ? "Освещение" : "Lighting Power", unit: "kW", text: $vm.lightingPowerText)
             NumericQuantityField(label: isRU ? "Вентиляторы ВО" : "Evap Fans Power", unit: "kW", text: $vm.fanPowerText)
+            NavigationLink {
+                PsychrometricsView()
+            } label: {
+                Label(
+                    isRU ? "Психрометрия / точка росы (ASHRAE)" : "Psychrometrics / Dew Point (ASHRAE)",
+                    systemImage: "humidity.fill"
+                )
+            }
         }
     }
 
@@ -461,6 +469,14 @@ public struct ModuleInputViews: View {
             NumericQuantityField(label: isRU ? "Т входа среды" : "Secondary Inlet T", unit: "°C", text: $vm.m04FluidInletTempText)
             NumericQuantityField(label: isRU ? "Т выхода среды" : "Secondary Outlet T", unit: "°C", text: $vm.m04FluidOutletTempText)
             NumericQuantityField(label: isRU ? "Чистый U" : "Clean U", unit: "W/m²·K", text: $vm.m04CleanUText)
+            NavigationLink {
+                PsychrometricsView()
+            } label: {
+                Label(
+                    isRU ? "Психрометрия / иней на ВО (ASHRAE)" : "Psychrometrics / Frost Risk (ASHRAE)",
+                    systemImage: "humidity.fill"
+                )
+            }
         }
     }
 
@@ -474,6 +490,68 @@ public struct ModuleInputViews: View {
             NumericQuantityField(label: isRU ? "Подъём (стояк)" : "Vertical Lift", unit: "m", text: $vm.m05VerticalLiftMText)
             NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
             NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
+        }
+
+        Section(isRU ? "Автоподбор трубы EN 12735-1" : "EN 12735-1 Copper Pipe Advisor") {
+            Picker(isRU ? "Линия" : "Line Role", selection: $vm.m05PipeSizingRole) {
+                Text(isRU ? "Всасывание" : "Suction").tag(M05LineRole.suction)
+                Text(isRU ? "Нагнетание" : "Discharge").tag(M05LineRole.discharge)
+                Text(isRU ? "Жидкостная" : "Liquid").tag(M05LineRole.liquid)
+            }
+            .pickerStyle(.segmented)
+
+            Button {
+                vm.runPipeSizingAdvisor(env: env)
+            } label: {
+                HStack {
+                    if vm.isRunningPipeSizing { ProgressView().padding(.trailing, 6) }
+                    Label(
+                        isRU ? "Автоподбор трубы EN 12735-1" : "Auto-Size Copper Pipe (EN 12735-1)",
+                        systemImage: "wand.and.stars"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                }
+            }
+            .disabled(vm.isRunningPipeSizing)
+
+            if let err = vm.m05PipeSizingError {
+                Label(err, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+
+            if let res = vm.m05PipeSizingResult {
+                ForEach(res.blockers.indices, id: \.self) { idx in
+                    Text("[\(res.blockers[idx].code)] \(res.blockers[idx].message)")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                // ZERO-NUMBER GUARD: show size/velocity/ΔP only when not blocked
+                if res.status != .blocked, let rec = res.output {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(
+                            isRU
+                                ? "Рекомендуемый размер: \(rec.recommendedSize.nominalInch) (OD \(String(format: "%.2f", rec.recommendedSize.outerDiameter.value(in: .millimeter))) × \(String(format: "%.2f", rec.recommendedSize.wallThickness.value(in: .millimeter))) мм)"
+                                : "Recommended Size: \(rec.recommendedSize.nominalInch) (OD \(String(format: "%.2f", rec.recommendedSize.outerDiameter.value(in: .millimeter))) × \(String(format: "%.2f", rec.recommendedSize.wallThickness.value(in: .millimeter))) mm)"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
+
+                        if let v = rec.recommendedEvaluation.velocityFullLoad {
+                            Text(isRU ? "Скорость: \(String(format: "%.2f", v.value(in: .metersPerSecond))) м/с" : "Velocity: \(String(format: "%.2f", v.value(in: .metersPerSecond))) m/s")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let dp = rec.recommendedEvaluation.pressureDrop {
+                            Text(isRU ? "Перепад давления ΔP: \(String(format: "%.3f", dp.value(in: .bar))) Δbar" : "Pressure Drop ΔP: \(String(format: "%.3f", dp.value(in: .bar))) Δbar")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
         }
     }
 

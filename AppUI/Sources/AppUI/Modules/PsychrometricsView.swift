@@ -1,0 +1,248 @@
+import CalculationCore
+import CoreUnits
+import Foundation
+import Observation
+import ReportEngine
+import SwiftUI
+
+/// `@MainActor @Observable` coordinator for moist-air psychrometrics (`ASHRAE Fundamentals Ch. 1`).
+/// Captures a `Sendable` snapshot on `@MainActor`, runs `PsychrometricsCalculator` on `Task.detached`,
+/// and enforces strict `.blocked` zero-number guards (zero engineering formulas in UI).
+@MainActor
+@Observable
+public final class PsychrometricsViewModel {
+    public var dryBulbTempText: String = "20.0"
+    public var relativeHumidityText: String = "50.0"
+    public var surfaceTempEnabled: Bool = false
+    public var surfaceTempText: String = "8.0"
+
+    public var isRunning: Bool = false
+    public var result: CalculationResult<PsychrometricsOutput>?
+    public var errorMessage: String?
+
+    public init() {}
+
+    private struct Snapshot: Sendable {
+        let dryBulbTempText: String
+        let relativeHumidityText: String
+        let surfaceTempEnabled: Bool
+        let surfaceTempText: String
+        let atmosphericReference: AtmosphericReference
+    }
+
+    private nonisolated static func parseFinite(_ text: String, label: String) throws -> Double {
+        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(normalized), value.isFinite else {
+            throw UnitError.nonFiniteValue(quantity: label)
+        }
+        return value
+    }
+
+    public func calculate(env: AppEnvironment) {
+        errorMessage = nil
+        result = nil
+
+        let snapshot = Snapshot(
+            dryBulbTempText: dryBulbTempText,
+            relativeHumidityText: relativeHumidityText,
+            surfaceTempEnabled: surfaceTempEnabled,
+            surfaceTempText: surfaceTempText,
+            atmosphericReference: env.unitPreferences.atmosphericReference
+        )
+
+        isRunning = true
+        Task { [weak self] in
+            guard let self else { return }
+            let outcome: Result<CalculationResult<PsychrometricsOutput>, Error> = await Task.detached(priority: .userInitiated) {
+                let tDry = try Temperature.celsius(Self.parseFinite(snapshot.dryBulbTempText, label: "Dry-bulb T (°C)"))
+                let rh = try Percentage(percent: Self.parseFinite(snapshot.relativeHumidityText, label: "RH (%)"))
+                let surface: Temperature? = snapshot.surfaceTempEnabled
+                    ? try Temperature.celsius(Self.parseFinite(snapshot.surfaceTempText, label: "Surface T (°C)"))
+                    : nil
+
+                let input = PsychrometricsInput(
+                    mode: .detailed,
+                    dryBulbTemp: tDry,
+                    relativeHumidity: rh,
+                    atmosphericReference: snapshot.atmosphericReference,
+                    surfaceTemp: surface
+                )
+                return PsychrometricsCalculator().calculate(input: input)
+            }.result
+
+            self.isRunning = false
+            switch outcome {
+            case .success(let res):
+                self.result = res
+            case .failure(let err):
+                self.errorMessage = err.localizedDescription
+            }
+        }
+    }
+}
+
+/// Moist-air psychrometrics screen powered by `PsychrometricsCalculator` (ASHRAE Ch. 1).
+/// Strict SwiftUI `@ViewBuilder` compliance (zero `do/catch` in `@ViewBuilder`).
+public struct PsychrometricsView: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var vm = PsychrometricsViewModel()
+    @State private var showTraceSheet: Bool = false
+
+    public init() {}
+
+    public var body: some View {
+        let isRU = env.unitPreferences.isRU
+        let lang = env.unitPreferences.language
+        let atm = env.unitPreferences.atmosphericReference
+
+        Form {
+            Section(isRU ? "Параметры влажного воздуха" : "Moist Air Parameters") {
+                NumericQuantityField(label: isRU ? "Сухой термометр (T_db)" : "Dry-Bulb Temp (T_db)", unit: "°C", text: $vm.dryBulbTempText)
+                NumericQuantityField(label: isRU ? "Отн. влажность (RH)" : "Relative Humidity (RH)", unit: "%", text: $vm.relativeHumidityText)
+                LabeledContent(
+                    isRU ? "Атм. давление (P_атм)" : "Atmospheric Ref (P_atm)",
+                    value: EngineeringFormatting.pressureAbsolute(atm.pressure, language: lang, decimals: 5)
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                Toggle(isRU ? "Проверить температуру поверхности" : "Check Surface Temperature", isOn: $vm.surfaceTempEnabled)
+                if vm.surfaceTempEnabled {
+                    NumericQuantityField(label: isRU ? "Т поверхности (T_surf)" : "Surface Temp (T_surf)", unit: "°C", text: $vm.surfaceTempText)
+                }
+
+                Button {
+                    vm.calculate(env: env)
+                } label: {
+                    HStack {
+                        Spacer()
+                        if vm.isRunning { ProgressView().padding(.trailing, 6) }
+                        Text(isRU ? "Рассчитать влажный воздух" : "Calculate Psychrometrics")
+                            .font(.headline)
+                        Spacer()
+                    }
+                }
+                .disabled(vm.isRunning)
+            }
+
+            if let errorMessage = vm.errorMessage {
+                Section {
+                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.red)
+                }
+            }
+
+            if let res = vm.result {
+                Section(isRU ? "Статус и диагностика" : "Status & Diagnostics") {
+                    HStack {
+                        Label(
+                            res.status.rawValue.uppercased(),
+                            systemImage: res.status == .blocked ? "xmark.octagon.fill" : (res.status == .warning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        )
+                        .foregroundStyle(res.status == .blocked ? .red : (res.status == .warning ? .orange : .green))
+                        .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Button(isRU ? "Источники" : "Sources") {
+                            showTraceSheet = true
+                        }
+                        .font(.caption.weight(.semibold))
+                    }
+
+                    ForEach(res.blockers.indices, id: \.self) { idx in
+                        Text("[\(res.blockers[idx].code)] \(res.blockers[idx].message)")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+
+                    ForEach(res.warnings.indices, id: \.self) { idx in
+                        Text("[\(res.warnings[idx].code)] \(res.warnings[idx].message)")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
+
+                // ZERO-NUMBER GUARD: suppress computed values when blocked or output == nil
+                if res.status != .blocked, let output = res.output {
+                    Section(isRU ? "Свойства воздуха (ASHRAE Ch. 1)" : "Air Properties (ASHRAE Ch. 1)") {
+                        metricRow(
+                            label: isRU ? "Точка росы (T_dew)" : "Dew Point (T_dew)",
+                            value: EngineeringFormatting.temperature(output.dewPointTemp, language: lang)
+                        )
+                        metricRow(
+                            label: isRU ? "Мокрый термометр (T_wb)" : "Wet-Bulb Temp (T_wb)",
+                            value: EngineeringFormatting.temperature(output.wetBulbTemp, language: lang)
+                        )
+                        metricRow(
+                            label: isRU ? "Влагосодержание (W)" : "Humidity Ratio (W)",
+                            value: "\(EngineeringFormatting.formatNumber(output.humidityRatio.rawRatio * 1000.0, decimals: 3, language: lang)) \(isRU ? "г/кг с.в." : "g/kg_da")"
+                        )
+                        metricRow(
+                            label: isRU ? "Энтальпия (h)" : "Enthalpy (h)",
+                            value: "\(EngineeringFormatting.formatNumber(output.specificEnthalpy.value(in: .kilojoulePerKg), decimals: 2, language: lang)) \(isRU ? "кДж/кг с.в." : "kJ/kg_da")"
+                        )
+                        metricRow(
+                            label: isRU ? "Плотность (ρ)" : "Moist Air Density (ρ)",
+                            value: "\(EngineeringFormatting.formatNumber(output.moistAirDensity.value(in: .kgPerCubicMeter), decimals: 3, language: lang)) \(isRU ? "кг/м³" : "kg/m³")"
+                        )
+                        metricRow(
+                            label: isRU ? "Парциальное давление (p_w)" : "Vapor Pressure (p_w)",
+                            value: EngineeringFormatting.pressureAbsolute(output.partialVaporPressure, language: lang, decimals: 4)
+                        )
+                    }
+
+                    if output.condensationRisk != nil || output.frostRisk != nil {
+                        Section(isRU ? "Риски конденсата и инея" : "Condensation & Frost Risk") {
+                            if let cond = output.condensationRisk {
+                                riskRow(
+                                    label: isRU ? "Риск конденсации" : "Condensation Risk",
+                                    isAtRisk: cond,
+                                    isRU: isRU
+                                )
+                            }
+                            if let frost = output.frostRisk {
+                                riskRow(
+                                    label: isRU ? "Риск инея / обмерзания" : "Frost / Icing Risk",
+                                    isAtRisk: frost,
+                                    isRU: isRU
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(isRU ? "Психрометрия" : "Psychrometrics")
+        .sheet(isPresented: $showTraceSheet) {
+            if let trace = vm.result?.trace {
+                CalculationTraceSheet(trace: trace, isRU: isRU)
+            }
+        }
+    }
+
+    private func metricRow(label: String, value: String) -> some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+                .font(.body.monospacedDigit().weight(.semibold))
+        }
+    }
+
+    private func riskRow(label: String, isAtRisk: Bool, isRU: Bool) -> some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+            Spacer()
+            Label(
+                isAtRisk ? (isRU ? "ДА (риск)" : "YES (risk)") : (isRU ? "Нет" : "No"),
+                systemImage: isAtRisk ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+            )
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isAtRisk ? .orange : .green)
+        }
+    }
+}
