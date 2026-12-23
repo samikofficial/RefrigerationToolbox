@@ -12,7 +12,7 @@
 - **`PRAGMA integrity_check`:** `ok`
 - **`PRAGMA foreign_key_check`:** `0 errors`
 - **PDF Originals Hashed (`sources/manifest.json`):** `4`
-- **Swift Test Files (`Tests/`):** `34`
+- **Swift Test Files (`Tests/`):** `36`
 
 | SQLite Table | Row Count |
 |---|---|
@@ -98,8 +98,10 @@
 - `Tests/CalculationCoreTests/M03BitzerRealGridTests.swift`
 - `Tests/CalculationCoreTests/M13BitzerElectricalAdapterTests.swift`
 - `Tests/CalculationCoreTests/PerformanceAndDeterminismTests.swift`
+- `Tests/CalculationCoreTests/PipeSizingAdvisorTests.swift`
 - `Tests/CalculationCoreTests/PlantScenarioComparatorTests.swift`
 - `Tests/CalculationCoreTests/PlantWorkflowOrchestratorTests.swift`
+- `Tests/CalculationCoreTests/PsychrometricsCalculatorTests.swift`
 - `Tests/CanonicalCodingTests/CanonicalCodingTests.swift`
 - `Tests/CatalogUpdateTests/CatalogManifestLiveValidationTests.swift`
 - `Tests/CatalogUpdateTests/CatalogUpdateTests.swift`
