@@ -219,12 +219,13 @@ public struct UnitConverterView: View {
 
     @ViewBuilder
     private func temperatureOutput(raw: Double, lang: ReportLanguage, isRU: Bool) -> some View {
-        do {
-            let temp = try Temperature(value: raw, unit: temperatureUnit)
+        let converted = Result { try Temperature(value: raw, unit: temperatureUnit) }
+        switch converted {
+        case .success(let temp):
             valueRow("°C", EngineeringFormatting.formatNumber(temp.value(in: .celsius), decimals: 2, language: lang))
             valueRow("K", EngineeringFormatting.formatNumber(temp.value(in: .kelvin), decimals: 2, language: lang))
             valueRow("°F", EngineeringFormatting.formatNumber(temp.value(in: .fahrenheit), decimals: 2, language: lang))
-        } catch {
+        case .failure(let error):
             Label(
                 isRU ? "Ниже абсолютного нуля (0 K): \(error.localizedDescription)" : "Below absolute zero (0 K): \(error.localizedDescription)",
                 systemImage: "xmark.octagon.fill"
@@ -236,12 +237,13 @@ public struct UnitConverterView: View {
 
     @ViewBuilder
     private func deltaOutput(raw: Double, lang: ReportLanguage) -> some View {
-        do {
-            let delta = try TemperatureDelta(value: raw, unit: deltaUnit)
+        let converted = Result { try TemperatureDelta(value: raw, unit: deltaUnit) }
+        switch converted {
+        case .success(let delta):
             valueRow("ΔK", EngineeringFormatting.formatNumber(delta.value(in: .kelvinDelta), decimals: 3, language: lang))
             valueRow("Δ°C", EngineeringFormatting.formatNumber(delta.value(in: .celsiusDelta), decimals: 3, language: lang))
             valueRow("Δ°F", EngineeringFormatting.formatNumber(delta.value(in: .fahrenheitDelta), decimals: 3, language: lang))
-        } catch {
+        case .failure(let error):
             Label(error.localizedDescription, systemImage: "xmark.octagon.fill")
                 .font(.caption)
                 .foregroundStyle(.red)
@@ -250,14 +252,15 @@ public struct UnitConverterView: View {
 
     @ViewBuilder
     private func thermalPowerOutput(raw: Double, lang: ReportLanguage) -> some View {
-        do {
-            let power = try ThermalPower(value: raw, unit: thermalPowerUnit)
+        let converted = Result { try ThermalPower(value: raw, unit: thermalPowerUnit) }
+        switch converted {
+        case .success(let power):
             valueRow("W", EngineeringFormatting.formatNumber(power.value(in: .watt), decimals: 1, language: lang))
             valueRow("kW", EngineeringFormatting.formatNumber(power.value(in: .kilowatt), decimals: 4, language: lang))
             valueRow("MW", EngineeringFormatting.formatNumber(power.value(in: .megawatt), decimals: 6, language: lang))
             valueRow("kcal/h", EngineeringFormatting.formatNumber(power.value(in: .kcalPerHour), decimals: 1, language: lang))
             valueRow("TR", EngineeringFormatting.formatNumber(power.value(in: .tonOfRefrigeration), decimals: 4, language: lang))
-        } catch {
+        case .failure(let error):
             Label(error.localizedDescription, systemImage: "xmark.octagon.fill")
                 .font(.caption)
                 .foregroundStyle(.red)
@@ -266,12 +269,13 @@ public struct UnitConverterView: View {
 
     @ViewBuilder
     private func massFlowOutput(raw: Double, lang: ReportLanguage) -> some View {
-        do {
-            let flow = try MassFlow(value: raw, unit: massFlowUnit)
+        let converted = Result { try MassFlow(value: raw, unit: massFlowUnit) }
+        switch converted {
+        case .success(let flow):
             valueRow("kg/s", EngineeringFormatting.formatNumber(flow.value(in: .kgPerSecond), decimals: 5, language: lang))
             valueRow("kg/h", EngineeringFormatting.formatNumber(flow.value(in: .kgPerHour), decimals: 2, language: lang))
             valueRow("lb/h", EngineeringFormatting.formatNumber(flow.value(in: .lbPerHour), decimals: 2, language: lang))
-        } catch {
+        case .failure(let error):
             Label(error.localizedDescription, systemImage: "xmark.octagon.fill")
                 .font(.caption)
                 .foregroundStyle(.red)
@@ -280,13 +284,14 @@ public struct UnitConverterView: View {
 
     @ViewBuilder
     private func volumeFlowOutput(raw: Double, lang: ReportLanguage) -> some View {
-        do {
-            let flow = try VolumeFlow(value: raw, unit: volumeFlowUnit)
+        let converted = Result { try VolumeFlow(value: raw, unit: volumeFlowUnit) }
+        switch converted {
+        case .success(let flow):
             valueRow("m³/s", EngineeringFormatting.formatNumber(flow.value(in: .cubicMetersPerSecond), decimals: 6, language: lang))
             valueRow("m³/h", EngineeringFormatting.formatNumber(flow.value(in: .cubicMetersPerHour), decimals: 3, language: lang))
             valueRow("L/min", EngineeringFormatting.formatNumber(flow.value(in: .litersPerMinute), decimals: 2, language: lang))
             valueRow("ft³/min", EngineeringFormatting.formatNumber(flow.value(in: .cfm), decimals: 3, language: lang))
-        } catch {
+        case .failure(let error):
             Label(error.localizedDescription, systemImage: "xmark.octagon.fill")
                 .font(.caption)
                 .foregroundStyle(.red)
