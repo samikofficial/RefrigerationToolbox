@@ -105,4 +105,85 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         XCTAssertTrue(sec.typedResults.isEmpty)
         XCTAssertFalse(sec.trace.blockers.isEmpty)
     }
+
+    func testAdaptsCondensationHeatRecoveryFlashGasAndOilReturn() throws {
+        let thermo = try TabulatedCoolPropBackend(fileURL: saturationTableURL)
+
+        let cond = MoistureCondensationChecker().check(
+            input: MoistureCondensationInput(
+                mode: .detailed,
+                ambientDryBulbTemp: try Temperature.celsius(25.0),
+                ambientRelativeHumidity: try Percentage(percent: 60.0),
+                surfaceTemp: try Temperature.celsius(20.0)
+            )
+        )
+        let secCond = try DiagnosticsReportAdapters.adaptMoistureCondensation(cond, runId: "r-cond")
+        XCTAssertNotEqual(secCond.status, .blocked)
+        XCTAssertEqual(secCond.typedResults.count, 5)
+        XCTAssertTrue(secCond.trace.sources.contains { $0.sourceId == "ashrae-condensation-margin-ch1" })
+
+        let hr = HeatRecoveryEstimator().estimate(
+            input: HeatRecoveryInput(
+                mode: .detailed,
+                refrigerantMassFlow: try MassFlow(value: 0.1, unit: .kgPerSecond),
+                refrigerantInletEnthalpy: try Enthalpy(value: 450.0, unit: .kilojoulePerKg),
+                refrigerantOutletEnthalpy: try Enthalpy(value: 400.0, unit: .kilojoulePerKg),
+                refrigerantInletTemp: try Temperature.celsius(80.0),
+                recoveryEfficiency: try Percentage(percent: 85.0),
+                waterInletTemp: try Temperature.celsius(20.0),
+                waterOutletTemp: try Temperature.celsius(55.0),
+                waterSpecificHeat: try SpecificHeatCapacity(value: 4.186, unit: .kilojoulePerKgK)
+            )
+        )
+        let secHR = try DiagnosticsReportAdapters.adaptHeatRecovery(hr, runId: "r-hr")
+        XCTAssertEqual(secHR.status, .valid)
+        XCTAssertEqual(secHR.typedResults.count, 5)
+        XCTAssertTrue(secHR.trace.sources.contains { $0.sourceId == "ashrae-hvac-systems-heat-recovery" })
+
+        let fg = LiquidLineFlashGasChecker().check(
+            input: LiquidLineFlashGasInput(
+                mode: .detailed,
+                refrigerant: .R448A,
+                condenserOutletPressure: try AbsolutePressure(value: 16.0, unit: .bar),
+                liquidTempAtValve: try Temperature.celsius(30.0),
+                liquidDensity: try Density(value: 1000.0, unit: .kgPerCubicMeter),
+                frictionPressureDrop: try PressureDelta(value: 20.0, unit: .kilopascal),
+                verticalRise: try Length(value: 2.0, unit: .meter)
+            ),
+            thermo: thermo
+        )
+        let secFG = try DiagnosticsReportAdapters.adaptLiquidLineFlashGas(fg, runId: "r-fg")
+        XCTAssertNotEqual(secFG.status, .blocked)
+        XCTAssertEqual(secFG.typedResults.count, 8)
+        XCTAssertTrue(secFG.trace.sources.contains { $0.sourceId == "ashrae-liquid-line-flash-gas" })
+
+        let oil = OilReturnVelocityChecker().check(
+            input: OilReturnVelocityInput(
+                mode: .detailed,
+                orientation: .verticalRiser,
+                massFlow: try MassFlow(value: 0.08, unit: .kgPerSecond),
+                vaporDensity: try Density(value: 15.0, unit: .kgPerCubicMeter),
+                innerDiameter: try Length(value: 26.0, unit: .millimeter),
+                minRequiredVelocity: try Velocity(value: 7.0, unit: .metersPerSecond),
+                maxRecommendedVelocity: try Velocity(value: 15.0, unit: .metersPerSecond)
+            )
+        )
+        let secOil = try DiagnosticsReportAdapters.adaptOilReturnVelocity(oil, runId: "r-oil")
+        XCTAssertNotEqual(secOil.status, .blocked)
+        XCTAssertEqual(secOil.typedResults.count, 6)
+        XCTAssertTrue(secOil.trace.sources.contains { $0.sourceId == "ashrae-refrigeration-ch2-oil-return" })
+
+        let badOil = OilReturnVelocityChecker().check(
+            input: OilReturnVelocityInput(
+                orientation: .horizontal,
+                massFlow: try MassFlow(value: 0.0, unit: .kgPerSecond),
+                vaporDensity: try Density(value: 15.0, unit: .kgPerCubicMeter),
+                innerDiameter: try Length(value: 26.0, unit: .millimeter),
+                minRequiredVelocity: try Velocity(value: 4.0, unit: .metersPerSecond)
+            )
+        )
+        let secBadOil = try DiagnosticsReportAdapters.adaptOilReturnVelocity(badOil, runId: "r-oil-bad")
+        XCTAssertEqual(secBadOil.status, .blocked)
+        XCTAssertTrue(secBadOil.typedResults.isEmpty)
+    }
 }

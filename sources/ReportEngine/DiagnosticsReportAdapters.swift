@@ -75,6 +75,80 @@ public enum DiagnosticsReportAdapters {
         return try makeSection(result, moduleId: .m02, sectionId: sectionId, title: title, runId: runId, rows: rows)
     }
 
+    public static func adaptMoistureCondensation(
+        _ result: CalculationResult<MoistureCondensationOutput>,
+        sectionId: String = "sec-diag-condensation",
+        title: String = "Diagnostics — Moisture Condensation Margin",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "t_dew", label: "Dew Point Temp", typedValue: .temperature(out.dewPointTemp)))
+            rows.append(.init(key: "t_surface", label: "Surface Temp", typedValue: .temperature(out.surfaceTemp)))
+            rows.append(.init(key: "margin", label: "Margin Above Dew Point", typedValue: .temperatureDelta(out.marginAboveDewPoint)))
+            rows.append(.init(key: "is_condensing", label: "Condensation Risk", typedValue: .text(out.isCondensing ? "true" : "false")))
+            rows.append(.init(key: "is_frosting", label: "Frost Risk", typedValue: .text(out.isFrosting ? "true" : "false")))
+        }
+        return try makeSection(result, moduleId: .m02, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptHeatRecovery(
+        _ result: CalculationResult<HeatRecoveryOutput>,
+        sectionId: String = "sec-diag-heat-recovery",
+        title: String = "Diagnostics — Desuperheater / Condenser Heat Recovery",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "q_recovered", label: "Recovered Thermal Power", typedValue: .thermalPower(out.recoveredThermalPower)))
+            rows.append(.init(key: "q_available", label: "Available Refrigerant Heat", typedValue: .thermalPower(out.availableRefrigerantHeat)))
+            rows.append(.init(key: "m_water", label: "Water Mass Flow", typedValue: .massFlow(out.waterMassFlow)))
+            rows.append(.init(key: "dt_water", label: "Water Temp Rise", typedValue: .temperatureDelta(out.waterTempRise)))
+            rows.append(.init(key: "hot_end_approach", label: "Hot-End Approach", typedValue: .temperatureDelta(out.hotEndApproach)))
+        }
+        return try makeSection(result, moduleId: .m04, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptLiquidLineFlashGas(
+        _ result: CalculationResult<LiquidLineFlashGasOutput>,
+        sectionId: String = "sec-diag-flash-gas",
+        title: String = "Diagnostics — Liquid-Line Flash Gas Check",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "refrigerant", label: "Refrigerant", typedValue: .text(out.refrigerant.rawValue)))
+            rows.append(.init(key: "dp_friction", label: "Friction Pressure Drop", typedValue: .pressureDelta(out.frictionPressureDrop)))
+            rows.append(.init(key: "dp_static", label: "Static Head Pressure Drop", typedValue: .pressureDelta(out.staticHeadPressureDrop)))
+            rows.append(.init(key: "p_valve", label: "Valve Inlet Pressure", typedValue: .pressure(.absolute(out.valveInletPressure))))
+            rows.append(.init(key: "t_bubble_valve", label: "Bubble Temp at Valve", typedValue: .temperature(out.bubbleTempAtValve)))
+            rows.append(.init(key: "t_liquid_valve", label: "Liquid Temp at Valve", typedValue: .temperature(out.liquidTempAtValve)))
+            rows.append(.init(key: "subcooling_margin", label: "Subcooling Margin", typedValue: .temperatureDelta(out.subcoolingMarginAtValve)))
+            rows.append(.init(key: "has_flash_gas", label: "Flash Gas Detected", typedValue: .text(out.hasFlashGas ? "true" : "false")))
+        }
+        return try makeSection(result, moduleId: .m05, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptOilReturnVelocity(
+        _ result: CalculationResult<OilReturnVelocityOutput>,
+        sectionId: String = "sec-diag-oil-return",
+        title: String = "Diagnostics — Suction Oil-Return Velocity",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "orientation", label: "Orientation", typedValue: .text(out.orientation.rawValue)))
+            rows.append(.init(key: "area", label: "Cross-Section Area", typedValue: .area(out.crossSectionArea)))
+            rows.append(.init(key: "velocity", label: "Vapor Velocity", typedValue: .velocity(out.vaporVelocity)))
+            rows.append(.init(key: "min_velocity", label: "Min Required Velocity", typedValue: .velocity(out.minRequiredVelocity)))
+            rows.append(.init(key: "meets_criterion", label: "Meets Oil Return Criterion", typedValue: .text(out.meetsOilReturnCriterion ? "true" : "false")))
+            if let exceeds = out.exceedsMaxVelocity {
+                rows.append(.init(key: "exceeds_max", label: "Exceeds Max Velocity", typedValue: .text(exceeds ? "true" : "false")))
+            }
+        }
+        return try makeSection(result, moduleId: .m05, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
     // MARK: - Shared Helper
 
     private static func makeSection<Output: Sendable & Hashable & Codable>(
