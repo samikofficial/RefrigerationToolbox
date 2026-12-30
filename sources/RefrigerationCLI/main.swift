@@ -30,6 +30,8 @@ private func printUsage() {
     Usage:
       RefrigerationCLI [--data-dir <path>] pt <refrigerant> <temp_C>
       RefrigerationCLI [--data-dir <path>] psychro <T_dry_C> <RH_percent>
+      RefrigerationCLI [--data-dir <path>] sh-sc <refrigerant> <P_suc_bar_a> <T_suc_C> <P_liq_bar_a> <T_liq_C>
+      RefrigerationCLI [--data-dir <path>] condensation <T_amb_C> <RH_percent> <T_surf_C>
       RefrigerationCLI [--data-dir <path>] size-pipe <refrigerant> <suction|discharge|liquid> <T_sat_C> <mass_flow_kg_s>
       RefrigerationCLI [--data-dir <path>] catalog-stats
       RefrigerationCLI [--data-dir <path>] compare-scenarios [--out <dir>]
@@ -318,6 +320,83 @@ private func runCompareScenarios(dataDir: URL, outDirPath: String?) throws -> In
     return 0
 }
 
+private func runSHSC(
+    dataDir: URL,
+    refrigerantCode: String,
+    pSucStr: String,
+    tSucStr: String,
+    pLiqStr: String,
+    tLiqStr: String
+) throws -> Int32 {
+    guard let ref = Refrigerant(rawValue: refrigerantCode) else {
+        let supported = Refrigerant.allCases.map(\.rawValue).joined(separator: ", ")
+        stderr("Error: unsupported refrigerant '\(refrigerantCode)'. Supported: \(supported)")
+        return 1
+    }
+    guard let pSuc = Double(pSucStr), pSuc.isFinite,
+          let tSuc = Double(tSucStr), tSuc.isFinite,
+          let pLiq = Double(pLiqStr), pLiq.isFinite,
+          let tLiq = Double(tLiqStr), tLiq.isFinite else {
+        stderr("Error: invalid numeric arguments for sh-sc.")
+        return 1
+    }
+
+    let thermo = try TabulatedCoolPropBackend(
+        fileURL: dataDir.appendingPathComponent("thermo_saturation_tables_v1.json")
+    )
+    let res = SuperheatSubcoolingAdvisor().diagnose(
+        input: SuperheatSubcoolingInput(
+            mode: .detailed,
+            refrigerant: ref,
+            suctionPressure: try AbsolutePressure(value: pSuc, unit: .bar),
+            suctionLineTemp: try Temperature.celsius(tSuc),
+            liquidPressure: try AbsolutePressure(value: pLiq, unit: .bar),
+            liquidLineTemp: try Temperature.celsius(tLiq)
+        ),
+        thermo: thermo
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+    print("Refrigerant : \(ref.rawValue) (backend: \(thermo.backendIdentifier))")
+    print(String(format: "T_evap_dew  : %.2f °C", out.evaporatingDewTemp.value(in: .celsius)))
+    print(String(format: "T_cond_bub  : %.2f °C", out.condensingBubbleTemp.value(in: .celsius)))
+    print(String(format: "Superheat   : %.2f ΔK", out.superheat.value(in: .kelvinDelta)))
+    print(String(format: "Subcooling  : %.2f ΔK", out.subcooling.value(in: .kelvinDelta)))
+    print("Primary     : \(out.primaryState.rawValue)")
+    print("Findings    : \(out.findings.map(\.rawValue).joined(separator: ", "))")
+    return 0
+}
+
+private func runCondensation(tAmbStr: String, rhStr: String, tSurfStr: String) throws -> Int32 {
+    guard let tAmb = Double(tAmbStr), tAmb.isFinite,
+          let rh = Double(rhStr), rh.isFinite,
+          let tSurf = Double(tSurfStr), tSurf.isFinite else {
+        stderr("Error: invalid numeric arguments for condensation.")
+        return 1
+    }
+    let res = MoistureCondensationChecker().check(
+        input: MoistureCondensationInput(
+            mode: .fast,
+            ambientDryBulbTemp: try Temperature.celsius(tAmb),
+            ambientRelativeHumidity: try Percentage(percent: rh),
+            surfaceTemp: try Temperature.celsius(tSurf),
+            atmosphericReference: .standardSeaLevel
+        )
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+    print(String(format: "T_dew       : %.2f °C", out.dewPointTemp.value(in: .celsius)))
+    print(String(format: "T_surface   : %.2f °C", out.surfaceTemp.value(in: .celsius)))
+    print(String(format: "Margin      : %.2f ΔK", out.marginAboveDewPoint.value(in: .kelvinDelta)))
+    print("Condensing  : \(out.isCondensing)")
+    print("Frosting    : \(out.isFrosting)")
+    return 0
+}
+
 private func runDemoReport(dataDir: URL, outDirPath: String) throws -> Int32 {
     let outDir = URL(fileURLWithPath: outDirPath, isDirectory: true)
     try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
@@ -458,6 +537,25 @@ do {
             exit(1)
         }
         code = try runPsychro(dryBulbStr: args[1], rhStr: args[2])
+    case "sh-sc":
+        guard args.count >= 6 else {
+            stderr("Usage: RefrigerationCLI sh-sc <refrigerant> <P_suc_bar_a> <T_suc_C> <P_liq_bar_a> <T_liq_C>")
+            exit(1)
+        }
+        code = try runSHSC(
+            dataDir: dataDir,
+            refrigerantCode: args[1],
+            pSucStr: args[2],
+            tSucStr: args[3],
+            pLiqStr: args[4],
+            tLiqStr: args[5]
+        )
+    case "condensation":
+        guard args.count >= 4 else {
+            stderr("Usage: RefrigerationCLI condensation <T_amb_C> <RH_percent> <T_surf_C>")
+            exit(1)
+        }
+        code = try runCondensation(tAmbStr: args[1], rhStr: args[2], tSurfStr: args[3])
     case "size-pipe":
         guard args.count >= 5 else {
             stderr("Usage: RefrigerationCLI size-pipe <refrigerant> <suction|discharge|liquid> <T_sat_C> <mass_flow_kg_s>")
