@@ -109,20 +109,25 @@ public struct EngineeringDiagnosticsHubView: View {
                 EngineeringDivider(label: isRU ? "Диагностические утилиты" : "Field Advisors")
 
                 ForEach(Self.tools) { tool in
-                    VStack(alignment: .leading, spacing: 8) {
-                        EngineeringSectionHeader(
-                            title: isRU ? tool.titleRU : tool.titleEN,
-                            subtitle: "\(tool.estimatorType) • \(tool.standardRef)",
-                            systemImage: tool.systemImage,
-                            verificationLevel: tool.verificationLevel
-                        )
+                    NavigationLink {
+                        DiagnosticToolDetailView(tool: tool)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            EngineeringSectionHeader(
+                                title: isRU ? tool.titleRU : tool.titleEN,
+                                subtitle: "\(tool.estimatorType) • \(tool.standardRef)",
+                                systemImage: tool.systemImage,
+                                verificationLevel: tool.verificationLevel
+                            )
 
-                        Text(isRU ? tool.summaryRU : tool.summaryEN)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            Text(isRU ? tool.summaryRU : tool.summaryEN)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .engineeringCard()
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .engineeringCard()
+                    .buttonStyle(.plain)
                 }
             }
             .padding(AppTheme.cardPadding)
