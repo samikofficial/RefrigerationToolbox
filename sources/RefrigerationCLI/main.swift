@@ -35,6 +35,9 @@ private func printUsage() {
       RefrigerationCLI [--data-dir <path>] flash-gas <refrigerant> <P_cond_bar_a> <T_liq_C> <rho_kg_m3> <dP_fric_kPa> <rise_m>
       RefrigerationCLI [--data-dir <path>] oil-return <horizontal|vertical_riser> <m_dot_kg_s> <rho_kg_m3> <ID_mm> <v_min_m_s>
       RefrigerationCLI [--data-dir <path>] heat-recovery <m_dot_kg_s> <h_in_kJ_kg> <h_out_kJ_kg> <T_ref_in_C> <eff_pct> <T_w_in_C> <T_w_out_C> <cp_w_kJ_kgK>
+      RefrigerationCLI [--data-dir <path>] tariff <avg_kW> <duty_pct> <rate_rub_kwh> [days_per_year]
+      RefrigerationCLI [--data-dir <path>] defrost <electric|hotGas|offCycle> <power_kW> <cycles_per_day> <cycle_min> <drain_loss_fraction>
+      RefrigerationCLI [--data-dir <path>] pull-down <mass_kg> <cp_kJ_kgK> <T_init_C> <T_target_C> <Q_evap_kW> <Q_base_kW>
       RefrigerationCLI [--data-dir <path>] size-pipe <refrigerant> <suction|discharge|liquid> <T_sat_C> <mass_flow_kg_s>
       RefrigerationCLI [--data-dir <path>] catalog-stats
       RefrigerationCLI [--data-dir <path>] compare-scenarios [--out <dir>]
@@ -534,6 +537,124 @@ private func runHeatRecovery(
     return 0
 }
 
+private func runTariff(
+    avgKWStr: String,
+    dutyPctStr: String,
+    rateStr: String,
+    daysStr: String?
+) throws -> Int32 {
+    guard let avgKW = Double(avgKWStr), avgKW.isFinite,
+          let dutyPct = Double(dutyPctStr), dutyPct.isFinite,
+          let rate = Double(rateStr), rate.isFinite else {
+        stderr("Error: invalid numeric arguments for tariff.")
+        return 1
+    }
+    let days = daysStr.flatMap { Int($0) } ?? 365
+    let zone = TariffZoneSpec(
+        kind: .single,
+        label: "Single Zone (24 h)",
+        hoursPerDay: try TimeDuration.hours(24.0),
+        rate: try EnergyCostRate(perKWh: rate, currency: .rub)
+    )
+    let res = EnergyTariffEstimator().estimate(
+        input: EnergyTariffInput(
+            mode: .detailed,
+            scheme: .singleZone,
+            averageElectricalPower: try ElectricalPower.kW(avgKW),
+            dutyCycle: try Percentage(percent: dutyPct),
+            zones: [zone],
+            daysPerYear: days
+        )
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+    print(String(format: "DailyEnergy : %.2f kWh", out.totalDailyEnergy.value(in: .kilowattHour)))
+    print(String(format: "AnnualEnergy: %.1f kWh/yr", out.totalAnnualEnergy.value(in: .kilowattHour)))
+    print(String(format: "DailyCost   : %.2f %@", out.totalDailyCost.amount, out.currency.rawValue))
+    print(String(format: "AnnualCost  : %.2f %@", out.totalAnnualCost.amount, out.currency.rawValue))
+    return 0
+}
+
+private func runDefrost(
+    methodStr: String,
+    powerKWStr: String,
+    cyclesStr: String,
+    cycleMinStr: String,
+    drainLossStr: String
+) throws -> Int32 {
+    guard let method = DefrostMethodKind(rawValue: methodStr) else {
+        stderr("Error: invalid defrost method '\(methodStr)'. Use electric, hotGas, or offCycle.")
+        return 1
+    }
+    guard let powerKW = Double(powerKWStr), powerKW.isFinite,
+          let cycles = Int(cyclesStr),
+          let cycleMin = Double(cycleMinStr), cycleMin.isFinite,
+          let drainLoss = Double(drainLossStr), drainLoss.isFinite else {
+        stderr("Error: invalid numeric arguments for defrost.")
+        return 1
+    }
+    let res = DefrostEnergyEstimator().estimate(
+        input: DefrostEnergyInput(
+            mode: .detailed,
+            method: method,
+            defrostPower: try ElectricalPower.kW(powerKW),
+            cyclesPerDay: cycles,
+            cycleDuration: try TimeDuration(value: cycleMin, unit: .minute),
+            drainLossFraction: try DimensionlessRatio(rawRatio: drainLoss)
+        )
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+    print("Method      : \(out.method.rawValue)")
+    print(String(format: "TotalDur    : %.1f min/day", out.totalDailyDuration.value(in: .minute)))
+    print(String(format: "DailyEnergy : %.2f kWh/day", out.dailyElectricalEnergy.value(in: .kilowattHour)))
+    print(String(format: "AvgRoomLoad : %.3f kW", out.equivalentAverageCoolingLoad.value(in: .kilowatt)))
+    return 0
+}
+
+private func runPullDown(
+    massKgStr: String,
+    cpStr: String,
+    tInitStr: String,
+    tTargetStr: String,
+    qEvapStr: String,
+    qBaseStr: String
+) throws -> Int32 {
+    guard let massKg = Double(massKgStr), massKg.isFinite,
+          let cp = Double(cpStr), cp.isFinite,
+          let tInit = Double(tInitStr), tInit.isFinite,
+          let tTarget = Double(tTargetStr), tTarget.isFinite,
+          let qEvap = Double(qEvapStr), qEvap.isFinite,
+          let qBase = Double(qBaseStr), qBase.isFinite else {
+        stderr("Error: invalid numeric arguments for pull-down.")
+        return 1
+    }
+    let res = ColdRoomPullDownTimeEstimator().estimate(
+        input: ColdRoomPullDownInput(
+            mode: .detailed,
+            productMass: try Mass.kg(massKg),
+            productSpecificHeat: try SpecificHeatCapacity(value: cp, unit: .kilojoulePerKgK),
+            initialTemp: try Temperature.celsius(tInit),
+            targetTemp: try Temperature.celsius(tTarget),
+            evaporatorCapacity: try ThermalPower.kW(qEvap),
+            baseHeatLoad: try ThermalPower.kW(qBase)
+        )
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+    print(String(format: "NetCooling  : %.2f kW", out.netCoolingPower.value(in: .kilowatt)))
+    print(String(format: "SpecEnergy  : %.2f kJ/kg", out.specificSensibleEnergy.value(in: .kilojoulePerKg)))
+    print(String(format: "TempDrop    : %.2f ΔK", out.temperatureDrop.value(in: .kelvinDelta)))
+    print(String(format: "Duration    : %.2f h", out.pullDownDuration.value(in: .hour)))
+    return 0
+}
+
 private func runDemoReport(dataDir: URL, outDirPath: String) throws -> Int32 {
     let outDir = URL(fileURLWithPath: outDirPath, isDirectory: true)
     try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
@@ -733,6 +854,42 @@ do {
             tWInStr: args[6],
             tWOutStr: args[7],
             cpWStr: args[8]
+        )
+    case "tariff":
+        guard args.count >= 4 else {
+            stderr("Usage: RefrigerationCLI tariff <avg_kW> <duty_pct> <rate_rub_kwh> [days_per_year]")
+            exit(1)
+        }
+        code = try runTariff(
+            avgKWStr: args[1],
+            dutyPctStr: args[2],
+            rateStr: args[3],
+            daysStr: args.count >= 5 ? args[4] : nil
+        )
+    case "defrost":
+        guard args.count >= 6 else {
+            stderr("Usage: RefrigerationCLI defrost <electric|hotGas|offCycle> <power_kW> <cycles_per_day> <cycle_min> <drain_loss_fraction>")
+            exit(1)
+        }
+        code = try runDefrost(
+            methodStr: args[1],
+            powerKWStr: args[2],
+            cyclesStr: args[3],
+            cycleMinStr: args[4],
+            drainLossStr: args[5]
+        )
+    case "pull-down":
+        guard args.count >= 7 else {
+            stderr("Usage: RefrigerationCLI pull-down <mass_kg> <cp_kJ_kgK> <T_init_C> <T_target_C> <Q_evap_kW> <Q_base_kW>")
+            exit(1)
+        }
+        code = try runPullDown(
+            massKgStr: args[1],
+            cpStr: args[2],
+            tInitStr: args[3],
+            tTargetStr: args[4],
+            qEvapStr: args[5],
+            qBaseStr: args[6]
         )
     case "size-pipe":
         guard args.count >= 5 else {
