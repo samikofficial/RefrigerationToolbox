@@ -12,7 +12,7 @@
 - **`PRAGMA integrity_check`:** `ok`
 - **`PRAGMA foreign_key_check`:** `0 errors`
 - **PDF Originals Hashed (`sources/manifest.json`):** `4`
-- **Swift Test Files (`Tests/`):** `36`
+- **Swift Test Files (`Tests/`):** `59`
 
 | SQLite Table | Row Count |
 |---|---|
@@ -93,15 +93,37 @@
 - `Tests/CalculationCoreTests/CalculationCorePhase3Tests.swift`
 - `Tests/CalculationCoreTests/CalculationCorePhase4Tests.swift`
 - `Tests/CalculationCoreTests/CalculationCoreTests.swift`
+- `Tests/CalculationCoreTests/ColdRoomPullDownTimeEstimatorTests.swift`
+- `Tests/CalculationCoreTests/CompressorPowerDeratingEstimatorTests.swift`
+- `Tests/CalculationCoreTests/CondenserFoulingImpactEstimatorTests.swift`
+- `Tests/CalculationCoreTests/CoolingLoadDiversityEstimatorTests.swift`
+- `Tests/CalculationCoreTests/CoolingTowerApproachEstimatorTests.swift`
+- `Tests/CalculationCoreTests/CoolingWaterBlowdownEstimatorTests.swift`
+- `Tests/CalculationCoreTests/DefrostEnergyEstimatorTests.swift`
 - `Tests/CalculationCoreTests/EndToEndPlantIntegrationTests.swift`
+- `Tests/CalculationCoreTests/EnergyTariffEstimatorTests.swift`
 - `Tests/CalculationCoreTests/EngineeringInvariantStressTests.swift`
+- `Tests/CalculationCoreTests/EvaporatorSuperheatValveSizingEstimatorTests.swift`
+- `Tests/CalculationCoreTests/HeatRecoveryEstimatorTests.swift`
+- `Tests/CalculationCoreTests/InsulationThicknessEstimatorTests.swift`
+- `Tests/CalculationCoreTests/LiquidLineFlashGasCheckerTests.swift`
 - `Tests/CalculationCoreTests/M03BitzerRealGridTests.swift`
 - `Tests/CalculationCoreTests/M13BitzerElectricalAdapterTests.swift`
+- `Tests/CalculationCoreTests/MoistureCondensationCheckerTests.swift`
+- `Tests/CalculationCoreTests/OilReturnVelocityCheckerTests.swift`
 - `Tests/CalculationCoreTests/PerformanceAndDeterminismTests.swift`
+- `Tests/CalculationCoreTests/PipeHeatGainEstimatorTests.swift`
 - `Tests/CalculationCoreTests/PipeSizingAdvisorTests.swift`
 - `Tests/CalculationCoreTests/PlantScenarioComparatorTests.swift`
 - `Tests/CalculationCoreTests/PlantWorkflowOrchestratorTests.swift`
+- `Tests/CalculationCoreTests/PressureReliefValveSizingEstimatorTests.swift`
 - `Tests/CalculationCoreTests/PsychrometricsCalculatorTests.swift`
+- `Tests/CalculationCoreTests/PumpHydraulicPowerEstimatorTests.swift`
+- `Tests/CalculationCoreTests/RefrigerantChargeEstimatorTests.swift`
+- `Tests/CalculationCoreTests/SubcoolerEffectivenessEstimatorTests.swift`
+- `Tests/CalculationCoreTests/SuperheatSubcoolingAdvisorTests.swift`
+- `Tests/CalculationCoreTests/ThermalExpansionVolumeEstimatorTests.swift`
+- `Tests/CalculationCoreTests/VentilationCoolingLoadEstimatorTests.swift`
 - `Tests/CanonicalCodingTests/CanonicalCodingTests.swift`
 - `Tests/CatalogUpdateTests/CatalogManifestLiveValidationTests.swift`
 - `Tests/CatalogUpdateTests/CatalogUpdateTests.swift`
@@ -115,6 +137,7 @@
 - `Tests/EquipmentDatabaseTests/VerifiedCatalogLoaderTests.swift`
 - `Tests/ProjectStoreTests/ProjectArchiveCodecTests.swift`
 - `Tests/ProjectStoreTests/ProjectStoreTests.swift`
+- `Tests/ReportEngineTests/DiagnosticsReportAdaptersTests.swift`
 - `Tests/ReportEngineTests/ModuleReportAdaptersTests.swift`
 - `Tests/ReportEngineTests/PHDiagramSVGExporterTests.swift`
 - `Tests/ReportEngineTests/ReportEngineTests.swift`

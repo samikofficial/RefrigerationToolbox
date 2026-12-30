@@ -1,4 +1,5 @@
 import CalculationCore
+import CanonicalCoding
 import CoreUnits
 import Foundation
 import ReportEngine
@@ -262,5 +263,103 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         let secBadPRV = try DiagnosticsReportAdapters.adaptPressureReliefValveSizing(badPRV, runId: "r-prv-bad")
         XCTAssertEqual(secBadPRV.status, .blocked)
         XCTAssertTrue(secBadPRV.typedResults.isEmpty)
+    }
+
+    func testExportsDiagnosticsReportToHTMLAndCSV() throws {
+        let tariff = EnergyTariffEstimator().estimate(
+            input: EnergyTariffInput(
+                scheme: .singleZone,
+                averageElectricalPower: try ElectricalPower.kW(5.0),
+                zones: [
+                    TariffZoneSpec(
+                        kind: .single,
+                        label: "Flat",
+                        hoursPerDay: try TimeDuration(value: 24.0, unit: .hour),
+                        rate: try EnergyCostRate(perKWh: 6.0, currency: .rub)
+                    )
+                ]
+            )
+        )
+        let defrost = DefrostEnergyEstimator().estimate(
+            input: DefrostEnergyInput(
+                method: .electric,
+                defrostPower: try ElectricalPower.kW(4.0),
+                cyclesPerDay: 4,
+                cycleDuration: try TimeDuration(value: 30.0, unit: .minute),
+                drainLossFraction: try DimensionlessRatio(rawRatio: 0.2)
+            )
+        )
+        let charge = RefrigerantChargeEstimator().estimate(
+            input: RefrigerantChargeEstimateInput(
+                refrigerant: .R448A,
+                components: [
+                    ChargeComponentInput(
+                        kind: .receiver,
+                        label: "Receiver",
+                        internalVolume: try Volume(value: 8.0, unit: .liter),
+                        refrigerantDensity: try Density(value: 950.0, unit: .kgPerCubicMeter),
+                        fillFraction: try DimensionlessRatio(rawRatio: 0.5)
+                    )
+                ]
+            )
+        )
+
+        let secTariff = try DiagnosticsReportAdapters.adaptEnergyTariff(tariff, runId: "exp-tariff")
+        let secDefrost = try DiagnosticsReportAdapters.adaptDefrostEnergy(defrost, runId: "exp-defrost")
+        let secCharge = try DiagnosticsReportAdapters.adaptRefrigerantCharge(charge, runId: "exp-charge")
+
+        let bom = [
+            M10BOMItem(
+                lineNumber: 1,
+                moduleId: .m08,
+                category: .vessel,
+                name: "Liquid Receiver 8 L",
+                manufacturerOrStandard: "EN 378-1",
+                modelOrSizingSpec: "LR-8",
+                quantity: .count(1),
+                hasCatalogPartNumber: false,
+                sourceId: "en-378-1-charge-mass-balance"
+            )
+        ]
+
+        let bundle = ReportSourceBundle(
+            projectId: "diag-export-test",
+            projectName: "Diagnostics Integration Report",
+            generatedAtISO: CanonicalTimestamp.format(Date(timeIntervalSince1970: 1_766_440_000)),
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            catalog: ReportCatalogIdentity(
+                catalogVersion: "v1.0-test",
+                catalogSHA256: String(repeating: "a", count: 64),
+                channel: "dev"
+            ),
+            requestedKind: .draft,
+            language: .en,
+            sections: [secTariff, secDefrost, secCharge],
+            missingModules: [.m01, .m03, .m04, .m05, .m06, .m07, .m10],
+            billOfMaterials: bom,
+            additionalSources: [
+                ReportSourceEntry(
+                    citation: SourceCitation(
+                        sourceId: "en-378-1-charge-mass-balance",
+                        documentCode: "EN 378-1",
+                        version: "v1"
+                    )
+                )
+            ]
+        )
+
+        let doc = try ReportDocumentBuilder.build(from: bundle)
+        let htmlData = try HTMLReportExporter.export(doc)
+        let html = try XCTUnwrap(String(data: htmlData, encoding: .utf8))
+        XCTAssertFalse(html.isEmpty)
+        XCTAssertFalse(html.contains("NaN"))
+        XCTAssertFalse(html.lowercased().contains("<script"))
+        XCTAssertTrue(html.contains("Diagnostics Integration Report"))
+
+        let csvData = try CSVBOMExporter.export(items: doc.billOfMaterials, dialect: .rfc4180)
+        let csv = try XCTUnwrap(String(data: csvData, encoding: .utf8))
+        XCTAssertTrue(csv.contains("Liquid Receiver 8 L"))
+        XCTAssertGreaterThanOrEqual(csv.split(whereSeparator: \.isNewline).count, 2)
     }
 }
