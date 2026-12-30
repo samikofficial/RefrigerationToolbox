@@ -92,8 +92,8 @@ public struct EngineeringDiagnosticsHubView: View {
                     unit: isRU ? "инструм." : "tools",
                     status: .valid,
                     subtitle: isRU
-                        ? "Все расчётные модули работают локально в CalculationCore."
-                        : "All estimators execute locally inside CalculationCore.",
+                        ? "Все 5 интерактивных калькуляторов работают локально в CalculationCore."
+                        : "All 5 interactive calculators execute locally inside CalculationCore.",
                     isRU: isRU
                 )
 
