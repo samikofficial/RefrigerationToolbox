@@ -149,6 +149,73 @@ public enum DiagnosticsReportAdapters {
         return try makeSection(result, moduleId: .m05, sectionId: sectionId, title: title, runId: runId, rows: rows)
     }
 
+    public static func adaptCompressorPowerDerating(
+        _ result: CalculationResult<CompressorPowerDeratingOutput>,
+        sectionId: String = "sec-diag-power-derating",
+        title: String = "Diagnostics — Compressor VFD & Altitude Derating",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "frequency_ratio", label: "Frequency Ratio", typedValue: .ratio(out.frequencyRatio)))
+            rows.append(.init(key: "scaled_power", label: "Frequency-Scaled Power", typedValue: .electricalPower(out.frequencyScaledPower)))
+            rows.append(.init(key: "site_pressure", label: "Site Atmospheric Pressure", typedValue: .pressure(.absolute(out.siteAtmosphericPressure))))
+            rows.append(.init(key: "air_density_ratio", label: "Air Density Ratio", typedValue: .ratio(out.airDensityRatio)))
+            rows.append(.init(key: "derating_factor", label: "Cooling Derating Factor", typedValue: .ratio(out.altitudeCoolingDeratingFactor)))
+            rows.append(.init(key: "derated_limit", label: "Derated Motor Power Limit", typedValue: .electricalPower(out.deratedMotorPowerLimit)))
+            rows.append(.init(key: "within_limit", label: "Within Derated Limit", typedValue: .text(out.isWithinDeratedMotorLimit ? "true" : "false")))
+        }
+        return try makeSection(result, moduleId: .m03, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptCoolingTowerApproach(
+        _ result: CalculationResult<CoolingTowerOutput>,
+        sectionId: String = "sec-diag-cooling-tower",
+        title: String = "Diagnostics — Cooling Tower Range & Approach",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "t_wet_bulb", label: "Ambient Wet-Bulb Temp", typedValue: .temperature(out.ambientWetBulbTemp)))
+            rows.append(.init(key: "range", label: "Cooling Range", typedValue: .temperatureDelta(out.coolingRange)))
+            rows.append(.init(key: "approach", label: "Approach to Wet-Bulb", typedValue: .temperatureDelta(out.approach)))
+            rows.append(.init(key: "heat_rejection", label: "Heat Rejection", typedValue: .thermalPower(out.heatRejection)))
+        }
+        return try makeSection(result, moduleId: .m04, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptColdRoomPullDownTime(
+        _ result: CalculationResult<ColdRoomPullDownOutput>,
+        sectionId: String = "sec-diag-pulldown",
+        title: String = "Diagnostics — Cold-Room Product Pull-Down Time",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "net_cooling_power", label: "Net Cooling Power", typedValue: .thermalPower(out.netCoolingPower)))
+            rows.append(.init(key: "specific_energy", label: "Specific Sensible Energy", typedValue: .enthalpy(out.specificSensibleEnergy)))
+            rows.append(.init(key: "temp_drop", label: "Temperature Drop", typedValue: .temperatureDelta(out.temperatureDrop)))
+            rows.append(.init(key: "pulldown_duration", label: "Pull-Down Duration", typedValue: .timeDuration(out.pullDownDuration)))
+        }
+        return try makeSection(result, moduleId: .m02, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptPressureReliefValveSizing(
+        _ result: CalculationResult<PressureReliefValveSizingOutput>,
+        sectionId: String = "sec-diag-prv-sizing",
+        title: String = "Diagnostics — PRV Discharge Capacity (EN 13136 / ASHRAE 15)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "refrigerant", label: "Refrigerant", typedValue: .text(out.refrigerant.rawValue)))
+            rows.append(.init(key: "area_dl", label: "Projected Area (D × L)", typedValue: .area(out.projectedAreaDL)))
+            rows.append(.init(key: "ext_cyl_area", label: "External Cylindrical Area", typedValue: .area(out.externalCylindricalArea)))
+            rows.append(.init(key: "min_mass_flow", label: "Minimum Required Mass Flow", typedValue: .massFlow(out.minimumRequiredMassFlow)))
+        }
+        return try makeSection(result, moduleId: .m06, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
     // MARK: - Shared Helper
 
     private static func makeSection<Output: Sendable & Hashable & Codable>(

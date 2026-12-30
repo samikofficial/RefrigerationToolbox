@@ -186,4 +186,81 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         XCTAssertEqual(secBadOil.status, .blocked)
         XCTAssertTrue(secBadOil.typedResults.isEmpty)
     }
+
+    func testAdaptsDeratingCoolingTowerPullDownAndPRV() throws {
+        let derate = CompressorPowerDeratingEstimator().estimate(
+            input: CompressorPowerDeratingInput(
+                mode: .detailed,
+                nominalPower: try ElectricalPower.kW(10.0),
+                nominalFrequency: try Frequency(value: 50.0, unit: .hertz),
+                actualFrequency: try Frequency(value: 45.0, unit: .hertz),
+                minAllowedFrequency: try Frequency(value: 25.0, unit: .hertz),
+                maxAllowedFrequency: try Frequency(value: 60.0, unit: .hertz),
+                siteAltitude: try Length(value: 500.0, unit: .meter),
+                ambientTemp: try Temperature.celsius(25.0)
+            )
+        )
+        let secDerate = try DiagnosticsReportAdapters.adaptCompressorPowerDerating(derate, runId: "r-derate")
+        XCTAssertNotEqual(secDerate.status, .blocked)
+        XCTAssertEqual(secDerate.typedResults.count, 7)
+        XCTAssertTrue(secDerate.trace.sources.contains { $0.sourceId == "iso-2533-iec-60034-1-derating" })
+
+        let ct = CoolingTowerApproachEstimator().estimate(
+            input: CoolingTowerInput(
+                mode: .detailed,
+                ambientDryBulbTemp: try Temperature.celsius(30.0),
+                ambientRelativeHumidity: try Percentage(percent: 50.0),
+                waterInletTemp: try Temperature.celsius(35.0),
+                waterOutletTemp: try Temperature.celsius(29.0),
+                waterMassFlow: try MassFlow(value: 2.0, unit: .kgPerSecond),
+                waterSpecificHeat: try SpecificHeatCapacity(value: 4.186, unit: .kilojoulePerKgK)
+            )
+        )
+        let secCT = try DiagnosticsReportAdapters.adaptCoolingTowerApproach(ct, runId: "r-ct")
+        XCTAssertNotEqual(secCT.status, .blocked)
+        XCTAssertEqual(secCT.typedResults.count, 4)
+        XCTAssertTrue(secCT.trace.sources.contains { $0.sourceId == "ashrae-cooling-tower-ch40" })
+
+        let pd = ColdRoomPullDownTimeEstimator().estimate(
+            input: ColdRoomPullDownInput(
+                mode: .detailed,
+                productMass: try Mass(value: 1000.0, unit: .kilogram),
+                productSpecificHeat: try SpecificHeatCapacity(value: 3.5, unit: .kilojoulePerKgK),
+                initialTemp: try Temperature.celsius(12.0),
+                targetTemp: try Temperature.celsius(2.0),
+                evaporatorCapacity: try ThermalPower.kW(15.0),
+                baseHeatLoad: try ThermalPower.kW(5.0)
+            )
+        )
+        let secPD = try DiagnosticsReportAdapters.adaptColdRoomPullDownTime(pd, runId: "r-pd")
+        XCTAssertEqual(secPD.status, .valid)
+        XCTAssertEqual(secPD.typedResults.count, 4)
+        XCTAssertTrue(secPD.trace.sources.contains { $0.sourceId == "ashrae-refrigeration-ch24-pulldown" })
+
+        let prv = PressureReliefValveSizingEstimator().estimate(
+            input: PressureReliefValveSizingInput(
+                mode: .detailed,
+                refrigerant: .R448A,
+                vesselDiameter: try Length(value: 0.4, unit: .meter),
+                vesselLength: try Length(value: 1.5, unit: .meter),
+                dischargeFactor: try PRVDischargeFactor(kgPerSM2: 0.05)
+            )
+        )
+        let secPRV = try DiagnosticsReportAdapters.adaptPressureReliefValveSizing(prv, runId: "r-prv")
+        XCTAssertEqual(secPRV.status, .valid)
+        XCTAssertEqual(secPRV.typedResults.count, 4)
+        XCTAssertTrue(secPRV.trace.sources.contains { $0.sourceId == "en-13136-ashrae-15-prv" })
+
+        let badPRV = PressureReliefValveSizingEstimator().estimate(
+            input: PressureReliefValveSizingInput(
+                refrigerant: .R448A,
+                vesselDiameter: try Length(value: 0.0, unit: .meter),
+                vesselLength: try Length(value: 1.5, unit: .meter),
+                dischargeFactor: try PRVDischargeFactor(kgPerSM2: 0.05)
+            )
+        )
+        let secBadPRV = try DiagnosticsReportAdapters.adaptPressureReliefValveSizing(badPRV, runId: "r-prv-bad")
+        XCTAssertEqual(secBadPRV.status, .blocked)
+        XCTAssertTrue(secBadPRV.typedResults.isEmpty)
+    }
 }
