@@ -81,6 +81,10 @@ public final class ScenarioComparisonViewModel {
         return value
     }
 
+    private struct SnapshotBlockersError: Error {
+        let warnings: [CalculationWarning]
+    }
+
     private nonisolated static func buildSnapshot(
         id: String,
         refrigerant: Refrigerant,
@@ -97,7 +101,7 @@ public final class ScenarioComparisonViewModel {
         tempReference: TemperatureReference,
         atm: AtmosphericReference,
         thermo: any ThermoProvider
-    ) -> Result<PlantScenarioSnapshot, [CalculationWarning]> {
+    ) -> Result<PlantScenarioSnapshot, SnapshotBlockersError> {
         let input = M01CycleInput(
             mode: .fast,
             refrigerant: refrigerant,
@@ -112,20 +116,20 @@ public final class ScenarioComparisonViewModel {
         )
         let cycleResult = M01CycleCalculator.calculate(input: input, thermo: thermo)
         guard cycleResult.status != .blocked, let output = cycleResult.output else {
-            return .failure(cycleResult.blockers.isEmpty
+            return .failure(SnapshotBlockersError(warnings: cycleResult.blockers.isEmpty
                 ? [CalculationWarning(severity: .blocker, code: "M01_BLOCKED", message: "M01 cycle calculation blocked for \(refrigerant.rawValue).", affectedParameter: id)]
-                : cycleResult.blockers)
+                : cycleResult.blockers))
         }
 
         guard let pEl = output.electricalPowerInput, let cop = output.copEffective else {
-            return .failure([
+            return .failure(SnapshotBlockersError(warnings: [
                 CalculationWarning(
                     severity: .blocker,
                     code: "M01_MISSING_ELECTRICAL_POWER",
                     message: "Missing electrical power or effective COP from M01 for \(refrigerant.rawValue).",
                     affectedParameter: id
                 )
-            ])
+            ]))
         }
 
         let annualKWhValue = pEl.value(in: .kilowatt) * annualHours.value(in: .hour)
@@ -133,14 +137,14 @@ public final class ScenarioComparisonViewModel {
         guard let annualEnergy = try? ElectricalEnergy.kWh(annualKWhValue),
               let annualCost = try? CurrencyAmount(amount: annualCostValue, currency: .rub),
               let capex = try? CurrencyAmount(amount: capexRUB, currency: .rub) else {
-            return .failure([
+            return .failure(SnapshotBlockersError(warnings: [
                 CalculationWarning(
                     severity: .blocker,
                     code: "SCENARIO_NUMERICAL_ERROR",
                     message: "Non-finite energy or currency value for \(refrigerant.rawValue).",
                     affectedParameter: id
                 )
-            ])
+            ]))
         }
 
         return .success(
@@ -239,8 +243,8 @@ public final class ScenarioComparisonViewModel {
                 )
 
                 guard case .success(let baseSnap) = baseRes else {
-                    if case .failure(let issues) = baseRes {
-                        return RunOutcome(baseline: nil, comparison: nil, blockers: issues)
+                    if case .failure(let err) = baseRes {
+                        return RunOutcome(baseline: nil, comparison: nil, blockers: err.warnings)
                     }
                     return RunOutcome(baseline: nil, comparison: nil, blockers: [])
                 }
@@ -270,8 +274,8 @@ public final class ScenarioComparisonViewModel {
                     switch altRes {
                     case .success(let snap):
                         altSnaps.append(snap)
-                    case .failure(let issues):
-                        collectedBlockers.append(contentsOf: issues)
+                    case .failure(let err):
+                        collectedBlockers.append(contentsOf: err.warnings)
                     }
                 }
 

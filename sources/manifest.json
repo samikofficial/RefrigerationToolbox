@@ -82,6 +82,24 @@
                         "relativePath":  "sources\\originals\\297994123.pdf",
                         "sha256":  "47956ee2ca10e6550418a46889af4ea01c766e9b1ad5796231af829f4efefcf9",
                         "notes":  "Official BITZER PDF from bitzer.de/shared_media/html/kw-210/Resources/pdf/297994123.pdf"
+                    },
+                    {
+                        "id":  "copeland-scroll-zb-alfaco",
+                        "title":  "Copeland Scroll ZB Series Technical Catalogue (6 pp.)",
+                        "version":  "ZB-catalog",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\copeland_4mf-4mk-alfaco1.pdf",
+                        "sha256":  "6a744ccf58a8f9859029640cbb96f70dc09b6b949c75b758e31b13cd1c6e654c",
+                        "notes":  "Official Copeland/Emerson PDF via alfaco.cz"
+                    },
+                    {
+                        "id":  "copeland-stream-4mf-4mk-alfaco",
+                        "title":  "Copeland Stream Semi-Hermetic Technical Datasheet (5 pp.)",
+                        "version":  "Stream-4M",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\copeland_4mf-4mk-alfaco2.pdf",
+                        "sha256":  "6263ee67c2ff68054c4c458b89d7d26a29d462290eef94278dbca33f8be82be0",
+                        "notes":  "Official Copeland/Emerson PDF via alfaco.cz"
                     }
                 ]
 }
