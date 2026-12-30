@@ -37,6 +37,51 @@
                         "relativePath":  "sources\\originals\\kp-101-2-rus.pdf",
                         "sha256":  "dc5458dc456ff5d29fa0e7f08129f947c0f42d326afbef5e65243487f7e40b20",
                         "notes":  "Official BITZER Russian PDF from bitzer_backup/pdf_docs"
+                    },
+                    {
+                        "id":  "bitzer-a-501-22-en",
+                        "title":  "BITZER Refrigerant Report 22 Compact (A-501-22 EN)",
+                        "version":  "A-501-22",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\1348464779__en.pdf",
+                        "sha256":  "dca5754cc3e7e292b7be0c11b1585a405f0cc0dce879ad8bff3405b6cf12d2da",
+                        "notes":  "Official BITZER PDF from bitzer.de/shared_media/html/a-500-501/Resources/pdf/1348464779__en.pdf"
+                    },
+                    {
+                        "id":  "bitzer-kt-100-3",
+                        "title":  "BITZER Capacity Control for Reciprocating Compressors (KT-100-3)",
+                        "version":  "KT-100-3",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\kt-100-3.pdf",
+                        "sha256":  "44bd6b9a463059bddb711c8de31854fc1688a56a58c6b7ed77a596fdb20cd577",
+                        "notes":  "Official BITZER PDF from bitzer.de/shared_media/documentation/kt-100-3.pdf"
+                    },
+                    {
+                        "id":  "bitzer-kt-130-2",
+                        "title":  "BITZER CIC System Electronic Refrigerant Injection (KT-130-2)",
+                        "version":  "KT-130-2",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\kt-130-2.pdf",
+                        "sha256":  "e5a9c1ae3568969b77e37f22676c727259277aed9286cd062d6fcdc19b7d917d",
+                        "notes":  "Official BITZER PDF from bitzer.de/shared_media/documentation/kt-130-2.pdf"
+                    },
+                    {
+                        "id":  "bitzer-ct-110-3",
+                        "title":  "BITZER Protection and Monitoring Device for CS and HS Screw Compressors (CT-110-3)",
+                        "version":  "CT-110-3",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\ct-110-3.pdf",
+                        "sha256":  "01c135a7b6b4d5a86a09274a8209e1f0f5ae8dfcfce8784c4c6c4ee7cd55260e",
+                        "notes":  "Official BITZER PDF from bitzer.de/shared_media/documentation/ct-110-3.pdf"
+                    },
+                    {
+                        "id":  "bitzer-kw-210-2",
+                        "title":  "BITZER F1 Frequency Inverter Replacement Guide (KW-210-2)",
+                        "version":  "KW-210-2",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\297994123.pdf",
+                        "sha256":  "47956ee2ca10e6550418a46889af4ea01c766e9b1ad5796231af829f4efefcf9",
+                        "notes":  "Official BITZER PDF from bitzer.de/shared_media/html/kw-210/Resources/pdf/297994123.pdf"
                     }
                 ]
 }

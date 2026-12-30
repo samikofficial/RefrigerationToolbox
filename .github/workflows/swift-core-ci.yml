@@ -7,7 +7,7 @@ on:
     branches: [master, main]
 
 jobs:
-  swift-test-and-catalog:
+  swift-test:
     runs-on: ubuntu-latest
     container: swift:6.0
 
@@ -17,6 +17,13 @@ jobs:
 
       - name: Run Swift package test suite
         run: swift test
+
+  catalog-and-preflight:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Run release preflight check
         run: python3 scripts/preflight_release_check.py
