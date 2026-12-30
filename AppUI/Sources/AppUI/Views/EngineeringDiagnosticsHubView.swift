@@ -97,22 +97,25 @@ public struct EngineeringDiagnosticsHubView: View {
                     isRU: isRU
                 )
 
+                EngineeringBannerView(
+                    status: .warning,
+                    title: isRU ? "Статус верификации: CANDIDATE" : "Verification Status: CANDIDATE",
+                    message: isRU
+                        ? "Инструменты доступны в ядре CalculationCore и ожидают независимой эталонной приёмки (AGENTS.md §2.9)."
+                        : "Advisors execute locally in CalculationCore and await independent reference sign-off (AGENTS.md §2.9).",
+                    isRU: isRU
+                )
+
+                EngineeringDivider(label: isRU ? "Диагностические утилиты" : "Field Advisors")
+
                 ForEach(Self.tools) { tool in
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: tool.systemImage)
-                                .font(.title3)
-                                .foregroundStyle(AppTheme.accent)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(isRU ? tool.titleRU : tool.titleEN)
-                                    .font(.subheadline.weight(.semibold))
-                                Text("\(tool.estimatorType) • \(tool.standardRef)")
-                                    .font(AppTheme.metricCompactFont)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 4)
-                            VerificationBadge(level: tool.verificationLevel)
-                        }
+                        EngineeringSectionHeader(
+                            title: isRU ? tool.titleRU : tool.titleEN,
+                            subtitle: "\(tool.estimatorType) • \(tool.standardRef)",
+                            systemImage: tool.systemImage,
+                            verificationLevel: tool.verificationLevel
+                        )
 
                         Text(isRU ? tool.summaryRU : tool.summaryEN)
                             .font(.caption)

@@ -167,6 +167,15 @@ public struct TenModulesDashboardView: View {
                         )
                         .font(.subheadline.weight(.medium))
                     }
+                    NavigationLink {
+                        EngineeringDiagnosticsHubView()
+                    } label: {
+                        Label(
+                            isRU ? "Диагностика и утилиты (CalculationCore)" : "Diagnostics & Field Advisors",
+                            systemImage: "stethoscope"
+                        )
+                        .font(.subheadline.weight(.medium))
+                    }
                 }
 
                 Section(isRU ? "10 инженерных разделов" : "10 Engineering Modules") {
