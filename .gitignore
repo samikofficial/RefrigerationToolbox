@@ -25,3 +25,7 @@ research/rea/raw/
 *.key
 *.p8
 *.p12
+
+# Graphify local knowledge graph artifacts
+graphify-out/
+sources/graphify-out/
