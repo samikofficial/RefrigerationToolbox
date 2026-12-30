@@ -185,9 +185,9 @@ public enum PDFReportRenderer {
                             drawLine("• \(row.upstreamPort) (\(row.upstreamRunId)) → \(row.downstreamPort): \(row.valueDisplay)", font: .systemFont(ofSize: 9, weight: .regular), indent: 10, spacingAfter: 2)
                         }
                     case .chart(let chart):
-                        drawLine("[Chart: \(chart.title) — \(chart.points.count) points]", font: .systemFont(ofSize: 9, weight: .italic), color: .secondaryLabel, indent: 10, spacingAfter: 3)
+                        drawLine("[Chart: \(chart.title) — \(chart.points.count) points]", font: .italicSystemFont(ofSize: 9), color: .secondaryLabel, indent: 10, spacingAfter: 3)
                     case .missingSection(let moduleId, let reason):
-                        drawLine("[\(moduleId.rawValue) \(isRU ? "ПРОПУЩЕН" : "OMITTED")]: \(reason)", font: .systemFont(ofSize: 9, weight: .italic), color: .secondaryLabel, indent: 10, spacingAfter: 3)
+                        drawLine("[\(moduleId.rawValue) \(isRU ? "ПРОПУЩЕН" : "OMITTED")]: \(reason)", font: .italicSystemFont(ofSize: 9), color: .secondaryLabel, indent: 10, spacingAfter: 3)
                     }
                 }
                 drawDivider()
