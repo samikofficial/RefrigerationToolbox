@@ -32,6 +32,9 @@ private func printUsage() {
       RefrigerationCLI [--data-dir <path>] psychro <T_dry_C> <RH_percent>
       RefrigerationCLI [--data-dir <path>] sh-sc <refrigerant> <P_suc_bar_a> <T_suc_C> <P_liq_bar_a> <T_liq_C>
       RefrigerationCLI [--data-dir <path>] condensation <T_amb_C> <RH_percent> <T_surf_C>
+      RefrigerationCLI [--data-dir <path>] flash-gas <refrigerant> <P_cond_bar_a> <T_liq_C> <rho_kg_m3> <dP_fric_kPa> <rise_m>
+      RefrigerationCLI [--data-dir <path>] oil-return <horizontal|vertical_riser> <m_dot_kg_s> <rho_kg_m3> <ID_mm> <v_min_m_s>
+      RefrigerationCLI [--data-dir <path>] heat-recovery <m_dot_kg_s> <h_in_kJ_kg> <h_out_kJ_kg> <T_ref_in_C> <eff_pct> <T_w_in_C> <T_w_out_C> <cp_w_kJ_kgK>
       RefrigerationCLI [--data-dir <path>] size-pipe <refrigerant> <suction|discharge|liquid> <T_sat_C> <mass_flow_kg_s>
       RefrigerationCLI [--data-dir <path>] catalog-stats
       RefrigerationCLI [--data-dir <path>] compare-scenarios [--out <dir>]
@@ -397,6 +400,140 @@ private func runCondensation(tAmbStr: String, rhStr: String, tSurfStr: String) t
     return 0
 }
 
+private func runFlashGas(
+    dataDir: URL,
+    refrigerantCode: String,
+    pCondStr: String,
+    tLiqStr: String,
+    rhoStr: String,
+    dpFricStr: String,
+    riseStr: String
+) throws -> Int32 {
+    guard let ref = Refrigerant(rawValue: refrigerantCode) else {
+        let supported = Refrigerant.allCases.map(\.rawValue).joined(separator: ", ")
+        stderr("Error: unsupported refrigerant '\(refrigerantCode)'. Supported: \(supported)")
+        return 1
+    }
+    guard let pCond = Double(pCondStr), pCond.isFinite,
+          let tLiq = Double(tLiqStr), tLiq.isFinite,
+          let rho = Double(rhoStr), rho.isFinite,
+          let dpFric = Double(dpFricStr), dpFric.isFinite,
+          let rise = Double(riseStr), rise.isFinite else {
+        stderr("Error: invalid numeric arguments for flash-gas.")
+        return 1
+    }
+    let thermo = try TabulatedCoolPropBackend(
+        fileURL: dataDir.appendingPathComponent("thermo_saturation_tables_v1.json")
+    )
+    let res = LiquidLineFlashGasChecker().check(
+        input: LiquidLineFlashGasInput(
+            mode: .detailed,
+            refrigerant: ref,
+            condenserOutletPressure: try AbsolutePressure(value: pCond, unit: .bar),
+            liquidTempAtValve: try Temperature.celsius(tLiq),
+            liquidDensity: try Density(value: rho, unit: .kgPerCubicMeter),
+            frictionPressureDrop: try PressureDelta(value: dpFric, unit: .kilopascal),
+            verticalRise: try Length(value: rise, unit: .meter),
+            atmosphericReference: .standardSeaLevel
+        ),
+        thermo: thermo
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+    print("Refrigerant : \(ref.rawValue) (backend: \(thermo.backendIdentifier))")
+    print(String(format: "dP_static   : %.2f kPa", out.staticHeadPressureDrop.value(in: .kilopascal)))
+    print(String(format: "P_valve     : %.3f bar(a)", out.valveInletPressure.value(in: .bar)))
+    print(String(format: "T_bubble    : %.2f °C", out.bubbleTempAtValve.value(in: .celsius)))
+    print(String(format: "SC_margin   : %.2f ΔK", out.subcoolingMarginAtValve.value(in: .kelvinDelta)))
+    print("FlashGas    : \(out.hasFlashGas)")
+    return 0
+}
+
+private func runOilReturn(
+    orientationStr: String,
+    mDotStr: String,
+    rhoStr: String,
+    idMmStr: String,
+    vMinStr: String
+) throws -> Int32 {
+    guard let orientation = SuctionLineOrientation(rawValue: orientationStr) else {
+        stderr("Error: invalid orientation '\(orientationStr)'. Use horizontal or vertical_riser.")
+        return 1
+    }
+    guard let mDot = Double(mDotStr), mDot.isFinite,
+          let rho = Double(rhoStr), rho.isFinite,
+          let idMm = Double(idMmStr), idMm.isFinite,
+          let vMin = Double(vMinStr), vMin.isFinite else {
+        stderr("Error: invalid numeric arguments for oil-return.")
+        return 1
+    }
+    let res = OilReturnVelocityChecker().check(
+        input: OilReturnVelocityInput(
+            mode: .detailed,
+            orientation: orientation,
+            massFlow: try MassFlow(value: mDot, unit: .kgPerSecond),
+            vaporDensity: try Density(value: rho, unit: .kgPerCubicMeter),
+            innerDiameter: try Length(value: idMm, unit: .millimeter),
+            minRequiredVelocity: try Velocity(value: vMin, unit: .metersPerSecond)
+        )
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+    print("Orientation : \(out.orientation.rawValue)")
+    print(String(format: "Velocity    : %.2f m/s (min: %.2f m/s)", out.vaporVelocity.value(in: .metersPerSecond), out.minRequiredVelocity.value(in: .metersPerSecond)))
+    print("OilReturnOK : \(out.meetsOilReturnCriterion)")
+    return 0
+}
+
+private func runHeatRecovery(
+    mDotStr: String,
+    hInStr: String,
+    hOutStr: String,
+    tRefInStr: String,
+    effPctStr: String,
+    tWInStr: String,
+    tWOutStr: String,
+    cpWStr: String
+) throws -> Int32 {
+    guard let mDot = Double(mDotStr), mDot.isFinite,
+          let hIn = Double(hInStr), hIn.isFinite,
+          let hOut = Double(hOutStr), hOut.isFinite,
+          let tRefIn = Double(tRefInStr), tRefIn.isFinite,
+          let effPct = Double(effPctStr), effPct.isFinite,
+          let tWIn = Double(tWInStr), tWIn.isFinite,
+          let tWOut = Double(tWOutStr), tWOut.isFinite,
+          let cpW = Double(cpWStr), cpW.isFinite else {
+        stderr("Error: invalid numeric arguments for heat-recovery.")
+        return 1
+    }
+    let res = HeatRecoveryEstimator().estimate(
+        input: HeatRecoveryInput(
+            mode: .detailed,
+            refrigerantMassFlow: try MassFlow(value: mDot, unit: .kgPerSecond),
+            refrigerantInletEnthalpy: try Enthalpy(value: hIn, unit: .kilojoulePerKg),
+            refrigerantOutletEnthalpy: try Enthalpy(value: hOut, unit: .kilojoulePerKg),
+            refrigerantInletTemp: try Temperature.celsius(tRefIn),
+            recoveryEfficiency: try Percentage(percent: effPct),
+            waterInletTemp: try Temperature.celsius(tWIn),
+            waterOutletTemp: try Temperature.celsius(tWOut),
+            waterSpecificHeat: try SpecificHeatCapacity(value: cpW, unit: .kilojoulePerKgK)
+        )
+    )
+    guard res.isValid, let out = res.output else {
+        stderr("BLOCKED: \(res.blockers.map { "[\($0.code)] \($0.message)" }.joined(separator: "; "))")
+        return 2
+    }
+    print(String(format: "Q_available : %.2f kW", out.availableRefrigerantHeat.value(in: .kilowatt)))
+    print(String(format: "Q_recovered : %.2f kW", out.recoveredThermalPower.value(in: .kilowatt)))
+    print(String(format: "m_dot_water : %.4f kg/s", out.waterMassFlow.value(in: .kgPerSecond)))
+    print(String(format: "Approach    : %.2f ΔK", out.hotEndApproach.value(in: .kelvinDelta)))
+    return 0
+}
+
 private func runDemoReport(dataDir: URL, outDirPath: String) throws -> Int32 {
     let outDir = URL(fileURLWithPath: outDirPath, isDirectory: true)
     try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
@@ -556,6 +693,47 @@ do {
             exit(1)
         }
         code = try runCondensation(tAmbStr: args[1], rhStr: args[2], tSurfStr: args[3])
+    case "flash-gas":
+        guard args.count >= 7 else {
+            stderr("Usage: RefrigerationCLI flash-gas <refrigerant> <P_cond_bar_a> <T_liq_C> <rho_kg_m3> <dP_fric_kPa> <rise_m>")
+            exit(1)
+        }
+        code = try runFlashGas(
+            dataDir: dataDir,
+            refrigerantCode: args[1],
+            pCondStr: args[2],
+            tLiqStr: args[3],
+            rhoStr: args[4],
+            dpFricStr: args[5],
+            riseStr: args[6]
+        )
+    case "oil-return":
+        guard args.count >= 6 else {
+            stderr("Usage: RefrigerationCLI oil-return <horizontal|vertical_riser> <m_dot_kg_s> <rho_kg_m3> <ID_mm> <v_min_m_s>")
+            exit(1)
+        }
+        code = try runOilReturn(
+            orientationStr: args[1],
+            mDotStr: args[2],
+            rhoStr: args[3],
+            idMmStr: args[4],
+            vMinStr: args[5]
+        )
+    case "heat-recovery":
+        guard args.count >= 9 else {
+            stderr("Usage: RefrigerationCLI heat-recovery <m_dot_kg_s> <h_in_kJ_kg> <h_out_kJ_kg> <T_ref_in_C> <eff_pct> <T_w_in_C> <T_w_out_C> <cp_w_kJ_kgK>")
+            exit(1)
+        }
+        code = try runHeatRecovery(
+            mDotStr: args[1],
+            hInStr: args[2],
+            hOutStr: args[3],
+            tRefInStr: args[4],
+            effPctStr: args[5],
+            tWInStr: args[6],
+            tWOutStr: args[7],
+            cpWStr: args[8]
+        )
     case "size-pipe":
         guard args.count >= 5 else {
             stderr("Usage: RefrigerationCLI size-pipe <refrigerant> <suction|discharge|liquid> <T_sat_C> <mass_flow_kg_s>")
