@@ -122,6 +122,28 @@ public struct DiagnosticToolDetailView: View {
     @State private var derateAmbientCText: String = "35.0"
     @State private var derateResult: CalculationResult<CompressorPowerDeratingOutput>?
 
+    // Cooling Tower Approach Estimator inputs (ASHRAE Ch. 40)
+    @State private var ctDryBulbCText: String = "30.0"
+    @State private var ctRHText: String = "55.0"
+    @State private var ctWaterInCText: String = "35.0"
+    @State private var ctWaterOutCText: String = "29.0"
+    @State private var ctWaterMassFlowText: String = "2.5"
+    @State private var ctWaterCpText: String = "4.186"
+    @State private var ctResult: CalculationResult<CoolingTowerOutput>?
+
+    // Component-Level Refrigerant Charge Estimator inputs (EN 378-1 / ASHRAE)
+    @State private var chgRefrigerant: Refrigerant = .R448A
+    @State private var chgRecVolLText: String = "12.0"
+    @State private var chgRecDensityText: String = "1020.0"
+    @State private var chgRecFillText: String = "0.50"
+    @State private var chgCondVolLText: String = "8.0"
+    @State private var chgCondDensityText: String = "600.0"
+    @State private var chgCondFillText: String = "0.35"
+    @State private var chgEvapVolLText: String = "10.0"
+    @State private var chgEvapDensityText: String = "250.0"
+    @State private var chgEvapFillText: String = "0.30"
+    @State private var chgResult: CalculationResult<RefrigerantChargeEstimateOutput>?
+
     @State private var inputError: String?
 
     public init(tool: EngineeringDiagnosticsHubView.DiagnosticToolItem) {
@@ -170,6 +192,10 @@ public struct DiagnosticToolDetailView: View {
                     prvSizingSection(isRU: isRU, lang: lang)
                 case "vfd-altitude-derating":
                     vfdDeratingSection(isRU: isRU, lang: lang)
+                case "cooling-tower-approach":
+                    coolingTowerSection(isRU: isRU, lang: lang)
+                case "refrigerant-charge":
+                    refrigerantChargeSection(isRU: isRU, lang: lang)
                 default:
                     EngineeringBannerView(
                         status: .warning,
@@ -1425,7 +1451,7 @@ public struct DiagnosticToolDetailView: View {
             } else if let out = res.output {
                 EngineeringMetricCard(
                     title: isRU ? "Коэффициент расхода Kv" : "Flow Coefficient Kv",
-                    value: String(format: "%.3f", out.kv.rawValue),
+                    value: EngineeringFormatting.formatNumber(out.kv.rawValue, decimals: 3, language: lang),
                     unit: isRU ? "м³/ч" : "m³/h",
                     status: res.status,
                     subtitle: "IEC 60534-2-1",
@@ -1434,11 +1460,13 @@ public struct DiagnosticToolDetailView: View {
                 VStack(spacing: 6) {
                     EngineeringKeyValueRow(
                         label: isRU ? "Перепад давления ΔP" : "Pressure Drop ΔP",
-                        value: String(format: isRU ? "%.2f бар" : "%.2f bar", out.pressureDrop.value(in: .bar))
+                        value: EngineeringFormatting.formatNumber(out.pressureDrop.value(in: .bar), decimals: 2, language: lang),
+                        unit: isRU ? "бар" : "bar"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Объёмный расход жидкости" : "Liquid Volumetric Flow",
-                        value: String(format: isRU ? "%.3f м³/ч" : "%.3f m³/h", out.volumetricFlow.value(in: .cubicMetersPerHour))
+                        value: EngineeringFormatting.formatNumber(out.volumetricFlow.value(in: .cubicMetersPerHour), decimals: 3, language: lang),
+                        unit: isRU ? "м³/ч" : "m³/h"
                     )
                 }
                 .engineeringCard()
@@ -1522,7 +1550,7 @@ public struct DiagnosticToolDetailView: View {
             } else if let out = res.output {
                 EngineeringMetricCard(
                     title: isRU ? "Мин. расход сброса Q_m" : "Min. Discharge Flow Q_m",
-                    value: String(format: "%.4f", out.minimumRequiredMassFlow.value(in: .kgPerSecond)),
+                    value: EngineeringFormatting.formatNumber(out.minimumRequiredMassFlow.value(in: .kgPerSecond), decimals: 4, language: lang),
                     unit: isRU ? "кг/с" : "kg/s",
                     status: res.status,
                     subtitle: "Q_m = f · D · L (\(out.refrigerant.rawValue))",
@@ -1531,11 +1559,13 @@ public struct DiagnosticToolDetailView: View {
                 VStack(spacing: 6) {
                     EngineeringKeyValueRow(
                         label: isRU ? "Проекция D·L" : "Projected Area D·L",
-                        value: String(format: isRU ? "%.3f м²" : "%.3f m²", out.projectedAreaDL.value(in: .squareMeter))
+                        value: EngineeringFormatting.formatNumber(out.projectedAreaDL.value(in: .squareMeter), decimals: 3, language: lang),
+                        unit: isRU ? "м²" : "m²"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Наружная площадь цилиндра" : "External Cylinder Area",
-                        value: String(format: isRU ? "%.3f м²" : "%.3f m²", out.externalCylindricalArea.value(in: .squareMeter))
+                        value: EngineeringFormatting.formatNumber(out.externalCylindricalArea.value(in: .squareMeter), decimals: 3, language: lang),
+                        unit: isRU ? "м²" : "m²"
                     )
                 }
                 .engineeringCard()
@@ -1610,7 +1640,7 @@ public struct DiagnosticToolDetailView: View {
             } else if let out = res.output {
                 EngineeringMetricCard(
                     title: isRU ? "Мощность при частоте ЧРП" : "Frequency-Scaled Power",
-                    value: String(format: "%.2f", out.frequencyScaledPower.value(in: .kilowatt)),
+                    value: EngineeringFormatting.formatNumber(out.frequencyScaledPower.value(in: .kilowatt), decimals: 2, language: lang),
                     unit: isRU ? "кВт" : "kW",
                     status: out.isWithinDeratedMotorLimit ? .valid : .warning,
                     subtitle: out.isWithinDeratedMotorLimit
@@ -1621,15 +1651,17 @@ public struct DiagnosticToolDetailView: View {
                 VStack(spacing: 6) {
                     EngineeringKeyValueRow(
                         label: isRU ? "Атмосферное давление" : "Site P_atm",
-                        value: String(format: isRU ? "%.4f бар (абс.)" : "%.4f bar(a)", out.siteAtmosphericPressure.value(in: .bar))
+                        value: EngineeringFormatting.formatNumber(out.siteAtmosphericPressure.value(in: .bar), decimals: 4, language: lang),
+                        unit: isRU ? "бар (абс.)" : "bar(a)"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Коэфф. плотности воздуха" : "Air Density Ratio",
-                        value: String(format: "%.3f", out.airDensityRatio.rawRatio)
+                        value: EngineeringFormatting.formatNumber(out.airDensityRatio.rawRatio, decimals: 3, language: lang)
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Допуст. мощность (высота)" : "Derated Motor Limit",
-                        value: String(format: isRU ? "%.2f кВт" : "%.2f kW", out.deratedMotorPowerLimit.value(in: .kilowatt))
+                        value: EngineeringFormatting.formatNumber(out.deratedMotorPowerLimit.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт" : "kW"
                     )
                 }
                 .engineeringCard()
@@ -1664,6 +1696,237 @@ public struct DiagnosticToolDetailView: View {
             derateResult = CompressorPowerDeratingEstimator().estimate(input: input)
         case .failure(let error):
             derateResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Cooling Tower Approach (ASHRAE Ch. 40)
+
+    @ViewBuilder
+    private func coolingTowerSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Температура наружного воздуха (сухой)" : "Ambient Dry-Bulb Temp", unit: "°C", text: $ctDryBulbCText)
+            NumericQuantityField(label: isRU ? "Относительная влажность RH" : "Ambient Relative Humidity", unit: "%", text: $ctRHText)
+            NumericQuantityField(label: isRU ? "Вода на входе T_in" : "Water Inlet Temp T_in", unit: "°C", text: $ctWaterInCText)
+            NumericQuantityField(label: isRU ? "Вода на выходе T_out" : "Water Outlet Temp T_out", unit: "°C", text: $ctWaterOutCText)
+            NumericQuantityField(label: isRU ? "Массовый расход воды" : "Water Mass Flow", unit: isRU ? "кг/с" : "kg/s", text: $ctWaterMassFlowText)
+            NumericQuantityField(label: isRU ? "Теплоёмкость воды cp" : "Water Specific Heat cp", unit: isRU ? "кДж/(кг·К)" : "kJ/(kg·K)", text: $ctWaterCpText)
+
+            Button {
+                runCoolingTower()
+            } label: {
+                Text(isRU ? "Рассчитать градирню" : "Calculate Cooling Tower")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = ctResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Подход к мокрому термометру" : "Approach to Wet-Bulb",
+                    value: EngineeringFormatting.formatNumber(out.approach.value(in: .kelvinDelta), decimals: 2, language: lang),
+                    unit: isRU ? "К" : "ΔK",
+                    status: res.status,
+                    subtitle: "ASHRAE Ch. 40 (T_out − T_wb)",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Мокрый термометр T_wb" : "Wet-Bulb Temp T_wb",
+                        value: EngineeringFormatting.formatNumber(out.ambientWetBulbTemp.value(in: .celsius), decimals: 2, language: lang),
+                        unit: "°C"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Перепад воды (Range)" : "Cooling Range",
+                        value: EngineeringFormatting.formatNumber(out.coolingRange.value(in: .kelvinDelta), decimals: 2, language: lang),
+                        unit: isRU ? "К" : "ΔK"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Теплосъём Q" : "Heat Rejection Q",
+                        value: EngineeringFormatting.formatNumber(out.heatRejection.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт" : "kW"
+                    )
+                }
+                .engineeringCard()
+            }
+            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runCoolingTower() {
+        inputError = nil
+        let atm = env.unitPreferences.atmosphericReference
+        let built = Result<CoolingTowerInput, Error> {
+            let tDB = try Temperature.celsius(try parseFinite(ctDryBulbCText, label: "Ambient dry-bulb (°C)"))
+            let rh = try Percentage(percent: try parseFinite(ctRHText, label: "Relative humidity (%)"))
+            let tIn = try Temperature.celsius(try parseFinite(ctWaterInCText, label: "Water inlet (°C)"))
+            let tOut = try Temperature.celsius(try parseFinite(ctWaterOutCText, label: "Water outlet (°C)"))
+            let mDot = try MassFlow.kgPerSecond(try parseFinite(ctWaterMassFlowText, label: "Water mass flow (kg/s)"))
+            let cp = try SpecificHeatCapacity(value: try parseFinite(ctWaterCpText, label: "Water cp (kJ/kg·K)"), unit: .kilojoulePerKgK)
+            return CoolingTowerInput(
+                mode: .detailed,
+                ambientDryBulbTemp: tDB,
+                ambientRelativeHumidity: rh,
+                waterInletTemp: tIn,
+                waterOutletTemp: tOut,
+                waterMassFlow: mDot,
+                waterSpecificHeat: cp,
+                atmosphericReference: atm
+            )
+        }
+        switch built {
+        case .success(let input):
+            ctResult = CoolingTowerApproachEstimator().estimate(input: input)
+        case .failure(let error):
+            ctResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Component-Level Refrigerant Charge (EN 378-1 / ASHRAE)
+
+    @ViewBuilder
+    private func refrigerantChargeSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(isRU ? "Хладагент" : "Refrigerant", selection: $chgRefrigerant) {
+                ForEach(Refrigerant.allCases, id: \.self) { ref in
+                    Text(ref.rawValue).tag(ref)
+                }
+            }
+
+            Text(isRU ? "Ресивер" : "Receiver")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            NumericQuantityField(label: isRU ? "Объём ресивера" : "Receiver Volume", unit: isRU ? "л" : "L", text: $chgRecVolLText)
+            NumericQuantityField(label: isRU ? "Плотность в ресивере" : "Receiver Density", unit: isRU ? "кг/м³" : "kg/m³", text: $chgRecDensityText)
+            NumericQuantityField(label: isRU ? "Коэфф. заполнения (0…1)" : "Fill Fraction (0…1)", unit: "", text: $chgRecFillText)
+
+            Text(isRU ? "Конденсатор" : "Condenser")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            NumericQuantityField(label: isRU ? "Объём конденсатора" : "Condenser Volume", unit: isRU ? "л" : "L", text: $chgCondVolLText)
+            NumericQuantityField(label: isRU ? "Плотность в конденсаторе" : "Condenser Density", unit: isRU ? "кг/м³" : "kg/m³", text: $chgCondDensityText)
+            NumericQuantityField(label: isRU ? "Коэфф. заполнения (0…1)" : "Fill Fraction (0…1)", unit: "", text: $chgCondFillText)
+
+            Text(isRU ? "Испаритель" : "Evaporator")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            NumericQuantityField(label: isRU ? "Объём испарителя" : "Evaporator Volume", unit: isRU ? "л" : "L", text: $chgEvapVolLText)
+            NumericQuantityField(label: isRU ? "Плотность в испарителе" : "Evaporator Density", unit: isRU ? "кг/м³" : "kg/m³", text: $chgEvapDensityText)
+            NumericQuantityField(label: isRU ? "Коэфф. заполнения (0…1)" : "Fill Fraction (0…1)", unit: "", text: $chgEvapFillText)
+
+            Text(
+                isRU
+                    ? "Все коэффициенты заполнения задаются пользователем явно (без скрытых допущений)."
+                    : "All volumetric fill fractions are explicit user inputs (zero hidden defaults)."
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+
+            Button {
+                runRefrigerantCharge()
+            } label: {
+                Text(isRU ? "Рассчитать заправку" : "Calculate Charge")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = chgResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Суммарная заправка" : "Total Refrigerant Charge",
+                    value: EngineeringFormatting.formatNumber(out.totalCharge.value(in: .kilogram), decimals: 2, language: lang),
+                    unit: isRU ? "кг" : "kg",
+                    status: res.status,
+                    subtitle: "EN 378-1 • \(out.refrigerant.rawValue)",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    ForEach(out.componentBreakdowns, id: \.kind) { comp in
+                        EngineeringKeyValueRow(
+                            label: comp.label,
+                            value: "\(EngineeringFormatting.formatNumber(comp.refrigerantMass.value(in: .kilogram), decimals: 2, language: lang)) \(isRU ? "кг" : "kg") (\(EngineeringFormatting.formatNumber(comp.shareOfTotal.percent, decimals: 1, language: lang))%)"
+                        )
+                    }
+                }
+                .engineeringCard()
+            }
+            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runRefrigerantCharge() {
+        inputError = nil
+        let isRU = env.unitPreferences.isRU
+        let built = Result<RefrigerantChargeEstimateInput, Error> {
+            let receiver = ChargeComponentInput(
+                kind: .receiver,
+                label: isRU ? "Ресивер" : "Receiver",
+                internalVolume: try Volume(value: try parseFinite(chgRecVolLText, label: "Receiver volume (L)"), unit: .liter),
+                refrigerantDensity: try Density(value: try parseFinite(chgRecDensityText, label: "Receiver density (kg/m³)"), unit: .kgPerCubicMeter),
+                fillFraction: try DimensionlessRatio(rawRatio: try parseFinite(chgRecFillText, label: "Receiver fill fraction"))
+            )
+            let condenser = ChargeComponentInput(
+                kind: .condenser,
+                label: isRU ? "Конденсатор" : "Condenser",
+                internalVolume: try Volume(value: try parseFinite(chgCondVolLText, label: "Condenser volume (L)"), unit: .liter),
+                refrigerantDensity: try Density(value: try parseFinite(chgCondDensityText, label: "Condenser density (kg/m³)"), unit: .kgPerCubicMeter),
+                fillFraction: try DimensionlessRatio(rawRatio: try parseFinite(chgCondFillText, label: "Condenser fill fraction"))
+            )
+            let evaporator = ChargeComponentInput(
+                kind: .evaporator,
+                label: isRU ? "Испаритель" : "Evaporator",
+                internalVolume: try Volume(value: try parseFinite(chgEvapVolLText, label: "Evaporator volume (L)"), unit: .liter),
+                refrigerantDensity: try Density(value: try parseFinite(chgEvapDensityText, label: "Evaporator density (kg/m³)"), unit: .kgPerCubicMeter),
+                fillFraction: try DimensionlessRatio(rawRatio: try parseFinite(chgEvapFillText, label: "Evaporator fill fraction"))
+            )
+            return RefrigerantChargeEstimateInput(
+                mode: .detailed,
+                refrigerant: chgRefrigerant,
+                components: [receiver, condenser, evaporator]
+            )
+        }
+        switch built {
+        case .success(let input):
+            chgResult = RefrigerantChargeEstimator().estimate(input: input)
+        case .failure(let error):
+            chgResult = nil
             inputError = error.localizedDescription
         }
     }

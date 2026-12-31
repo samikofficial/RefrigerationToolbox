@@ -162,6 +162,28 @@ public struct EngineeringDiagnosticsHubView: View {
             systemImage: "waveform.path.ecg",
             summaryRU: "Пересчёт мощности по частоте ЧРП и проверка охлаждения двигателя по высоте над уровнем моря.",
             summaryEN: "VFD frequency scaling and ISO 2533 altitude air-density motor cooling limit check."
+        ),
+        DiagnosticToolItem(
+            id: "cooling-tower-approach",
+            titleRU: "Градирня: перепад и подход",
+            titleEN: "Cooling Tower Approach",
+            estimatorType: "CoolingTowerApproachEstimator",
+            standardRef: "ASHRAE Ch. 40",
+            verificationLevel: .candidate,
+            systemImage: "wind.snow",
+            summaryRU: "Расчёт перепада (Range), подхода к мокрому термометру (Approach) и теплосъёма градирни.",
+            summaryEN: "Calculates cooling range, wet-bulb approach, and heat rejection of an evaporative cooling tower."
+        ),
+        DiagnosticToolItem(
+            id: "refrigerant-charge",
+            titleRU: "Расчёт заправки контура",
+            titleEN: "Refrigerant Charge Balance",
+            estimatorType: "RefrigerantChargeEstimator",
+            standardRef: "EN 378-1 • ASHRAE",
+            verificationLevel: .candidate,
+            systemImage: "cylinder.split.1x2",
+            summaryRU: "Покомпонентный баланс массы хладагента (ресивер, конденсатор, испаритель) с явным коэффициентом заполнения.",
+            summaryEN: "Component-level refrigerant charge balance (receiver, condenser, evaporator) using explicit fill fractions."
         )
     ]
 

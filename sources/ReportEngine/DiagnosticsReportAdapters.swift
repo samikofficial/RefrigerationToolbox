@@ -216,6 +216,21 @@ public enum DiagnosticsReportAdapters {
         return try makeSection(result, moduleId: .m06, sectionId: sectionId, title: title, runId: runId, rows: rows)
     }
 
+    public static func adaptEvaporatorValveSizing(
+        _ result: CalculationResult<EvaporatorValveSizingOutput>,
+        sectionId: String = "sec-diag-txv-kv",
+        title: String = "Diagnostics — TXV / EEV Orifice Kv (IEC 60534-2-1)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "pressure_drop", label: "Pressure Drop ΔP", typedValue: .pressureDelta(out.pressureDrop)))
+            rows.append(.init(key: "volumetric_flow", label: "Liquid Volumetric Flow", typedValue: .volumeFlow(out.volumetricFlow)))
+            rows.append(.init(key: "kv", label: "Flow Coefficient Kv", typedValue: .flowCoefficient(try FlowCoefficient(value: out.kv.rawValue, unit: .kv))))
+        }
+        return try makeSection(result, moduleId: .m06, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
     // MARK: - Shared Helper
 
     private static func makeSection<Output: Sendable & Hashable & Codable>(

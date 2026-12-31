@@ -120,14 +120,16 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertNil(blank.formattedReportHeader)
     }
 
-    func testDiagnosticsHubHasThirteenToolsUniqueIdsAndZeroPork() {
+    func testDiagnosticsHubHasFifteenToolsUniqueIdsAndZeroPork() {
         let tools = EngineeringDiagnosticsHubView.tools
-        XCTAssertEqual(tools.count, 13)
+        XCTAssertEqual(tools.count, 15)
         let ids = Set(tools.map(\.id))
-        XCTAssertEqual(ids.count, 13)
+        XCTAssertEqual(ids.count, 15)
         XCTAssertTrue(ids.contains("txv-eev-kv"))
         XCTAssertTrue(ids.contains("prv-sizing"))
         XCTAssertTrue(ids.contains("vfd-altitude-derating"))
+        XCTAssertTrue(ids.contains("cooling-tower-approach"))
+        XCTAssertTrue(ids.contains("refrigerant-charge"))
 
         for tool in tools {
             XCTAssertFalse(tool.titleRU.isEmpty)

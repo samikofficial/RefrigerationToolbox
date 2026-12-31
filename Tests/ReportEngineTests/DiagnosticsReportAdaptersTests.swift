@@ -362,4 +362,34 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         XCTAssertTrue(csv.contains("Liquid Receiver 8 L"))
         XCTAssertGreaterThanOrEqual(csv.split(whereSeparator: \.isNewline).count, 2)
     }
+
+    func testAdaptsEvaporatorValveSizingAndBlocksWhenBlocked() throws {
+        let valid = EvaporatorSuperheatValveSizingEstimator().estimate(
+            input: EvaporatorValveSizingInput(
+                mode: .detailed,
+                massFlow: try MassFlow(value: 0.08, unit: .kgPerSecond),
+                liquidDensity: try Density(value: 1020.0, unit: .kgPerCubicMeter),
+                inletPressure: try AbsolutePressure(value: 17.5, unit: .bar),
+                outletPressure: try AbsolutePressure(value: 3.8, unit: .bar)
+            )
+        )
+        let sec = try DiagnosticsReportAdapters.adaptEvaporatorValveSizing(valid, runId: "r-txv")
+        XCTAssertEqual(sec.status, .valid)
+        XCTAssertEqual(sec.typedResults.count, 3)
+        XCTAssertTrue(sec.trace.sources.contains { $0.sourceId == "iec-60534-2-1-kv-liquid" })
+
+        let blocked = EvaporatorSuperheatValveSizingEstimator().estimate(
+            input: EvaporatorValveSizingInput(
+                mode: .detailed,
+                massFlow: try MassFlow(value: 0.08, unit: .kgPerSecond),
+                liquidDensity: try Density(value: 1020.0, unit: .kgPerCubicMeter),
+                inletPressure: try AbsolutePressure(value: 4.0, unit: .bar),
+                outletPressure: try AbsolutePressure(value: 10.0, unit: .bar)
+            )
+        )
+        let secBad = try DiagnosticsReportAdapters.adaptEvaporatorValveSizing(blocked, runId: "r-txv-bad")
+        XCTAssertEqual(secBad.status, .blocked)
+        XCTAssertTrue(secBad.typedResults.isEmpty)
+        XCTAssertFalse(secBad.trace.blockers.isEmpty)
+    }
 }
