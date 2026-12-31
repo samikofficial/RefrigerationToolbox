@@ -1,14 +1,42 @@
 import CalculationCore
 import SwiftUI
 
-/// Catalog hub exposing the field engineering diagnostic estimators
-/// (`SuperheatSubcoolingAdvisor`, `MoistureCondensationChecker`, `DefrostEnergyEstimator`,
-/// `HeatRecoveryEstimator`, `EnergyTariffEstimator`).
+/// Catalog hub exposing all 22 offline field engineering diagnostic estimators
+/// with instant search and category filtering.
 /// Reuses `AppTheme`, `EngineeringMetricCard`, and `EngineeringStatusBadges`
 /// (zero bare colors, zero `do/catch` in `@ViewBuilder`, zero UI formulas).
 public struct EngineeringDiagnosticsHubView: View {
+    public enum DiagnosticCategory: String, CaseIterable, Identifiable, Sendable {
+        case all
+        case cycle
+        case piping
+        case roomsAndHX
+        case waterAndTowers
+        case safetyAndEnergy
+
+        public var id: String { rawValue }
+
+        public func title(isRU: Bool) -> String {
+            switch self {
+            case .all:
+                return isRU ? "Все" : "All"
+            case .cycle:
+                return isRU ? "Цикл" : "Cycle"
+            case .piping:
+                return isRU ? "Трубы и ТРВ" : "Piping & Valves"
+            case .roomsAndHX:
+                return isRU ? "Камеры и ТО" : "Rooms & HX"
+            case .waterAndTowers:
+                return isRU ? "Вода и градирни" : "Water & Towers"
+            case .safetyAndEnergy:
+                return isRU ? "Безопасн. и тариф" : "Safety & Energy"
+            }
+        }
+    }
+
     public struct DiagnosticToolItem: Identifiable, Sendable {
         public let id: String
+        public let category: DiagnosticCategory
         public let titleRU: String
         public let titleEN: String
         public let estimatorType: String
@@ -22,6 +50,7 @@ public struct EngineeringDiagnosticsHubView: View {
     public static let tools: [DiagnosticToolItem] = [
         DiagnosticToolItem(
             id: "sh-sc-advisor",
+            category: .cycle,
             titleRU: "Диагностика SH / SC",
             titleEN: "SH / SC Field Advisor",
             estimatorType: "SuperheatSubcoolingAdvisor",
@@ -33,6 +62,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "condensation-checker",
+            category: .roomsAndHX,
             titleRU: "Контроль конденсации",
             titleEN: "Moisture Condensation Checker",
             estimatorType: "MoistureCondensationChecker",
@@ -44,6 +74,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "defrost-estimator",
+            category: .roomsAndHX,
             titleRU: "Энергия оттайки",
             titleEN: "Defrost Energy Estimator",
             estimatorType: "DefrostEnergyEstimator",
@@ -55,6 +86,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "heat-recovery-estimator",
+            category: .roomsAndHX,
             titleRU: "Рекуперация тепла",
             titleEN: "Heat Recovery Estimator",
             estimatorType: "HeatRecoveryEstimator",
@@ -66,6 +98,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "energy-tariff-estimator",
+            category: .safetyAndEnergy,
             titleRU: "Тарифы электроэнергии РФ",
             titleEN: "RF Energy Tariff Estimator",
             estimatorType: "EnergyTariffEstimator",
@@ -77,6 +110,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "oil-return-checker",
+            category: .piping,
             titleRU: "Скорость возврата масла",
             titleEN: "Oil Return Velocity",
             estimatorType: "OilReturnVelocityChecker",
@@ -88,6 +122,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "flash-gas-checker",
+            category: .piping,
             titleRU: "Вскипание в жидкостной",
             titleEN: "Liquid-Line Flash Gas",
             estimatorType: "LiquidLineFlashGasChecker",
@@ -99,6 +134,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "insulation-thickness",
+            category: .roomsAndHX,
             titleRU: "Толщина изоляции",
             titleEN: "Anti-Condensation Insulation",
             estimatorType: "InsulationThicknessEstimator",
@@ -110,6 +146,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "pulldown-time",
+            category: .roomsAndHX,
             titleRU: "Время выхода на режим",
             titleEN: "Cold-Room Pull-Down Time",
             estimatorType: "ColdRoomPullDownTimeEstimator",
@@ -121,6 +158,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "condenser-fouling",
+            category: .roomsAndHX,
             titleRU: "Загрязнение конденсатора",
             titleEN: "Condenser Fouling Impact",
             estimatorType: "CondenserFoulingImpactEstimator",
@@ -132,6 +170,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "txv-eev-kv",
+            category: .piping,
             titleRU: "Подбор Kv ТРВ / ЭРВ",
             titleEN: "TXV / EEV Orifice Kv",
             estimatorType: "EvaporatorSuperheatValveSizingEstimator",
@@ -143,6 +182,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "prv-sizing",
+            category: .safetyAndEnergy,
             titleRU: "Предохранительный клапан (ППК)",
             titleEN: "Pressure Relief Valve (PRV)",
             estimatorType: "PressureReliefValveSizingEstimator",
@@ -154,6 +194,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "vfd-altitude-derating",
+            category: .cycle,
             titleRU: "ЧРП и высотная коррекция",
             titleEN: "VFD & Altitude Derating",
             estimatorType: "CompressorPowerDeratingEstimator",
@@ -165,6 +206,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "cooling-tower-approach",
+            category: .waterAndTowers,
             titleRU: "Градирня: перепад и подход",
             titleEN: "Cooling Tower Approach",
             estimatorType: "CoolingTowerApproachEstimator",
@@ -176,6 +218,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "refrigerant-charge",
+            category: .cycle,
             titleRU: "Расчёт заправки контура",
             titleEN: "Refrigerant Charge Balance",
             estimatorType: "RefrigerantChargeEstimator",
@@ -187,6 +230,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "pump-hydraulic-power",
+            category: .waterAndTowers,
             titleRU: "Мощность насоса контура",
             titleEN: "Pump Hydraulic Power",
             estimatorType: "PumpHydraulicPowerEstimator",
@@ -198,6 +242,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "subcooler-effectiveness",
+            category: .cycle,
             titleRU: "Эффективность переохладителя",
             titleEN: "Subcooler / SLHX Effectiveness",
             estimatorType: "SubcoolerEffectivenessEstimator",
@@ -209,6 +254,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "expansion-vessel-sizing",
+            category: .waterAndTowers,
             titleRU: "Расширительный бак контура",
             titleEN: "Expansion Vessel Sizing",
             estimatorType: "ThermalExpansionVolumeEstimator",
@@ -220,6 +266,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "pipe-heat-gain",
+            category: .piping,
             titleRU: "Теплопритоки по трубе",
             titleEN: "Insulated Pipe Heat Gain",
             estimatorType: "PipeHeatGainEstimator",
@@ -231,6 +278,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "ventilation-load",
+            category: .roomsAndHX,
             titleRU: "Вентиляционная нагрузка",
             titleEN: "Ventilation / Infiltration Load",
             estimatorType: "VentilationCoolingLoadEstimator",
@@ -242,6 +290,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "cooling-water-blowdown",
+            category: .waterAndTowers,
             titleRU: "Подпитка и продувка градирни",
             titleEN: "Cooling Tower Water Balance",
             estimatorType: "CoolingWaterBlowdownEstimator",
@@ -253,6 +302,7 @@ public struct EngineeringDiagnosticsHubView: View {
         ),
         DiagnosticToolItem(
             id: "cooling-load-diversity",
+            category: .roomsAndHX,
             titleRU: "Одновременность нагрузок камер",
             titleEN: "Multi-Room Load Diversity",
             estimatorType: "CoolingLoadDiversityEstimator",
@@ -264,12 +314,30 @@ public struct EngineeringDiagnosticsHubView: View {
         )
     ]
 
+    public static func filteredTools(category: DiagnosticCategory, query: String) -> [DiagnosticToolItem] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return tools.filter { tool in
+            let matchesCategory = (category == .all || tool.category == category)
+            guard matchesCategory else { return false }
+            guard !trimmed.isEmpty else { return true }
+            return tool.titleRU.lowercased().contains(trimmed)
+                || tool.titleEN.lowercased().contains(trimmed)
+                || tool.summaryRU.lowercased().contains(trimmed)
+                || tool.summaryEN.lowercased().contains(trimmed)
+                || tool.standardRef.lowercased().contains(trimmed)
+                || tool.id.lowercased().contains(trimmed)
+        }
+    }
+
     @Environment(AppEnvironment.self) private var env
+    @State private var selectedCategory: DiagnosticCategory = .all
+    @State private var searchText: String = ""
 
     public init() {}
 
     public var body: some View {
         let isRU = env.unitPreferences.isRU
+        let filtered = Self.filteredTools(category: selectedCategory, query: searchText)
 
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.cardPadding) {
@@ -308,8 +376,8 @@ public struct EngineeringDiagnosticsHubView: View {
 
                 EngineeringMetricCard(
                     title: isRU ? "Диагностических модулей" : "Diagnostic Estimators",
-                    value: "\(Self.tools.count)",
-                    unit: isRU ? "инструм." : "tools",
+                    value: "\(filtered.count)",
+                    unit: isRU ? "из \(Self.tools.count)" : "of \(Self.tools.count)",
                     status: .valid,
                     subtitle: isRU
                         ? "Все \(Self.tools.count) интерактивных калькуляторов работают локально без интернета."
@@ -343,33 +411,75 @@ public struct EngineeringDiagnosticsHubView: View {
                 }
                 .padding(.horizontal, 4)
 
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(DiagnosticCategory.allCases) { category in
+                            let isSelected = (category == selectedCategory)
+                            Button {
+                                selectedCategory = category
+                            } label: {
+                                Text(category.title(isRU: isRU))
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(isSelected ? AppTheme.accent : AppTheme.cardBackground)
+                                    .foregroundStyle(isSelected ? .white : .primary)
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(isSelected ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
+                                    )
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+
                 EngineeringDivider(label: isRU ? "Утилиты" : "Tools")
 
-                ForEach(Self.tools) { tool in
-                    NavigationLink {
-                        DiagnosticToolDetailView(tool: tool)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            EngineeringSectionHeader(
-                                title: isRU ? tool.titleRU : tool.titleEN,
-                                subtitle: tool.standardRef,
-                                systemImage: tool.systemImage,
-                                verificationLevel: tool.verificationLevel,
-                                isRU: isRU
-                            )
+                if filtered.isEmpty {
+                    Text(
+                        isRU
+                            ? "Инструменты по вашему запросу не найдены."
+                            : "No diagnostic tools match your filter."
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 24)
+                    .engineeringCard()
+                } else {
+                    ForEach(filtered) { tool in
+                        NavigationLink {
+                            DiagnosticToolDetailView(tool: tool)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                EngineeringSectionHeader(
+                                    title: isRU ? tool.titleRU : tool.titleEN,
+                                    subtitle: tool.standardRef,
+                                    systemImage: tool.systemImage,
+                                    verificationLevel: tool.verificationLevel,
+                                    isRU: isRU
+                                )
 
-                            Text(isRU ? tool.summaryRU : tool.summaryEN)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                Text(isRU ? tool.summaryRU : tool.summaryEN)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .engineeringCard()
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .engineeringCard()
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(AppTheme.cardPadding)
         }
         .navigationTitle(isRU ? "Диагностика" : "Diagnostics Hub")
+        .searchable(
+            text: $searchText,
+            prompt: isRU ? "Поиск инструмента или стандарта" : "Search tool or standard"
+        )
     }
 }

@@ -612,4 +612,68 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         XCTAssertTrue(secBadDiv.typedResults.isEmpty)
         XCTAssertFalse(secBadDiv.trace.blockers.isEmpty)
     }
+
+    func testAdaptsInsulationThicknessAndCondenserFoulingAndBlocksWhenBlocked() throws {
+        let ins = InsulationThicknessEstimator().estimate(
+            input: InsulationThicknessInput(
+                mode: .detailed,
+                ambientTemp: try Temperature.celsius(25.0),
+                ambientRelativeHumidity: try Percentage(percent: 70.0),
+                coldSurfaceTemp: try Temperature.celsius(-20.0),
+                thermalConductivity: try ThermalConductivity(value: 0.036, unit: .wPerMK),
+                externalHeatTransferCoeff: try HeatTransferCoeff(value: 9.0, unit: .wPerM2K)
+            )
+        )
+        let secIns = try DiagnosticsReportAdapters.adaptInsulationThickness(ins, runId: "r-ins")
+        XCTAssertNotEqual(secIns.status, .blocked)
+        XCTAssertEqual(secIns.moduleId, .m02)
+        XCTAssertEqual(secIns.typedResults.count, 4)
+        XCTAssertTrue(secIns.trace.sources.contains { $0.sourceId == "iso-12241-anti-condensation" })
+
+        let badIns = InsulationThicknessEstimator().estimate(
+            input: InsulationThicknessInput(
+                mode: .detailed,
+                ambientTemp: try Temperature.celsius(25.0),
+                ambientRelativeHumidity: try Percentage(percent: 100.0),
+                coldSurfaceTemp: try Temperature.celsius(-20.0),
+                thermalConductivity: try ThermalConductivity(value: 0.036, unit: .wPerMK),
+                externalHeatTransferCoeff: try HeatTransferCoeff(value: 9.0, unit: .wPerM2K)
+            )
+        )
+        let secBadIns = try DiagnosticsReportAdapters.adaptInsulationThickness(badIns, runId: "r-ins-bad")
+        XCTAssertEqual(secBadIns.status, .blocked)
+        XCTAssertTrue(secBadIns.typedResults.isEmpty)
+        XCTAssertFalse(secBadIns.trace.blockers.isEmpty)
+
+        let foul = CondenserFoulingImpactEstimator().estimate(
+            input: CondenserFoulingImpactInput(
+                mode: .detailed,
+                cleanOverallU: try HeatTransferCoeff(value: 850.0, unit: .wPerM2K),
+                foulingResistance: try ThermalResistance(value: 0.00025, unit: .squareMeterKelvinPerWatt),
+                cleanLMTD: try TemperatureDelta(value: 10.0, unit: .kelvinDelta),
+                powerPenaltySensitivity: try PowerPenaltySensitivity(percentPerKelvinDelta: 3.0),
+                cleanCompressorPower: try ElectricalPower.kW(15.0)
+            )
+        )
+        let secFoul = try DiagnosticsReportAdapters.adaptCondenserFoulingImpact(foul, runId: "r-foul")
+        XCTAssertNotEqual(secFoul.status, .blocked)
+        XCTAssertEqual(secFoul.moduleId, .m04)
+        XCTAssertEqual(secFoul.typedResults.count, 7)
+        XCTAssertTrue(secFoul.trace.sources.contains { $0.sourceId == "tema-ahri-450-fouling-impact" })
+
+        let badFoul = CondenserFoulingImpactEstimator().estimate(
+            input: CondenserFoulingImpactInput(
+                mode: .detailed,
+                cleanOverallU: try HeatTransferCoeff(value: 0.0, unit: .wPerM2K),
+                foulingResistance: try ThermalResistance(value: 0.00025, unit: .squareMeterKelvinPerWatt),
+                cleanLMTD: try TemperatureDelta(value: 10.0, unit: .kelvinDelta),
+                powerPenaltySensitivity: try PowerPenaltySensitivity(percentPerKelvinDelta: 3.0),
+                cleanCompressorPower: try ElectricalPower.kW(15.0)
+            )
+        )
+        let secBadFoul = try DiagnosticsReportAdapters.adaptCondenserFoulingImpact(badFoul, runId: "r-foul-bad")
+        XCTAssertEqual(secBadFoul.status, .blocked)
+        XCTAssertTrue(secBadFoul.typedResults.isEmpty)
+        XCTAssertFalse(secBadFoul.trace.blockers.isEmpty)
+    }
 }

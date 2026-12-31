@@ -346,6 +346,41 @@ public enum DiagnosticsReportAdapters {
         return try makeSection(result, moduleId: .m02, sectionId: sectionId, title: title, runId: runId, rows: rows)
     }
 
+    public static func adaptInsulationThickness(
+        _ result: CalculationResult<InsulationThicknessOutput>,
+        sectionId: String = "sec-diag-insulation",
+        title: String = "Diagnostics — Anti-Condensation Insulation Thickness (ISO 12241)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "dew_point_temp", label: "Dew Point Temp", typedValue: .temperature(out.dewPointTemp)))
+            rows.append(.init(key: "min_thickness", label: "Minimum Insulation Thickness", typedValue: .length(out.minimumThickness)))
+            rows.append(.init(key: "req_thermal_resistance", label: "Required Thermal Resistance", typedValue: .thermalResistance(out.requiredThermalResistance)))
+            rows.append(.init(key: "overall_u", label: "Overall U at Min Thickness", typedValue: .heatTransferCoeff(out.overallHeatTransferCoeffAtMinThickness)))
+        }
+        return try makeSection(result, moduleId: .m02, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptCondenserFoulingImpact(
+        _ result: CalculationResult<CondenserFoulingImpactOutput>,
+        sectionId: String = "sec-diag-condenser-fouling",
+        title: String = "Diagnostics — Condenser Fouling Impact (TEMA / AHRI 450)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "clean_u", label: "Clean Overall U", typedValue: .heatTransferCoeff(out.cleanOverallU)))
+            rows.append(.init(key: "fouled_u", label: "Fouled Overall U", typedValue: .heatTransferCoeff(out.fouledOverallU)))
+            rows.append(.init(key: "condensing_temp_rise", label: "Condensing Temp Rise ΔT_c", typedValue: .temperatureDelta(out.condensingTempRise)))
+            rows.append(.init(key: "capacity_factor", label: "Capacity Factor", typedValue: .ratio(out.capacityFactor)))
+            rows.append(.init(key: "power_penalty_pct", label: "Power Penalty", typedValue: .percentage(out.powerPenaltyPercent)))
+            rows.append(.init(key: "additional_power", label: "Additional Compressor Power", typedValue: .electricalPower(out.additionalCompressorPower)))
+            rows.append(.init(key: "fouled_power", label: "Fouled Compressor Power", typedValue: .electricalPower(out.fouledCompressorPower)))
+        }
+        return try makeSection(result, moduleId: .m04, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
     // MARK: - Shared Helper
 
     private static func makeSection<Output: Sendable & Hashable & Codable>(

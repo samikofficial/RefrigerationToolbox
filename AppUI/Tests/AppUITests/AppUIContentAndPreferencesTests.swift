@@ -138,6 +138,13 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(ids.contains("cooling-water-blowdown"))
         XCTAssertTrue(ids.contains("cooling-load-diversity"))
 
+        XCTAssertEqual(EngineeringDiagnosticsHubView.filteredTools(category: .all, query: "").count, 22)
+        for cat in EngineeringDiagnosticsHubView.DiagnosticCategory.allCases where cat != .all {
+            XCTAssertFalse(EngineeringDiagnosticsHubView.filteredTools(category: cat, query: "").isEmpty)
+        }
+        XCTAssertTrue(EngineeringDiagnosticsHubView.filteredTools(category: .all, query: "EN 13136").contains { $0.id == "prv-sizing" })
+        XCTAssertTrue(EngineeringDiagnosticsHubView.filteredTools(category: .all, query: "ISO 9906").contains { $0.id == "pump-hydraulic-power" })
+
         for tool in tools {
             XCTAssertFalse(tool.titleRU.isEmpty)
             XCTAssertFalse(tool.titleEN.isEmpty)
