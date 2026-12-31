@@ -123,6 +123,11 @@ public final class ModuleWorkspaceViewModel {
     public var insulationThicknessMMText: String = "100.0"
     public var insulationConductivityText: String = ""
     public var m02SolarFactorText: String = "1.0"
+    public var m02UseDoorInfiltration: Bool = false
+    public var m02DoorHeightMText: String = "2.2"
+    public var m02DoorWidthMText: String = "1.2"
+    public var m02DoorOpenHoursText: String = "1.5"
+    public var m02DoorCurtainPctText: String = "75.0"
     public var dailyTurnoverText: String = "1500.0"
     public var storedMassText: String = "8000.0"
     public var incomingTempText: String = "18.0"
@@ -313,6 +318,11 @@ public final class ModuleWorkspaceViewModel {
         let insulationThicknessMMText: String
         let insulationConductivityText: String
         let m02SolarFactorText: String
+        let m02UseDoorInfiltration: Bool
+        let m02DoorHeightMText: String
+        let m02DoorWidthMText: String
+        let m02DoorOpenHoursText: String
+        let m02DoorCurtainPctText: String
         let dailyTurnoverText: String
         let storedMassText: String
         let incomingTempText: String
@@ -426,6 +436,11 @@ public final class ModuleWorkspaceViewModel {
             insulationThicknessMMText: insulationThicknessMMText,
             insulationConductivityText: insulationConductivityText,
             m02SolarFactorText: m02SolarFactorText,
+            m02UseDoorInfiltration: m02UseDoorInfiltration,
+            m02DoorHeightMText: m02DoorHeightMText,
+            m02DoorWidthMText: m02DoorWidthMText,
+            m02DoorOpenHoursText: m02DoorOpenHoursText,
+            m02DoorCurtainPctText: m02DoorCurtainPctText,
             dailyTurnoverText: dailyTurnoverText,
             storedMassText: storedMassText,
             incomingTempText: incomingTempText,
@@ -594,6 +609,14 @@ public final class ModuleWorkspaceViewModel {
             let solarFactor: DimensionlessRatio? = mode == .detailed
                 ? try DimensionlessRatio(rawRatio: try requireDouble(snapshot.m02SolarFactorText, name: "m02SolarFactorText"))
                 : nil
+            let doorSpec: M02DoorInfiltrationSpec? = (mode == .detailed && snapshot.m02UseDoorInfiltration)
+                ? M02DoorInfiltrationSpec(
+                    doorHeight: try Length.meter(try requireDouble(snapshot.m02DoorHeightMText, name: "m02DoorHeightMText")),
+                    doorWidth: try Length.meter(try requireDouble(snapshot.m02DoorWidthMText, name: "m02DoorWidthMText")),
+                    openDurationPerDay: try TimeDuration.hours(try requireDouble(snapshot.m02DoorOpenHoursText, name: "m02DoorOpenHoursText")),
+                    curtainEffectiveness: try Percentage(percent: try requireDouble(snapshot.m02DoorCurtainPctText, name: "m02DoorCurtainPctText"))
+                )
+                : nil
             let turnover = try Mass.kg(try requireDouble(snapshot.dailyTurnoverText, name: "dailyTurnoverText"))
             let stored = try Mass.kg(try requireDouble(snapshot.storedMassText, name: "storedMassText"))
             let tIn = try Temperature.celsius(try requireDouble(snapshot.incomingTempText, name: "incomingTempText"))
@@ -631,6 +654,7 @@ public final class ModuleWorkspaceViewModel {
                 productIncomingTemp: tIn,
                 productTargetTemp: tOut,
                 productSpec: productSpec,
+                doorInfiltration: doorSpec,
                 atmosphericReference: atm,
                 lightingPower: lightP,
                 evaporatorFanPower: fanP

@@ -200,6 +200,15 @@ public struct ModuleInputViews: View {
             NumericQuantityField(label: isRU ? "Т конечная" : "Target T", unit: "°C", text: $vm.targetTempText)
             NumericQuantityField(label: isRU ? "Освещение" : "Lighting Power", unit: "kW", text: $vm.lightingPowerText)
             NumericQuantityField(label: isRU ? "Вентиляторы ВО" : "Evap Fans Power", unit: "kW", text: $vm.fanPowerText)
+            if isDetailed {
+                Toggle(isRU ? "Инфильтрация по двери (Gosney–Olama)" : "Door Infiltration (Gosney–Olama)", isOn: $vm.m02UseDoorInfiltration)
+                if vm.m02UseDoorInfiltration {
+                    NumericQuantityField(label: isRU ? "Высота проёма" : "Door Height", unit: "m", text: $vm.m02DoorHeightMText)
+                    NumericQuantityField(label: isRU ? "Ширина проёма" : "Door Width", unit: "m", text: $vm.m02DoorWidthMText)
+                    NumericQuantityField(label: isRU ? "Открыта в сутки" : "Open Time / Day", unit: "h", text: $vm.m02DoorOpenHoursText)
+                    NumericQuantityField(label: isRU ? "КПД завесы (ПВХ/возд.)" : "Curtain Effectiveness", unit: "%", text: $vm.m02DoorCurtainPctText)
+                }
+            }
             NavigationLink {
                 PsychrometricsView()
             } label: {
