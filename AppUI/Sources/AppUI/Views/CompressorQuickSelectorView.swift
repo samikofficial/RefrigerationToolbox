@@ -389,7 +389,7 @@ public struct CompressorQuickSelectorView: View {
             guard cycleRes.status != .blocked, let out = cycleRes.output, let vSuc = out.suctionVolumeFlow else {
                 return SelectionOutcome(cycleResult: cycleRes, requiredSweptM3H: nil, matches: [], errorMessage: nil)
             }
-            let vSucM3H = vSuc.value(in: .cubicMeterPerHour)
+            let vSucM3H = vSuc.value(in: .cubicMetersPerHour)
             let matches = matchCompressors(
                 env: env,
                 suctionVolumeM3H: vSucM3H,
@@ -426,7 +426,7 @@ public struct CompressorQuickSelectorView: View {
         var scored: [MatchedCompressor] = []
         for rec in candidates {
             guard let disp = rec.displacement50Hz else { continue }
-            let dispM3H = disp.value(in: .cubicMeterPerHour)
+            let dispM3H = disp.value(in: .cubicMetersPerHour)
             let isScrew = rec.compressorType == .screwSemihermetic || rec.compressorType == .screwOpen
             let etaV = isScrew ? 0.85 : 0.78
             let reqVH = suctionVolumeM3H / etaV

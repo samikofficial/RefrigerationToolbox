@@ -415,7 +415,7 @@ public struct ColdRoomToCompressorWizardView: View {
             if cycRes.status != .blocked, let cycOut = cycRes.output, let vSuc = cycOut.suctionVolumeFlow {
                 matches = CompressorQuickSelectorView.matchCompressors(
                     env: env,
-                    suctionVolumeM3H: vSuc.value(in: .cubicMeterPerHour)
+                    suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
                 )
             }
             return WizardOutcome(
