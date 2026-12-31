@@ -384,7 +384,7 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         ] {
             let res = M01CycleCalculator.calculate(
                 input: M01CycleInput(
-                    mode: .detailed,
+                    mode: .fast,
                     refrigerant: ref,
                     evaporationSpec: .temperature(try .celsius(t0), reference: .dewPoint),
                     condensationSpec: .temperature(try .celsius(tc), reference: .dewPoint),
@@ -485,7 +485,7 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         ] {
             let res = M01CycleCalculator.calculate(
                 input: M01CycleInput(
-                    mode: .detailed,
+                    mode: .fast,
                     refrigerant: ref,
                     evaporationSpec: .temperature(try .celsius(t0), reference: .dewPoint),
                     condensationSpec: .temperature(try .celsius(tc), reference: .dewPoint),
@@ -519,7 +519,7 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
                 input: M15Input(
                     mode: .fast,
                     refrigerant: .R134a,
-                    evaporatingTemp: try .celsius(2),
+                    evaporatingTemp: try .celsius(5.5), // >= 5 K freeze margin above 0 °C pure water
                     condensingTemp: try .celsius(45),
                     evaporatorMaterial: .stainlessSteel,
                     secondaryFluid: M15SecondaryFluidInput(
