@@ -176,6 +176,9 @@ public final class ModuleWorkspaceViewModel {
     public var m09WinterTempText: String = "-10.0"
     public var m09ShoulderTempText: String = "10.0"
     public var m09SummerTempText: String = "24.5"
+    public var m09WinterHoursText: String = "2200"
+    public var m09ShoulderHoursText: String = "4360"
+    public var m09SummerHoursText: String = "2200"
 
     // MARK: - M11 P/T & SH/SC Drafts
     public var m11ModeIndex: Int = 0 // 0: P from T, 1: T from P, 2: Field SH/SC
@@ -201,6 +204,9 @@ public final class ModuleWorkspaceViewModel {
     public var m13MotorMRAText: String = "22.0"
     public var m13MotorLRAText: String = "112.0"
     public var m13CableLengthText: String = "25.0"
+    public var m13PowerFactorText: String = "0.85"
+    public var m13MaxVoltageDropPctText: String = "5.0"
+    public var m13CableAmbientTempText: String = "25.0"
 
     // MARK: - M14 Marine Drafts
     public var m14SeawaterTempText: String = "32.0"
@@ -216,6 +222,7 @@ public final class ModuleWorkspaceViewModel {
     public var m15FluidInletTempText: String = "12.0"
     public var m15FluidOutletTempText: String = "7.0"
     public var m15LoopPressureDropBarText: String = "0.8"
+    public var m15EvapPressureDropBarText: String = "0.35"
 
     private var activeTask: Task<Void, Never>?
 
@@ -347,6 +354,9 @@ public final class ModuleWorkspaceViewModel {
         let m09WinterTempText: String
         let m09ShoulderTempText: String
         let m09SummerTempText: String
+        let m09WinterHoursText: String
+        let m09ShoulderHoursText: String
+        let m09SummerHoursText: String
 
         let m11ModeIndex: Int
         let m11SuctionPressureText: String
@@ -369,6 +379,9 @@ public final class ModuleWorkspaceViewModel {
         let m13MotorMRAText: String
         let m13MotorLRAText: String
         let m13CableLengthText: String
+        let m13PowerFactorText: String
+        let m13MaxVoltageDropPctText: String
+        let m13CableAmbientTempText: String
 
         let m14SeawaterTempText: String
         let m14TubeMaterial: M14TubeMaterial
@@ -382,6 +395,7 @@ public final class ModuleWorkspaceViewModel {
         let m15FluidInletTempText: String
         let m15FluidOutletTempText: String
         let m15LoopPressureDropBarText: String
+        let m15EvapPressureDropBarText: String
     }
 
     private func captureSnapshot() -> InputSnapshot {
@@ -445,6 +459,9 @@ public final class ModuleWorkspaceViewModel {
             m09WinterTempText: m09WinterTempText,
             m09ShoulderTempText: m09ShoulderTempText,
             m09SummerTempText: m09SummerTempText,
+            m09WinterHoursText: m09WinterHoursText,
+            m09ShoulderHoursText: m09ShoulderHoursText,
+            m09SummerHoursText: m09SummerHoursText,
             m11ModeIndex: m11ModeIndex,
             m11SuctionPressureText: m11SuctionPressureText,
             m11SuctionGasTempText: m11SuctionGasTempText,
@@ -464,6 +481,9 @@ public final class ModuleWorkspaceViewModel {
             m13MotorMRAText: m13MotorMRAText,
             m13MotorLRAText: m13MotorLRAText,
             m13CableLengthText: m13CableLengthText,
+            m13PowerFactorText: m13PowerFactorText,
+            m13MaxVoltageDropPctText: m13MaxVoltageDropPctText,
+            m13CableAmbientTempText: m13CableAmbientTempText,
             m14SeawaterTempText: m14SeawaterTempText,
             m14TubeMaterial: m14TubeMaterial,
             m14RollAngleText: m14RollAngleText,
@@ -474,7 +494,8 @@ public final class ModuleWorkspaceViewModel {
             m15CoolingDutyText: m15CoolingDutyText,
             m15FluidInletTempText: m15FluidInletTempText,
             m15FluidOutletTempText: m15FluidOutletTempText,
-            m15LoopPressureDropBarText: m15LoopPressureDropBarText
+            m15LoopPressureDropBarText: m15LoopPressureDropBarText,
+            m15EvapPressureDropBarText: m15EvapPressureDropBarText
         )
     }
 
@@ -734,25 +755,26 @@ public final class ModuleWorkspaceViewModel {
                     startingMethod: startingMethod,
                     cableLineLength: try Length.meter(try requireDouble(snapshot.m13CableLengthText, name: "m13CableLengthText")),
                     pue7Dataset: pue7,
-                    maxAllowedVoltageDrop: try Percentage(percent: 5.0),
-                    ambientTempForCable: try Temperature.celsius(25.0)
+                    maxAllowedVoltageDrop: try Percentage(percent: try requireDouble(snapshot.m13MaxVoltageDropPctText, name: "m13MaxVoltageDropPctText")),
+                    ambientTempForCable: try Temperature.celsius(try requireDouble(snapshot.m13CableAmbientTempText, name: "m13CableAmbientTempText"))
                 )
                 return .m13(M13BitzerElectricalAdapter().calculate(request: req))
             }
 
+            let cosPhi = try PowerFactor(rawValue: try requireDouble(snapshot.m13PowerFactorText, name: "m13PowerFactorText"))
             let supply = M13SupplySpec(
                 phaseCount: .threePhase,
                 motorNominalVoltage: try Voltage.volts(try requireDouble(snapshot.m13MotorNominalVoltageText, name: "m13MotorNominalVoltageText")),
                 gridVoltage: try Voltage.volts(try requireDouble(snapshot.m13GridVoltageText, name: "m13GridVoltageText")),
                 supplyFrequency: try Frequency.hz(try requireDouble(snapshot.frequencyHzText, name: "frequencyHzText")),
-                powerFactor: try PowerFactor(rawValue: 0.85)
+                powerFactor: cosPhi
             )
             let load = M13ElectricalLoadItem(
                 id: "comp-1",
                 category: .compressor,
                 maxOperatingCurrentMRA: try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText")),
                 lockedRotorCurrentLRA: try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorLRAText, name: "m13MotorLRAText")),
-                powerFactor: try PowerFactor(rawValue: 0.85),
+                powerFactor: cosPhi,
                 startingMethod: startingMethod
             )
             let conductorRows = pue7.cables.map { entry in
@@ -770,8 +792,8 @@ public final class ModuleWorkspaceViewModel {
             let cable = M13CableSizingSpec(
                 lineLength: try Length.meter(try requireDouble(snapshot.m13CableLengthText, name: "m13CableLengthText")),
                 material: .copper,
-                maxAllowedVoltageDrop: try Percentage(percent: 5.0),
-                ambientTemp: try Temperature.celsius(25.0),
+                maxAllowedVoltageDrop: try Percentage(percent: try requireDouble(snapshot.m13MaxVoltageDropPctText, name: "m13MaxVoltageDropPctText")),
+                ambientTemp: try Temperature.celsius(try requireDouble(snapshot.m13CableAmbientTempText, name: "m13CableAmbientTempText")),
                 verifiedConductorTable: conductorRows
             )
             let input = M13Input(
@@ -886,7 +908,7 @@ public final class ModuleWorkspaceViewModel {
                 ),
                 coolingDuty: try ThermalPower.kW(try requireDouble(snapshot.m15CoolingDutyText, name: "m15CoolingDutyText")),
                 hydraulicLoop: M15HydraulicLoopInput(
-                    evaporatorPressureDrop: try PressureDelta.bar(0.35),
+                    evaporatorPressureDrop: try PressureDelta.bar(try requireDouble(snapshot.m15EvapPressureDropBarText, name: "m15EvapPressureDropBarText")),
                     externalLoopPressureDrop: try PressureDelta.bar(try requireDouble(snapshot.m15LoopPressureDropBarText, name: "m15LoopPressureDropBarText")),
                     pumpEfficiency: mode == .detailed ? try Percentage(percent: 72.0) : nil,
                     motorEfficiency: mode == .detailed ? try Percentage(percent: 90.0) : nil
@@ -1003,10 +1025,13 @@ public final class ModuleWorkspaceViewModel {
             let tWinter = try requireDouble(snapshot.m09WinterTempText, name: "m09WinterTempText")
             let tShoulder = try requireDouble(snapshot.m09ShoulderTempText, name: "m09ShoulderTempText")
             let tSummer = try requireDouble(snapshot.m09SummerTempText, name: "m09SummerTempText")
+            let hWinter = try requireDouble(snapshot.m09WinterHoursText, name: "m09WinterHoursText")
+            let hShoulder = try requireDouble(snapshot.m09ShoulderHoursText, name: "m09ShoulderHoursText")
+            let hSummer = try requireDouble(snapshot.m09SummerHoursText, name: "m09SummerHoursText")
             let bins = [
-                M09TemperatureBin(id: "winter", label: "Winter", ambientTemp: try Temperature.celsius(tWinter), duration: try TimeDuration.hours(2200.0)),
-                M09TemperatureBin(id: "shoulder", label: "Spring/Autumn", ambientTemp: try Temperature.celsius(tShoulder), duration: try TimeDuration.hours(4360.0)),
-                M09TemperatureBin(id: "summer", label: "Summer", ambientTemp: try Temperature.celsius(tSummer), duration: try TimeDuration.hours(2200.0))
+                M09TemperatureBin(id: "winter", label: "Winter", ambientTemp: try Temperature.celsius(tWinter), duration: try TimeDuration.hours(hWinter)),
+                M09TemperatureBin(id: "shoulder", label: "Spring/Autumn", ambientTemp: try Temperature.celsius(tShoulder), duration: try TimeDuration.hours(hShoulder)),
+                M09TemperatureBin(id: "summer", label: "Summer", ambientTemp: try Temperature.celsius(tSummer), duration: try TimeDuration.hours(hSummer))
             ]
             let load = M09CoolingLoadProfile.constant(try ThermalPower.kW(try requireDouble(snapshot.m09DesignLoadKWText, name: "m09DesignLoadKWText")))
             let comp = M09CompressorSystemSpec.parametricEnvelope(

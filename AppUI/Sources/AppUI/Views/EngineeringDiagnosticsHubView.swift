@@ -172,7 +172,8 @@ public struct EngineeringDiagnosticsHubView: View {
                                 title: isRU ? tool.titleRU : tool.titleEN,
                                 subtitle: tool.standardRef,
                                 systemImage: tool.systemImage,
-                                verificationLevel: tool.verificationLevel
+                                verificationLevel: tool.verificationLevel,
+                                isRU: isRU
                             )
 
                             Text(isRU ? tool.summaryRU : tool.summaryEN)

@@ -8,17 +8,20 @@ public struct EngineeringSectionHeader: View {
     public let subtitle: String?
     public let systemImage: String?
     public let verificationLevel: VerificationBadge.Level?
+    public let isRU: Bool
 
     public init(
         title: String,
         subtitle: String? = nil,
         systemImage: String? = nil,
-        verificationLevel: VerificationBadge.Level? = nil
+        verificationLevel: VerificationBadge.Level? = nil,
+        isRU: Bool = true
     ) {
         self.title = title
         self.subtitle = subtitle
         self.systemImage = systemImage
         self.verificationLevel = verificationLevel
+        self.isRU = isRU
     }
 
     public var body: some View {
@@ -43,7 +46,7 @@ public struct EngineeringSectionHeader: View {
             Spacer(minLength: 4)
 
             if let verificationLevel {
-                VerificationBadge(level: verificationLevel)
+                VerificationBadge(level: verificationLevel, isRU: isRU)
             }
         }
         .padding(.vertical, 2)

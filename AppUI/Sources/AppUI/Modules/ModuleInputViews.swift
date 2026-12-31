@@ -310,7 +310,7 @@ public struct ModuleInputViews: View {
                 .foregroundStyle(.teal)
             }
             if let queryService = env.compressorQueryService {
-                Picker(isRU ? "Компрессор BITZER (M13)" : "BITZER Compressor (M13)", selection: Binding(
+                Picker(isRU ? "Компрессор BITZER" : "BITZER Compressor", selection: Binding(
                     get: { vm.selectedM13CompressorId },
                     set: { newId in
                         vm.selectedM13CompressorId = newId
@@ -345,6 +345,11 @@ public struct ModuleInputViews: View {
             NumericQuantityField(label: "MRA", unit: "A", text: $vm.m13MotorMRAText)
             NumericQuantityField(label: "LRA", unit: "A", text: $vm.m13MotorLRAText)
             NumericQuantityField(label: isRU ? "Длина кабеля" : "Cable Length", unit: "m", text: $vm.m13CableLengthText)
+            if vm.mode == .detailed {
+                NumericQuantityField(label: "cos φ", unit: "", text: $vm.m13PowerFactorText)
+                NumericQuantityField(label: isRU ? "Макс. падение ΔU" : "Max Voltage Drop", unit: "%", text: $vm.m13MaxVoltageDropPctText)
+                NumericQuantityField(label: isRU ? "T среды для кабеля" : "Cable Ambient T", unit: "°C", text: $vm.m13CableAmbientTempText)
+            }
         }
     }
 
@@ -456,6 +461,9 @@ public struct ModuleInputViews: View {
             NumericQuantityField(label: isRU ? "Т входа носителя" : "Fluid Inlet T", unit: "°C", text: $vm.m15FluidInletTempText)
             NumericQuantityField(label: isRU ? "Т выхода носителя" : "Fluid Outlet T", unit: "°C", text: $vm.m15FluidOutletTempText)
             NumericQuantityField(label: isRU ? "Потери напора контура" : "Loop ΔP", unit: "Δbar", text: $vm.m15LoopPressureDropBarText)
+            if vm.mode == .detailed {
+                NumericQuantityField(label: isRU ? "Потери напора испар." : "Evaporator ΔP", unit: "Δbar", text: $vm.m15EvapPressureDropBarText)
+            }
         }
     }
 
@@ -643,6 +651,11 @@ public struct ModuleInputViews: View {
             }
             NumericQuantityField(label: isRU ? "Межсезонье (4360 ч)" : "Shoulder (4360 h)", unit: "°C", text: $vm.m09ShoulderTempText)
             NumericQuantityField(label: isRU ? "Лето (2200 ч)" : "Summer (2200 h)", unit: "°C", text: $vm.m09SummerTempText)
+            if vm.mode == .detailed {
+                NumericQuantityField(label: isRU ? "Часы: зима" : "Winter Hours", unit: "h", text: $vm.m09WinterHoursText)
+                NumericQuantityField(label: isRU ? "Часы: межсезонье" : "Shoulder Hours", unit: "h", text: $vm.m09ShoulderHoursText)
+                NumericQuantityField(label: isRU ? "Часы: лето" : "Summer Hours", unit: "h", text: $vm.m09SummerHoursText)
+            }
             NumericQuantityField(label: isRU ? "Расчётная нагрузка" : "Design Load", unit: "kW", text: $vm.m09DesignLoadKWText)
             NumericQuantityField(label: isRU ? "Ном. эл. мощность" : "Rated Comp. Power", unit: "kW (el)", text: $vm.m09RatedCompPowerKWText)
             NumericQuantityField(label: isRU ? "Тариф" : "Tariff", unit: "RUB/kWh", text: $vm.m09TariffRUBPerKWhText)

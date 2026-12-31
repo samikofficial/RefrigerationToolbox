@@ -114,7 +114,8 @@ public struct DiagnosticToolDetailView: View {
                     title: isRU ? tool.titleRU : tool.titleEN,
                     subtitle: tool.standardRef,
                     systemImage: tool.systemImage,
-                    verificationLevel: tool.verificationLevel
+                    verificationLevel: tool.verificationLevel,
+                    isRU: isRU
                 )
                 .engineeringCard()
 
@@ -206,9 +207,9 @@ public struct DiagnosticToolDetailView: View {
             } else if let out = res.output {
                 EngineeringMetricCard(
                     title: isRU ? "Первичный диагноз" : "Primary State",
-                    value: out.primaryState.rawValue,
+                    value: localizedDiagnosticState(out.primaryState, isRU: isRU),
                     status: res.status,
-                    subtitle: out.findings.map(\.rawValue).joined(separator: ", "),
+                    subtitle: out.findings.map { localizedDiagnosticState($0, isRU: isRU) }.joined(separator: ", "),
                     isRU: isRU
                 )
 
@@ -351,7 +352,7 @@ public struct DiagnosticToolDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Picker(isRU ? "Тип оттайки" : "Defrost Method", selection: $defrostMethod) {
                 ForEach(DefrostMethodKind.allCases, id: \.self) { m in
-                    Text(m.rawValue).tag(m)
+                    Text(localizedDefrostMethod(m, isRU: isRU)).tag(m)
                 }
             }
             .pickerStyle(.segmented)
@@ -1262,6 +1263,34 @@ public struct DiagnosticToolDetailView: View {
         case .failure(let error):
             foulResult = nil
             inputError = error.localizedDescription
+        }
+    }
+
+    private func localizedDiagnosticState(_ state: RefrigerationDiagnosticState, isRU: Bool) -> String {
+        switch state {
+        case .normal:
+            return isRU ? "Норма" : "Normal"
+        case .undercharged:
+            return isRU ? "Недозаправка" : "Undercharged"
+        case .overcharged:
+            return isRU ? "Перезаправка" : "Overcharged"
+        case .liquidSluggingRisk:
+            return isRU ? "Риск залива" : "Slugging Risk"
+        case .restrictedExpansionOrFilter:
+            return isRU ? "Засорение ТРВ / фильтра" : "TXV / Filter Restriction"
+        case .condenserFoulingOrNonCondensables:
+            return isRU ? "Загрязнение / неконденсир." : "Fouling / Non-Condensables"
+        }
+    }
+
+    private func localizedDefrostMethod(_ method: DefrostMethodKind, isRU: Bool) -> String {
+        switch method {
+        case .electric:
+            return isRU ? "ТЭН" : "Electric"
+        case .hotGas:
+            return isRU ? "Гор. газ" : "Hot Gas"
+        case .offCycle:
+            return isRU ? "Естеств." : "Off-Cycle"
         }
     }
 

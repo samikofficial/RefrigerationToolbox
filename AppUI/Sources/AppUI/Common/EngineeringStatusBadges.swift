@@ -51,9 +51,19 @@ public struct VerificationBadge: View {
     }
 
     public let level: Level
+    public let isRU: Bool
 
-    public init(level: Level) {
+    public init(level: Level, isRU: Bool = true) {
         self.level = level
+        self.isRU = isRU
+    }
+
+    private var label: String {
+        switch level {
+        case .approved: return isRU ? "ПРОВЕРЕНО" : "VERIFIED"
+        case .candidate: return isRU ? "ПРЕДВАР." : "CANDIDATE"
+        case .blocked: return isRU ? "БЛОКИР." : "BLOCKED"
+        }
     }
 
     private var tint: Color {
@@ -73,7 +83,7 @@ public struct VerificationBadge: View {
     }
 
     public var body: some View {
-        Label(level.rawValue, systemImage: iconName)
+        Label(label, systemImage: iconName)
             .font(AppTheme.metricCompactFont)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -91,9 +101,18 @@ public struct EnvelopeBadge: View {
     }
 
     public let state: State
+    public let isRU: Bool
 
-    public init(state: State) {
+    public init(state: State, isRU: Bool = true) {
         self.state = state
+        self.isRU = isRU
+    }
+
+    private var label: String {
+        switch state {
+        case .inEnvelope: return isRU ? "В КОНВЕРТЕ" : "IN ENVELOPE"
+        case .outOfEnvelope: return isRU ? "ВНЕ КОНВЕРТА" : "OUT OF ENVELOPE"
+        }
     }
 
     private var tint: Color {
@@ -111,7 +130,7 @@ public struct EnvelopeBadge: View {
     }
 
     public var body: some View {
-        Label(state.rawValue, systemImage: iconName)
+        Label(label, systemImage: iconName)
             .font(AppTheme.metricCompactFont)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)

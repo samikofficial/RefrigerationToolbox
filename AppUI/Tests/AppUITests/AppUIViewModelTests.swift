@@ -249,5 +249,133 @@ final class AppUIViewModelTests: XCTestCase {
         XCTAssertTrue(svg.hasSuffix("</svg>"))
         XCTAssertFalse(svg.contains("NaN"))
     }
+
+    func testAdversarialInputsAndRedTeamSecurity() throws {
+        let env = AppEnvironment()
+        XCTAssertEqual(env.dataLoadErrors, [])
+
+        // 1. Diagnostics Hub coverage (10 unique tools)
+        let toolIds = EngineeringDiagnosticsHubView.tools.map(\.id)
+        XCTAssertEqual(toolIds.count, 10)
+        XCTAssertEqual(Set(toolIds).count, 10, "Diagnostic tool IDs must be unique")
+
+        // 2. BITZER R410A exact rating grid inline check
+        let r410Matches = CompressorQuickSelectorView.matchCompressors(
+            env: env,
+            refrigerant: .R410A,
+            tEvapC: -5.0,
+            tCondC: 40.0,
+            suctionVolumeM3H: 10.0,
+            frequencyHz: 50,
+            manufacturerFilter: "BITZER"
+        )
+        if let rated = r410Matches.first(where: { $0.bitzerGridRating != nil }) {
+            let r = try XCTUnwrap(rated.bitzerGridRating)
+            XCTAssertTrue(rated.envelopeVerified)
+            XCTAssertGreaterThan(r.coolingCapacity.value(in: .kilowatt), 0.0)
+            XCTAssertGreaterThan(r.cop.rawValue, 1.0)
+        } else {
+            XCTFail("Expected at least one BITZER R410A candidate with verified rating grid")
+        }
+
+        // 3. Red-team adversarial fuzzing on ModuleWorkspaceViewModel
+        let badInputs = ["", "NaN", "inf", "<script>alert(1)</script>", "-99999"]
+        let vm = ModuleWorkspaceViewModel(activeModule: .m01)
+        for bad in badInputs {
+            vm.evapTempText = bad
+            vm.runCalculation(env: env)
+            vm.cancelActiveCalculation()
+        }
+        vm.evapTempText = "50"
+        vm.condTempText = "-10"
+        let invertedInput = M01CycleInput(
+            mode: .fast,
+            refrigerant: .R448A,
+            evaporationSpec: .temperature(try Temperature.celsius(50.0), reference: .dewPoint),
+            condensationSpec: .temperature(try Temperature.celsius(-10.0), reference: .dewPoint),
+            usefulSuperheat: try TemperatureDelta.kelvinDelta(7.0),
+            subcooling: try TemperatureDelta.kelvinDelta(3.0),
+            targetCoolingCapacity: try ThermalPower.kW(10.0),
+            isentropicEfficiency: try Percentage(percent: 70.0),
+            electromechanicalEfficiency: try Percentage(percent: 90.0)
+        )
+        let invertedRes = M01CycleCalculator.calculate(input: invertedInput, thermo: env.thermo)
+        XCTAssertEqual(invertedRes.status, .blocked, "Inverted t0 > tc must be blocked")
+
+        // 4. Adversarial boundary attacks on the 5 new diagnostic estimators
+        let oilRes = OilReturnVelocityChecker().check(input: OilReturnVelocityInput(
+            orientation: .verticalRiser,
+            massFlow: try MassFlow.kgPerSecond(0.0),
+            vaporDensity: try Density(value: 0.0, unit: .kgPerCubicMeter),
+            innerDiameter: try Length.millimeter(0.0),
+            minRequiredVelocity: try Velocity(value: 0.0, unit: .metersPerSecond)
+        ))
+        XCTAssertEqual(oilRes.status, .blocked)
+
+        let fgRes = LiquidLineFlashGasChecker().check(input: LiquidLineFlashGasInput(
+            refrigerant: .R448A,
+            condenserOutletPressure: try AbsolutePressure.bar(1.0),
+            liquidTempAtValve: try Temperature.celsius(40.0),
+            liquidDensity: try Density(value: 0.0, unit: .kgPerCubicMeter),
+            frictionPressureDrop: try PressureDelta(value: 500.0, unit: .kilopascal),
+            verticalRise: try Length.meter(10.0)
+        ), thermo: env.thermo)
+        XCTAssertEqual(fgRes.status, .blocked)
+
+        let insRes = InsulationThicknessEstimator().estimate(input: InsulationThicknessInput(
+            ambientTemp: try Temperature.celsius(25.0),
+            ambientRelativeHumidity: try Percentage(percent: 70.0),
+            coldSurfaceTemp: try Temperature.celsius(-20.0),
+            thermalConductivity: try ThermalConductivity(value: 0.0, unit: .wPerMK),
+            externalHeatTransferCoeff: try HeatTransferCoeff.wPerM2K(0.0)
+        ))
+        XCTAssertEqual(insRes.status, .blocked)
+
+        let pdRes = ColdRoomPullDownTimeEstimator().estimate(input: ColdRoomPullDownInput(
+            productMass: try Mass(value: 1000.0, unit: .kilogram),
+            productSpecificHeat: try SpecificHeatCapacity(value: 3.4, unit: .kilojoulePerKgK),
+            initialTemp: try Temperature.celsius(2.0),
+            targetTemp: try Temperature.celsius(15.0),
+            evaporatorCapacity: try ThermalPower.kW(5.0),
+            baseHeatLoad: try ThermalPower.kW(10.0)
+        ))
+        XCTAssertEqual(pdRes.status, .blocked)
+
+        let foulRes = CondenserFoulingImpactEstimator().estimate(input: CondenserFoulingImpactInput(
+            cleanOverallU: try HeatTransferCoeff.wPerM2K(0.0),
+            foulingResistance: try ThermalResistance(value: 0.0002, unit: .squareMeterKelvinPerWatt),
+            cleanLMTD: try TemperatureDelta.kelvinDelta(10.0),
+            powerPenaltySensitivity: try PowerPenaltySensitivity(percentPerKelvinDelta: 3.0),
+            cleanCompressorPower: try ElectricalPower.kW(10.0)
+        ))
+        XCTAssertEqual(foulRes.status, .blocked)
+
+        // 5. XSS Attack on HTMLReportExporter
+        let xssPayload = "<script>alert('xss')</script> & Test"
+        let doc = EngineeringReportDocument(
+            reportKind: .draft,
+            language: .ru,
+            header: ReportHeader(
+                projectId: "p-xss",
+                projectName: xssPayload,
+                generatedAtISO: "2026-12-31T14:00:00Z",
+                appVersion: "1.0.0",
+                coreVersion: "1.0.0",
+                thermoBackends: ["test"],
+                catalog: nil,
+                calculationModes: [.m01: .fast],
+                draftWatermark: nil
+            ),
+            sections: [],
+            assumptionsRegister: [],
+            diagnosticsRegister: [],
+            sourcesRegister: [],
+            billOfMaterials: [],
+            integrity: ReportIntegrity(documentSHA256: "abc123", runResultDigests: [:])
+        )
+        let html = String(decoding: HTMLReportExporter.export(doc), as: UTF8.self)
+        XCTAssertFalse(html.contains("<script>"), "HTMLReportExporter must escape raw <script> tags")
+        XCTAssertTrue(html.contains("&lt;script&gt;"), "HTMLReportExporter must HTML-escape script tags")
+    }
 }
 #endif
