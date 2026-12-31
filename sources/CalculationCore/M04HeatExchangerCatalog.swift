@@ -222,6 +222,7 @@ public enum M04HeatExchangerCatalog {
             role: .condenser,
             supportedRefrigerants: thermofinAllSupported,
             defrostOptions: [],
+            defrostOptionsRU: [],
             summaryRU: "Промышленные воздушные конденсаторы thermofin® (плоские и V-образные) для ГФУ/ГФО, R290 и R717 (NH3).",
             summaryEN: "Industrial air-cooled condensers (flat and V-coil) for HFC/HFO, R290, and R717 (NH3).",
             sourceCitation: thermofinOverviewCitation

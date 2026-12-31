@@ -17,6 +17,9 @@ public struct ColdRoomToCompressorWizardView: View {
         let roomTempC: Double?
         let t0C: Double?
         let tcC: Double?
+        let evapRating: M04StandardRatingAssessment?
+        let condRating: M04StandardRatingAssessment?
+        let topCompressorSwitchgear: (label: String, mraA: Double, selection: M13SwitchgearSelection)?
         let assumptionsList: [String]
         let errorMessage: String?
     }
@@ -591,6 +594,99 @@ public struct ColdRoomToCompressorWizardView: View {
                         }
                     }
 
+                    // Heat Exchangers (EN 328 / EN 327 — Güntner / thermofin®)
+                    if outcome.evapRating != nil || outcome.condRating != nil {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(
+                                isRU ? "Теплообменники (EN 328 / EN 327)" : "Heat Exchangers (EN 328 / EN 327)",
+                                systemImage: "wind.snow"
+                            )
+                            .font(.subheadline.weight(.semibold))
+
+                            if let evap = outcome.evapRating {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(
+                                        isRU
+                                            ? String(format: "ВОП (%@): экв. %.2f кВт • ламели %@", evap.condition.rawValue, evap.equivalentNominalCapacity.value(in: .kilowatt), evap.recommendedFinSpacingMm ?? "—")
+                                            : String(format: "Evap (%@): eq. %.2f kW • fin pitch %@", evap.condition.rawValue, evap.equivalentNominalCapacity.value(in: .kilowatt), evap.recommendedFinSpacingMm ?? "—")
+                                    )
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                                    let evapSeries = evap.matchingSeries.isEmpty
+                                        ? (isRU ? "Нет серий в локальном каталоге" : "No bundled series")
+                                        : evap.matchingSeries.map { "\($0.manufacturer.rawValue) \($0.seriesCode)" }.joined(separator: ", ")
+                                    Text((isRU ? "Серии: " : "Series: ") + evapSeries)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            if let cond = outcome.condRating {
+                                Divider()
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(
+                                        isRU
+                                            ? String(format: "Конденсатор (%@): экв. %.2f кВт", cond.condition.rawValue, cond.equivalentNominalCapacity.value(in: .kilowatt))
+                                            : String(format: "Condenser (%@): eq. %.2f kW", cond.condition.rawValue, cond.equivalentNominalCapacity.value(in: .kilowatt))
+                                    )
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                                    let condSeries = cond.matchingSeries.isEmpty
+                                        ? (isRU ? "Нет серий в локальном каталоге" : "No bundled series")
+                                        : cond.matchingSeries.map { "\($0.manufacturer.rawValue) \($0.seriesCode)" }.joined(separator: ", ")
+                                    Text((isRU ? "Серии: " : "Series: ") + condSeries)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+
+                            Text(
+                                isRU
+                                    ? "Точный подбор модели — в Güntner GPC / каталогах thermofin® (без выдуманных кВт)."
+                                    : "Exact model selection requires Güntner GPC / thermofin® sheets (zero fabricated kW)."
+                            )
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                        }
+                        .engineeringCard()
+                    }
+
+                    // Top Compressor Switchgear (Siemens / ABB, 400 V 3~ DOL)
+                    if let sw = outcome.topCompressorSwitchgear {
+                        let na = isRU ? "н/д" : "n/a"
+                        let sMSP = sw.selection.siemens.motorStarterProtector?.orderNumber ?? na
+                        let sCont = sw.selection.siemens.contactor?.orderNumber ?? na
+                        let aMSP = sw.selection.abb.motorStarterProtector?.orderNumber ?? na
+                        let aCont = sw.selection.abb.contactor?.orderNumber ?? na
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Label(
+                                    isRU ? "Автоматика щита (400 В 3~, DOL)" : "Panel Switchgear (400 V 3~, DOL)",
+                                    systemImage: "bolt.shield"
+                                )
+                                .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text(String(format: isRU ? "MRA %.1f А" : "MRA %.1f A", sw.mraA))
+                                    .font(.caption2.monospacedDigit().weight(.medium))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(sw.label)
+                                .font(.caption.weight(.medium))
+                            Text("Siemens: \(sMSP) / \(sCont)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.teal)
+                            Text("ABB: \(aMSP) / \(aCont)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.red)
+                            Text(
+                                isRU
+                                    ? "Предварительный подбор по MRA (400 В 3~, DOL). Пусковой ток LRA и отсечка не проверены — уточните в модуле M13."
+                                    : "Preliminary sizing from MRA (400 V 3~, DOL). Inrush LRA / magnetic trip not checked — verify in M13."
+                            )
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                        }
+                        .engineeringCard()
+                    }
+
                     // Share Cold Room Summary
                     ShareLink(
                         item: wizardShareText(outcome: outcome, loadOut: loadOut, isRU: isRU)
@@ -686,6 +782,9 @@ public struct ColdRoomToCompressorWizardView: View {
                 roomTempC: nil,
                 t0C: nil,
                 tcC: nil,
+                evapRating: nil,
+                condRating: nil,
+                topCompressorSwitchgear: nil,
                 assumptionsList: [],
                 errorMessage: isRU ? "Справочник продуктов (food_thermal_properties_v1.json) не загружен." : "Food properties dataset (food_thermal_properties_v1.json) is not loaded."
             )
@@ -710,6 +809,9 @@ public struct ColdRoomToCompressorWizardView: View {
                 roomTempC: nil,
                 t0C: nil,
                 tcC: nil,
+                evapRating: nil,
+                condRating: nil,
+                topCompressorSwitchgear: nil,
                 assumptionsList: [],
                 errorMessage: isRU ? "Проверьте введённые числа (размеры и ΔT должны быть > 0)." : "Check numeric inputs (dimensions & ΔT must be > 0)."
             )
@@ -758,6 +860,9 @@ public struct ColdRoomToCompressorWizardView: View {
                     roomTempC: nil,
                     t0C: nil,
                     tcC: nil,
+                    evapRating: nil,
+                    condRating: nil,
+                    topCompressorSwitchgear: nil,
                     assumptionsList: [],
                     errorMessage: nil
                 )
@@ -789,15 +894,69 @@ public struct ColdRoomToCompressorWizardView: View {
                     suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
                 )
             }
+            let evapRating = try? M04HeatExchangerCatalog.evaluateStandardRating(
+                role: .evaporator,
+                refrigerant: refrigerant,
+                heatDuty: loadOut.requiredEquipmentCapacity,
+                airInletTemp: try Temperature.celsius(tCh),
+                deltaT1: try TemperatureDelta.kelvinDelta(dTEvap),
+                airDensityCorrectionRatio: try DimensionlessRatio(rawRatio: 1.0)
+            )
+            let condRating: M04StandardRatingAssessment?
+            if cycRes.status != .blocked, let cycOut = cycRes.output, let qCond = cycOut.condenserHeatRejection {
+                condRating = try? M04HeatExchangerCatalog.evaluateStandardRating(
+                    role: .condenser,
+                    refrigerant: refrigerant,
+                    heatDuty: qCond,
+                    airInletTemp: try Temperature.celsius(tAmb),
+                    deltaT1: try TemperatureDelta.kelvinDelta(dTCond),
+                    airDensityCorrectionRatio: try DimensionlessRatio(rawRatio: 1.0)
+                )
+            } else {
+                condRating = nil
+            }
+            let topCompressorSwitchgear: (label: String, mraA: Double, selection: M13SwitchgearSelection)?
+            if let top = matches.first, let mra = top.record.maxOperatingCurrent {
+                let loadItem = M13ElectricalLoadItem(
+                    id: top.record.model,
+                    category: .compressor,
+                    maxOperatingCurrentMRA: mra,
+                    startingMethod: .directOnLine
+                )
+                let loadEval = M13LoadElectricalResult(
+                    id: top.record.model,
+                    runningCurrent: mra,
+                    voltageScaledLRA: nil,
+                    effectiveStartingCurrent: mra,
+                    requiredContactorAC3Current: mra,
+                    requiredContactorCount: 1
+                )
+                let sel = M13ElectricalApparatusSelector.select(
+                    load: loadItem,
+                    result: loadEval,
+                    phaseCount: .threePhase
+                )
+                topCompressorSwitchgear = (
+                    label: "\(top.record.manufacturer.rawValue) \(top.record.model)",
+                    mraA: mra.value(in: .ampere),
+                    selection: sel
+                )
+            } else {
+                topCompressorSwitchgear = nil
+            }
             let assumptions = isRU ? [
                 "Продукт: \(food.nameRU) (источник: \(foods.header.sourceId); теплота дыхания не учтена).",
                 "Камера (быстрый режим): ППУ \(insMM) мм, оборот \(turnover) кг/сут, хранение \(stored) кг, T_пост \(tIn) °C, RH 85%/60%, свет 0.24 кВт, вентиляторы 0.50 кВт.",
                 "Цикл M01: ΔT_исп = \(dTEvap) ΔK, ΔT_конд = \(dTCond) ΔK, привязка dew point, SH = 7 ΔK, SC = 3 ΔK, η_is = 70 %, η_em = 90 %.",
+                "EN 328 / EN 327: уровень моря (коэффициент плотности воздуха ρ/ρ₀ = 1.0).",
+                "Автоматика щита: ориентир по MRA при 400 В 3~, прямой пуск DOL; пусковой ток LRA и магнитная отсечка не проверены (уточните в M13).",
                 "Отбор строго по Vₕ ≥ V_suc (50 Гц) — реальное Q₀ не проверено (ηᵥ < 1)."
             ] : [
                 "Product: \(food.nameEN) (source: \(foods.header.sourceId); respiration heat not included).",
                 "Room (quick mode): insulation \(insMM) mm, turnover \(turnover) kg/d, stored \(stored) kg, T_in \(tIn) °C, RH 85%/60%, lighting 0.24 kW, fans 0.50 kW.",
                 "M01 cycle: ΔT_evap = \(dTEvap) ΔK, ΔT_cond = \(dTCond) ΔK, dew point ref, SH = 7 ΔK, SC = 3 ΔK, η_is = 70%, η_em = 90%.",
+                "EN 328 / EN 327: sea-level air density ratio (ρ/ρ₀ = 1.0).",
+                "Switchgear preview: sized from MRA at 400 V 3~ DOL; inrush LRA and magnetic trip not checked (verify in M13).",
                 "Screened strictly by Vₕ ≥ V_suc (50 Hz) — actual Q₀ not verified (ηᵥ < 1)."
             ]
             return WizardOutcome(
@@ -808,6 +967,9 @@ public struct ColdRoomToCompressorWizardView: View {
                 roomTempC: tCh,
                 t0C: t0C,
                 tcC: tcC,
+                evapRating: evapRating,
+                condRating: condRating,
+                topCompressorSwitchgear: topCompressorSwitchgear,
                 assumptionsList: assumptions,
                 errorMessage: nil
             )
@@ -820,6 +982,9 @@ public struct ColdRoomToCompressorWizardView: View {
                 roomTempC: nil,
                 t0C: nil,
                 tcC: nil,
+                evapRating: nil,
+                condRating: nil,
+                topCompressorSwitchgear: nil,
                 assumptionsList: [],
                 errorMessage: error.localizedDescription
             )
@@ -828,19 +993,31 @@ public struct ColdRoomToCompressorWizardView: View {
 
     private static func airCoolerGuidance(roomTempC: Double, t0C: Double, isRU: Bool) -> String {
         let dt = max(0, roomTempC - t0C)
-        if roomTempC >= 0 {
-            return isRU
-                ? String(format: "Класс SC2 (охлаждение): ΔT₁ ≈ %.0f К, шаг ламелей 4–7 мм, оттайка воздухом/ТЭН.", dt)
-                : String(format: "SC2 class (chiller): ΔT₁ ≈ %.0f K, fin pitch 4–7 mm, off-cycle/electric defrost.", dt)
-        } else if roomTempC >= -25 {
-            return isRU
-                ? String(format: "Класс SC3 (заморозка): ΔT₁ ≈ %.0f К, шаг ламелей 7–10 мм, оттайка ТЭН/гор. газ.", dt)
-                : String(format: "SC3 class (freezer): ΔT₁ ≈ %.0f K, fin pitch 7–10 mm, electric/hot-gas defrost.", dt)
+        let cls: String
+        if roomTempC >= 5.0 {
+            cls = "EN 328 SC1"
+        } else if roomTempC >= -5.0 {
+            cls = "EN 328 SC2"
+        } else if roomTempC >= -22.0 {
+            cls = "EN 328 SC3"
         } else {
-            return isRU
-                ? String(format: "Класс SC4 (шоковая): ΔT₁ ≈ %.0f К, шаг ламелей 10–12 мм, оттайка гор. газом/ТЭН.", dt)
-                : String(format: "SC4 class (blast): ΔT₁ ≈ %.0f K, fin pitch 10–12 mm, hot-gas/electric defrost.", dt)
+            cls = "EN 328 SC4"
         }
+        let pitch: String
+        let defrost: String
+        if roomTempC >= 2.0 {
+            pitch = isRU ? "4 мм" : "4 mm"
+            defrost = isRU ? "воздушная оттайка" : "air defrost"
+        } else if roomTempC >= -10.0 {
+            pitch = isRU ? "6–7 мм" : "6–7 mm"
+            defrost = isRU ? "ТЭН / воздушная оттайка" : "electric / air defrost"
+        } else {
+            pitch = isRU ? "7–10 мм" : "7–10 mm"
+            defrost = isRU ? "ТЭН / гор. газ" : "electric / hot-gas defrost"
+        }
+        return isRU
+            ? String(format: "%@: ΔT₁ ≈ %.0f К, шаг ламелей %@, %@.", cls, dt, pitch, defrost)
+            : String(format: "%@: ΔT₁ ≈ %.0f K, fin pitch %@, %@.", cls, dt, pitch, defrost)
     }
 
     private func wizardShareText(outcome: WizardOutcome, loadOut: M02ColdRoomOutput, isRU: Bool) -> String {
@@ -867,6 +1044,32 @@ public struct ColdRoomToCompressorWizardView: View {
                 let tag = item.envelopeVerified ? (isRU ? "границы подтверждены" : "verified bounds") : (isRU ? "конверт не верифицирован" : "envelope unverified")
                 lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) \(flowUnit) (\(tag))")
             }
+        }
+        if let evap = outcome.evapRating {
+            lines.append(
+                isRU
+                    ? String(format: "ВОП (%@): %.2f %@ (ламели %@)", evap.condition.rawValue, evap.equivalentNominalCapacity.value(in: .kilowatt), pUnit, evap.recommendedFinSpacingMm ?? "—")
+                    : String(format: "Evap (%@): %.2f %@ (fin %@)", evap.condition.rawValue, evap.equivalentNominalCapacity.value(in: .kilowatt), pUnit, evap.recommendedFinSpacingMm ?? "—")
+            )
+        }
+        if let cond = outcome.condRating {
+            lines.append(
+                isRU
+                    ? String(format: "Конденсатор (%@): %.2f %@", cond.condition.rawValue, cond.equivalentNominalCapacity.value(in: .kilowatt), pUnit)
+                    : String(format: "Cond (%@): %.2f %@", cond.condition.rawValue, cond.equivalentNominalCapacity.value(in: .kilowatt), pUnit)
+            )
+        }
+        if let sw = outcome.topCompressorSwitchgear {
+            let na = isRU ? "н/д" : "n/a"
+            let sMSP = sw.selection.siemens.motorStarterProtector?.orderNumber ?? na
+            let sCont = sw.selection.siemens.contactor?.orderNumber ?? na
+            let aMSP = sw.selection.abb.motorStarterProtector?.orderNumber ?? na
+            let aCont = sw.selection.abb.contactor?.orderNumber ?? na
+            lines.append(
+                isRU
+                    ? "Щит 400 В DOL (\(sw.label), MRA \(String(format: "%.1f", sw.mraA)) А, LRA не проверен): Siemens \(sMSP)/\(sCont) | ABB \(aMSP)/\(aCont)"
+                    : "Switchgear 400V DOL (\(sw.label), MRA \(String(format: "%.1f", sw.mraA)) A, LRA not checked): Siemens \(sMSP)/\(sCont) | ABB \(aMSP)/\(aCont)"
+            )
         }
         return lines.joined(separator: "\n")
     }

@@ -1020,16 +1020,26 @@ public final class ModuleWorkspaceViewModel {
                 : nil
             let primarySeriesFamily: M13CompressorSeriesFamily? = selectedCatalogComp.map { comp in
                 let upper = comp.series.uppercased()
-                if upper.contains("CSH") { return .screwCSH }
-                if upper.contains("CS") { return .screwCS }
-                if upper.contains("HS") { return .screwHS }
+                if upper.hasPrefix("CSH") { return .screwCSH }
+                if upper.hasPrefix("CS") { return .screwCS }
+                if upper.hasPrefix("HS") { return .screwHS }
                 if upper.contains("ECOLINE") { return .ecoline }
                 return .other
             }
-            let primaryMRA: ElectricCurrent = try selectedCatalogComp?.maxOperatingCurrent
-                ?? ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText"))
+            let primaryLoadId: String
+            let primaryMRA: ElectricCurrent
+            if let comp = selectedCatalogComp, let mra = comp.maxOperatingCurrent {
+                primaryLoadId = comp.model
+                primaryMRA = mra
+            } else if let comp = selectedCatalogComp {
+                primaryLoadId = "\(comp.model) (manual MRA)"
+                primaryMRA = try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText"))
+            } else {
+                primaryLoadId = snapshot.m13LoadCategory.rawValue
+                primaryMRA = try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText"))
+            }
             let primaryLoad = M13ElectricalLoadItem(
-                id: selectedCatalogComp?.model ?? snapshot.m13LoadCategory.rawValue,
+                id: primaryLoadId,
                 category: snapshot.m13LoadCategory,
                 maxOperatingCurrentMRA: primaryMRA,
                 lockedRotorCurrentLRA: lraCurrent,

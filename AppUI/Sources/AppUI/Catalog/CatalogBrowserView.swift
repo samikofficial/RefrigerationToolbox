@@ -850,7 +850,7 @@ public struct CatalogBrowserView: View {
                     Text((isRU ? "Хладагенты: " : "Refrigerants: ") + series.supportedRefrigerants.map(\.rawValue).joined(separator: ", "))
                         .font(.caption2.monospaced())
                         .foregroundStyle(.primary)
-                    if !series.defrostOptions.isEmpty {
+                    if !series.defrostOptions(isRU: isRU).isEmpty {
                         Text((isRU ? "Оттайка: " : "Defrost: ") + series.defrostOptions(isRU: isRU).joined(separator: ", "))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
