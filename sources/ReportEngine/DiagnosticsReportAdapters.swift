@@ -279,6 +279,73 @@ public enum DiagnosticsReportAdapters {
         return try makeSection(result, moduleId: .m06, sectionId: sectionId, title: title, runId: runId, rows: rows)
     }
 
+    public static func adaptPipeHeatGain(
+        _ result: CalculationResult<PipeHeatGainOutput>,
+        sectionId: String = "sec-diag-pipe-heat-gain",
+        title: String = "Diagnostics — Insulated Pipe Heat Gain (ISO 12241)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "insulation_thickness", label: "Insulation Thickness", typedValue: .length(out.insulationThickness)))
+            rows.append(.init(key: "total_heat_gain", label: "Total Heat Gain", typedValue: .thermalPower(out.totalHeatGain)))
+            rows.append(.init(key: "heat_gain_per_m", label: "Heat Gain per Meter", typedValue: .thermalPower(out.heatGainPerMeter)))
+            rows.append(.init(key: "outer_surface_temp", label: "Outer Surface Temp", typedValue: .temperature(out.outerSurfaceTemp)))
+        }
+        return try makeSection(result, moduleId: .m05, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptVentilationCoolingLoad(
+        _ result: CalculationResult<VentilationCoolingLoadOutput>,
+        sectionId: String = "sec-diag-ventilation-load",
+        title: String = "Diagnostics — Ventilation & Infiltration Load (ASHRAE Ch. 18)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "dry_air_mass_flow", label: "Dry Air Mass Flow", typedValue: .massFlow(out.dryAirMassFlow)))
+            rows.append(.init(key: "total_load", label: "Total Cooling Load", typedValue: .thermalPower(out.totalLoad)))
+            rows.append(.init(key: "sensible_load", label: "Sensible Load", typedValue: .thermalPower(out.sensibleLoad)))
+            rows.append(.init(key: "latent_load", label: "Latent Load", typedValue: .thermalPower(out.latentLoad)))
+            rows.append(.init(key: "outdoor_enthalpy", label: "Outdoor Enthalpy", typedValue: .enthalpy(out.outdoorEnthalpy)))
+            rows.append(.init(key: "room_enthalpy", label: "Room Enthalpy", typedValue: .enthalpy(out.roomEnthalpy)))
+        }
+        return try makeSection(result, moduleId: .m02, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptCoolingWaterBlowdown(
+        _ result: CalculationResult<CoolingWaterBlowdownOutput>,
+        sectionId: String = "sec-diag-cw-blowdown",
+        title: String = "Diagnostics — Cooling Tower Water Balance (ASHRAE Ch. 40)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "evaporation_rate", label: "Evaporation Rate", typedValue: .massFlow(out.evaporationRate)))
+            rows.append(.init(key: "blowdown_rate", label: "Blowdown Rate", typedValue: .massFlow(out.blowdownRate)))
+            rows.append(.init(key: "drift_loss_rate", label: "Drift Loss Rate", typedValue: .massFlow(out.driftLossRate)))
+            rows.append(.init(key: "makeup_water_rate", label: "Make-Up Water Rate", typedValue: .massFlow(out.makeupWaterRate)))
+        }
+        return try makeSection(result, moduleId: .m04, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptCoolingLoadDiversity(
+        _ result: CalculationResult<CoolingLoadDiversityOutput>,
+        sectionId: String = "sec-diag-load-diversity",
+        title: String = "Diagnostics — Multi-Room Load Diversity (ASHRAE Ch. 16)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "sum_peak_loads", label: "Sum of Peak Loads", typedValue: .thermalPower(out.sumOfPeakLoads)))
+            rows.append(.init(key: "diversity_factor", label: "Diversity Factor", typedValue: .ratio(out.diversityFactor)))
+            rows.append(.init(key: "simultaneous_load", label: "Simultaneous Design Load", typedValue: .thermalPower(out.simultaneousDesignLoad)))
+            rows.append(.init(key: "diversity_savings", label: "Peak Diversity Savings", typedValue: .thermalPower(out.peakDiversitySavings)))
+            rows.append(.init(key: "peak_room", label: "Peak Load Room", typedValue: .text(out.peakRoom.roomName)))
+        }
+        return try makeSection(result, moduleId: .m02, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
     // MARK: - Shared Helper
 
     private static func makeSection<Output: Sendable & Hashable & Codable>(

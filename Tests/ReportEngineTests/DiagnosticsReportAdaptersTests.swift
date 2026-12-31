@@ -486,4 +486,130 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         XCTAssertTrue(secBadTE.typedResults.isEmpty)
         XCTAssertFalse(secBadTE.trace.blockers.isEmpty)
     }
+
+    func testAdaptsPipeHeatGainVentilationBlowdownAndDiversityAndBlocksWhenBlocked() throws {
+        let phg = PipeHeatGainEstimator().estimate(
+            input: PipeHeatGainInput(
+                mode: .detailed,
+                pipeOuterRadius: try Length(value: 21.0, unit: .millimeter),
+                insulationOuterRadius: try Length(value: 53.0, unit: .millimeter),
+                pipeLength: try Length(value: 25.0, unit: .meter),
+                fluidTemp: try Temperature.celsius(-18.0),
+                ambientTemp: try Temperature.celsius(25.0),
+                insulationConductivity: try ThermalConductivity(value: 0.036, unit: .wPerMK),
+                externalHeatTransferCoeff: try HeatTransferCoeff(value: 9.0, unit: .wPerM2K)
+            )
+        )
+        let secPHG = try DiagnosticsReportAdapters.adaptPipeHeatGain(phg, runId: "r-phg")
+        XCTAssertEqual(secPHG.status, .valid)
+        XCTAssertEqual(secPHG.moduleId, .m05)
+        XCTAssertEqual(secPHG.typedResults.count, 4)
+        XCTAssertTrue(secPHG.trace.sources.contains { $0.sourceId == "iso-12241-cylindrical-pipe" })
+
+        let badPHG = PipeHeatGainEstimator().estimate(
+            input: PipeHeatGainInput(
+                mode: .detailed,
+                pipeOuterRadius: try Length(value: 30.0, unit: .millimeter),
+                insulationOuterRadius: try Length(value: 20.0, unit: .millimeter),
+                pipeLength: try Length(value: 25.0, unit: .meter),
+                fluidTemp: try Temperature.celsius(-18.0),
+                ambientTemp: try Temperature.celsius(25.0),
+                insulationConductivity: try ThermalConductivity(value: 0.036, unit: .wPerMK),
+                externalHeatTransferCoeff: try HeatTransferCoeff(value: 9.0, unit: .wPerM2K)
+            )
+        )
+        let secBadPHG = try DiagnosticsReportAdapters.adaptPipeHeatGain(badPHG, runId: "r-phg-bad")
+        XCTAssertEqual(secBadPHG.status, .blocked)
+        XCTAssertTrue(secBadPHG.typedResults.isEmpty)
+        XCTAssertFalse(secBadPHG.trace.blockers.isEmpty)
+
+        let vent = VentilationCoolingLoadEstimator().estimate(
+            input: VentilationCoolingLoadInput(
+                mode: .detailed,
+                volumetricFlowRate: try VolumeFlow(value: 600.0, unit: .cubicMetersPerHour),
+                outdoorDryBulbTemp: try Temperature.celsius(30.0),
+                outdoorRelativeHumidity: try Percentage(percent: 60.0),
+                roomDryBulbTemp: try Temperature.celsius(2.0),
+                roomRelativeHumidity: try Percentage(percent: 80.0)
+            )
+        )
+        let secVent = try DiagnosticsReportAdapters.adaptVentilationCoolingLoad(vent, runId: "r-vent")
+        XCTAssertEqual(secVent.status, .valid)
+        XCTAssertEqual(secVent.moduleId, .m02)
+        XCTAssertEqual(secVent.typedResults.count, 6)
+        XCTAssertTrue(secVent.trace.sources.contains { $0.sourceId == "ashrae-fundamentals-ch18-ventilation-load" })
+
+        let badVent = VentilationCoolingLoadEstimator().estimate(
+            input: VentilationCoolingLoadInput(
+                mode: .detailed,
+                volumetricFlowRate: try VolumeFlow(value: 0.0, unit: .cubicMetersPerHour),
+                outdoorDryBulbTemp: try Temperature.celsius(30.0),
+                outdoorRelativeHumidity: try Percentage(percent: 60.0),
+                roomDryBulbTemp: try Temperature.celsius(2.0),
+                roomRelativeHumidity: try Percentage(percent: 80.0)
+            )
+        )
+        let secBadVent = try DiagnosticsReportAdapters.adaptVentilationCoolingLoad(badVent, runId: "r-vent-bad")
+        XCTAssertEqual(secBadVent.status, .blocked)
+        XCTAssertTrue(secBadVent.typedResults.isEmpty)
+        XCTAssertFalse(secBadVent.trace.blockers.isEmpty)
+
+        let cw = CoolingWaterBlowdownEstimator().estimate(
+            input: CoolingWaterBlowdownInput(
+                mode: .detailed,
+                heatRejection: try ThermalPower.kW(250.0),
+                latentHeatOfVaporization: try Enthalpy(value: 2430.0, unit: .kilojoulePerKg),
+                cyclesOfConcentration: try DimensionlessRatio(rawRatio: 4.0),
+                driftLossRate: try MassFlow(value: 0.0005, unit: .kgPerSecond)
+            )
+        )
+        let secCW = try DiagnosticsReportAdapters.adaptCoolingWaterBlowdown(cw, runId: "r-cw")
+        XCTAssertEqual(secCW.status, .valid)
+        XCTAssertEqual(secCW.moduleId, .m04)
+        XCTAssertEqual(secCW.typedResults.count, 4)
+        XCTAssertTrue(secCW.trace.sources.contains { $0.sourceId == "ashrae-cooling-tower-water-balance" })
+
+        let badCW = CoolingWaterBlowdownEstimator().estimate(
+            input: CoolingWaterBlowdownInput(
+                mode: .detailed,
+                heatRejection: try ThermalPower.kW(250.0),
+                latentHeatOfVaporization: try Enthalpy(value: 2430.0, unit: .kilojoulePerKg),
+                cyclesOfConcentration: try DimensionlessRatio(rawRatio: 1.0),
+                driftLossRate: try MassFlow(value: 0.0005, unit: .kgPerSecond)
+            )
+        )
+        let secBadCW = try DiagnosticsReportAdapters.adaptCoolingWaterBlowdown(badCW, runId: "r-cw-bad")
+        XCTAssertEqual(secBadCW.status, .blocked)
+        XCTAssertTrue(secBadCW.typedResults.isEmpty)
+        XCTAssertFalse(secBadCW.trace.blockers.isEmpty)
+
+        let div = CoolingLoadDiversityEstimator().estimate(
+            input: CoolingLoadDiversityInput(
+                mode: .detailed,
+                rooms: [
+                    RoomCoolingLoadEntry(roomId: "r1", roomName: "Chiller 1", peakLoad: try ThermalPower.kW(18.0)),
+                    RoomCoolingLoadEntry(roomId: "r2", roomName: "Chiller 2", peakLoad: try ThermalPower.kW(12.0)),
+                    RoomCoolingLoadEntry(roomId: "r3", roomName: "Freezer", peakLoad: try ThermalPower.kW(9.5))
+                ],
+                diversityFactor: try DimensionlessRatio(rawRatio: 0.85)
+            )
+        )
+        let secDiv = try DiagnosticsReportAdapters.adaptCoolingLoadDiversity(div, runId: "r-div")
+        XCTAssertEqual(secDiv.status, .valid)
+        XCTAssertEqual(secDiv.moduleId, .m02)
+        XCTAssertEqual(secDiv.typedResults.count, 5)
+        XCTAssertTrue(secDiv.trace.sources.contains { $0.sourceId == "ashrae-diversity-simultaneous-load" })
+
+        let badDiv = CoolingLoadDiversityEstimator().estimate(
+            input: CoolingLoadDiversityInput(
+                mode: .detailed,
+                rooms: [],
+                diversityFactor: try DimensionlessRatio(rawRatio: 0.85)
+            )
+        )
+        let secBadDiv = try DiagnosticsReportAdapters.adaptCoolingLoadDiversity(badDiv, runId: "r-div-bad")
+        XCTAssertEqual(secBadDiv.status, .blocked)
+        XCTAssertTrue(secBadDiv.typedResults.isEmpty)
+        XCTAssertFalse(secBadDiv.trace.blockers.isEmpty)
+    }
 }

@@ -120,11 +120,11 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertNil(blank.formattedReportHeader)
     }
 
-    func testDiagnosticsHubHasEighteenToolsUniqueIdsAndZeroPork() {
+    func testDiagnosticsHubHasTwentyTwoToolsUniqueIdsAndZeroPork() {
         let tools = EngineeringDiagnosticsHubView.tools
-        XCTAssertEqual(tools.count, 18)
+        XCTAssertEqual(tools.count, 22)
         let ids = Set(tools.map(\.id))
-        XCTAssertEqual(ids.count, 18)
+        XCTAssertEqual(ids.count, 22)
         XCTAssertTrue(ids.contains("txv-eev-kv"))
         XCTAssertTrue(ids.contains("prv-sizing"))
         XCTAssertTrue(ids.contains("vfd-altitude-derating"))
@@ -133,6 +133,10 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(ids.contains("pump-hydraulic-power"))
         XCTAssertTrue(ids.contains("subcooler-effectiveness"))
         XCTAssertTrue(ids.contains("expansion-vessel-sizing"))
+        XCTAssertTrue(ids.contains("pipe-heat-gain"))
+        XCTAssertTrue(ids.contains("ventilation-load"))
+        XCTAssertTrue(ids.contains("cooling-water-blowdown"))
+        XCTAssertTrue(ids.contains("cooling-load-diversity"))
 
         for tool in tools {
             XCTAssertFalse(tool.titleRU.isEmpty)

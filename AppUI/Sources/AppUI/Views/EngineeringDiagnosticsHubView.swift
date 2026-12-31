@@ -217,6 +217,50 @@ public struct EngineeringDiagnosticsHubView: View {
             systemImage: "cylinder",
             summaryRU: "Объём теплового расширения и минимальный объём мембранного бака закрытого контура.",
             summaryEN: "Thermal expansion volume and minimum diaphragm vessel volume for closed-loop brine systems."
+        ),
+        DiagnosticToolItem(
+            id: "pipe-heat-gain",
+            titleRU: "Теплопритоки по трубе",
+            titleEN: "Insulated Pipe Heat Gain",
+            estimatorType: "PipeHeatGainEstimator",
+            standardRef: "ISO 12241 • ASHRAE Ch. 23",
+            verificationLevel: .candidate,
+            systemImage: "pipe.and.drop",
+            summaryRU: "Линейные и суммарные теплопритоки через цилиндрическую изоляцию трубопровода и температура поверхности.",
+            summaryEN: "Heat gain per meter, total heat transfer, and outer surface temperature of insulated cylindrical pipes."
+        ),
+        DiagnosticToolItem(
+            id: "ventilation-load",
+            titleRU: "Вентиляционная нагрузка",
+            titleEN: "Ventilation / Infiltration Load",
+            estimatorType: "VentilationCoolingLoadEstimator",
+            standardRef: "ASHRAE Ch. 18",
+            verificationLevel: .candidate,
+            systemImage: "wind",
+            summaryRU: "Разделение полной нагрузки наружного воздуха на явную и скрытую (влаговыпадение).",
+            summaryEN: "Splits outdoor ventilation/infiltration air cooling load into sensible and latent components."
+        ),
+        DiagnosticToolItem(
+            id: "cooling-water-blowdown",
+            titleRU: "Подпитка и продувка градирни",
+            titleEN: "Cooling Tower Water Balance",
+            estimatorType: "CoolingWaterBlowdownEstimator",
+            standardRef: "ASHRAE Ch. 40",
+            verificationLevel: .candidate,
+            systemImage: "drop.halffull",
+            summaryRU: "Баланс испарения, продувки, каплеуноса и подпиточной воды оборотного цикла.",
+            summaryEN: "Evaporation, blowdown, drift loss, and make-up water mass balance for cooling towers."
+        ),
+        DiagnosticToolItem(
+            id: "cooling-load-diversity",
+            titleRU: "Одновременность нагрузок камер",
+            titleEN: "Multi-Room Load Diversity",
+            estimatorType: "CoolingLoadDiversityEstimator",
+            standardRef: "ASHRAE Ch. 16 • СП 60",
+            verificationLevel: .candidate,
+            systemImage: "square.grid.2x2",
+            summaryRU: "Агрегация пиковых нагрузок нескольких камер с явным коэффициентом одновременности.",
+            summaryEN: "Central-plant block load aggregation across multiple rooms with an explicit diversity factor."
         )
     ]
 

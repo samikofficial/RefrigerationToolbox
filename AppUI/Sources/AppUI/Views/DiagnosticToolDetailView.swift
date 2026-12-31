@@ -167,6 +167,38 @@ public struct DiagnosticToolDetailView: View {
     @State private var tePMaxBarAText: String = "4.0"
     @State private var teResult: CalculationResult<ThermalExpansionOutput>?
 
+    // Insulated Pipe Heat Gain Estimator inputs (ISO 12241)
+    @State private var phgInnerRmmText: String = "21.0"
+    @State private var phgOuterRmmText: String = "53.0"
+    @State private var phgLengthMText: String = "25.0"
+    @State private var phgFluidTempCText: String = "-18.0"
+    @State private var phgAmbTempCText: String = "25.0"
+    @State private var phgLambdaText: String = "0.036"
+    @State private var phgHOutText: String = "9.0"
+    @State private var phgResult: CalculationResult<PipeHeatGainOutput>?
+
+    // Ventilation / Infiltration Cooling Load inputs (ASHRAE Ch. 18)
+    @State private var ventFlowM3HText: String = "600.0"
+    @State private var ventOutTCText: String = "30.0"
+    @State private var ventOutRHText: String = "60.0"
+    @State private var ventRoomTCText: String = "2.0"
+    @State private var ventRoomRHText: String = "80.0"
+    @State private var ventResult: CalculationResult<VentilationCoolingLoadOutput>?
+
+    // Cooling Tower Water Balance inputs (ASHRAE Ch. 40)
+    @State private var cwHeatKWText: String = "250.0"
+    @State private var cwHfgKJkgText: String = "2430.0"
+    @State private var cwCOCText: String = "4.0"
+    @State private var cwDriftKgSText: String = "0.0005"
+    @State private var cwResult: CalculationResult<CoolingWaterBlowdownOutput>?
+
+    // Multi-Room Load Diversity inputs (ASHRAE Ch. 16 / SP 60)
+    @State private var divRoom1KWText: String = "18.0"
+    @State private var divRoom2KWText: String = "12.0"
+    @State private var divRoom3KWText: String = "9.5"
+    @State private var divFactorText: String = "0.85"
+    @State private var divResult: CalculationResult<CoolingLoadDiversityOutput>?
+
     @State private var inputError: String?
 
     public init(tool: EngineeringDiagnosticsHubView.DiagnosticToolItem) {
@@ -225,6 +257,14 @@ public struct DiagnosticToolDetailView: View {
                     subcoolerSection(isRU: isRU, lang: lang)
                 case "expansion-vessel-sizing":
                     expansionVesselSection(isRU: isRU, lang: lang)
+                case "pipe-heat-gain":
+                    pipeHeatGainSection(isRU: isRU, lang: lang)
+                case "ventilation-load":
+                    ventilationLoadSection(isRU: isRU, lang: lang)
+                case "cooling-water-blowdown":
+                    coolingWaterBlowdownSection(isRU: isRU, lang: lang)
+                case "cooling-load-diversity":
+                    coolingLoadDiversitySection(isRU: isRU, lang: lang)
                 default:
                     EngineeringBannerView(
                         status: .warning,
@@ -2221,6 +2261,416 @@ public struct DiagnosticToolDetailView: View {
             teResult = ThermalExpansionVolumeEstimator().estimate(input: input)
         case .failure(let error):
             teResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Insulated Pipe Heat Gain (ISO 12241)
+
+    @ViewBuilder
+    private func pipeHeatGainSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Наружный радиус трубы r_i" : "Pipe Outer Radius r_i", unit: isRU ? "мм" : "mm", text: $phgInnerRmmText)
+            NumericQuantityField(label: isRU ? "Наружный радиус изоляции r_o" : "Insulation Outer Radius r_o", unit: isRU ? "мм" : "mm", text: $phgOuterRmmText)
+            NumericQuantityField(label: isRU ? "Длина участка L" : "Pipe Length L", unit: isRU ? "м" : "m", text: $phgLengthMText)
+            NumericQuantityField(label: isRU ? "Температура среды" : "Fluid Temp", unit: "°C", text: $phgFluidTempCText)
+            NumericQuantityField(label: isRU ? "Температура окружающая" : "Ambient Temp", unit: "°C", text: $phgAmbTempCText)
+            NumericQuantityField(label: isRU ? "Теплопроводность λ" : "Conductivity k", unit: isRU ? "Вт/(м·К)" : "W/(m·K)", text: $phgLambdaText)
+            NumericQuantityField(label: isRU ? "Коэфф. теплоотдачи h_out" : "External h_out", unit: isRU ? "Вт/(м²·К)" : "W/(m²·K)", text: $phgHOutText)
+
+            Button {
+                runPipeHeatGain()
+            } label: {
+                Text(isRU ? "Рассчитать теплопритоки" : "Calculate Heat Gain")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = phgResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Суммарный тепловой поток" : "Total Heat Gain",
+                    value: EngineeringFormatting.formatNumber(out.totalHeatGain.value(in: .kilowatt), decimals: 3, language: lang),
+                    unit: isRU ? "кВт (тепл.)" : "kW (th)",
+                    status: res.status,
+                    subtitle: "ISO 12241",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Удельные потери / приток" : "Heat Gain per Meter",
+                        value: EngineeringFormatting.formatNumber(out.heatGainPerMeter.value(in: .watt), decimals: 2, language: lang),
+                        unit: isRU ? "Вт/м" : "W/m"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Толщина изоляции" : "Insulation Thickness",
+                        value: EngineeringFormatting.formatNumber(out.insulationThickness.value(in: .millimeter), decimals: 1, language: lang),
+                        unit: isRU ? "мм" : "mm"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Температура поверхности" : "Outer Surface Temp",
+                        value: EngineeringFormatting.formatNumber(out.outerSurfaceTemp.value(in: .celsius), decimals: 2, language: lang),
+                        unit: "°C"
+                    )
+                }
+                .engineeringCard()
+            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runPipeHeatGain() {
+        inputError = nil
+        let built = Result<PipeHeatGainInput, Error> {
+            let rI = try Length(value: try parseFinite(phgInnerRmmText, label: "Pipe outer radius r_i (mm)"), unit: .millimeter)
+            let rO = try Length(value: try parseFinite(phgOuterRmmText, label: "Insulation outer radius r_o (mm)"), unit: .millimeter)
+            let len = try Length.meter(try parseFinite(phgLengthMText, label: "Pipe length (m)"))
+            let tFluid = try Temperature.celsius(try parseFinite(phgFluidTempCText, label: "Fluid temp (°C)"))
+            let tAmb = try Temperature.celsius(try parseFinite(phgAmbTempCText, label: "Ambient temp (°C)"))
+            let k = try ThermalConductivity(value: try parseFinite(phgLambdaText, label: "Conductivity k (W/m·K)"), unit: .wPerMK)
+            let hOut = try HeatTransferCoeff.wPerM2K(try parseFinite(phgHOutText, label: "External h_out (W/m²·K)"))
+            return PipeHeatGainInput(
+                mode: .detailed,
+                pipeOuterRadius: rI,
+                insulationOuterRadius: rO,
+                pipeLength: len,
+                fluidTemp: tFluid,
+                ambientTemp: tAmb,
+                insulationConductivity: k,
+                externalHeatTransferCoeff: hOut
+            )
+        }
+        switch built {
+        case .success(let input):
+            phgResult = PipeHeatGainEstimator().estimate(input: input)
+        case .failure(let error):
+            phgResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Ventilation / Infiltration Load (ASHRAE Ch. 18)
+
+    @ViewBuilder
+    private func ventilationLoadSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Расход воздуха" : "Airflow Rate", unit: isRU ? "м³/ч" : "m³/h", text: $ventFlowM3HText)
+            NumericQuantityField(label: isRU ? "Наружный воздух T_out" : "Outdoor Dry-Bulb T_out", unit: "°C", text: $ventOutTCText)
+            NumericQuantityField(label: isRU ? "Наружная влажность RH_out" : "Outdoor RH_out", unit: "%", text: $ventOutRHText)
+            NumericQuantityField(label: isRU ? "Воздух в камере T_room" : "Room Dry-Bulb T_room", unit: "°C", text: $ventRoomTCText)
+            NumericQuantityField(label: isRU ? "Влажность в камере RH_room" : "Room RH_room", unit: "%", text: $ventRoomRHText)
+
+            Button {
+                runVentilationLoad()
+            } label: {
+                Text(isRU ? "Рассчитать вентиляцию" : "Calculate Ventilation Load")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = ventResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Полная тепловая нагрузка" : "Total Cooling Load",
+                    value: EngineeringFormatting.formatNumber(out.totalLoad.value(in: .kilowatt), decimals: 2, language: lang),
+                    unit: isRU ? "кВт (тепл.)" : "kW (th)",
+                    status: res.status,
+                    subtitle: "ASHRAE Ch. 18",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Явная нагрузка" : "Sensible Load",
+                        value: EngineeringFormatting.formatNumber(out.sensibleLoad.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт (тепл.)" : "kW (th)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Скрытая нагрузка (влага)" : "Latent Load",
+                        value: EngineeringFormatting.formatNumber(out.latentLoad.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт (тепл.)" : "kW (th)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Расход сухого воздуха" : "Dry Air Mass Flow",
+                        value: EngineeringFormatting.formatNumber(out.dryAirMassFlow.value(in: .kgPerSecond), decimals: 3, language: lang),
+                        unit: isRU ? "кг/с" : "kg/s"
+                    )
+                }
+                .engineeringCard()
+            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runVentilationLoad() {
+        inputError = nil
+        let atm = env.unitPreferences.atmosphericReference
+        let built = Result<VentilationCoolingLoadInput, Error> {
+            let flow = try VolumeFlow(value: try parseFinite(ventFlowM3HText, label: "Airflow (m³/h)"), unit: .cubicMetersPerHour)
+            let tOut = try Temperature.celsius(try parseFinite(ventOutTCText, label: "Outdoor temp (°C)"))
+            let rhOut = try Percentage(percent: try parseFinite(ventOutRHText, label: "Outdoor RH (%)"))
+            let tRoom = try Temperature.celsius(try parseFinite(ventRoomTCText, label: "Room temp (°C)"))
+            let rhRoom = try Percentage(percent: try parseFinite(ventRoomRHText, label: "Room RH (%)"))
+            return VentilationCoolingLoadInput(
+                mode: .detailed,
+                volumetricFlowRate: flow,
+                outdoorDryBulbTemp: tOut,
+                outdoorRelativeHumidity: rhOut,
+                roomDryBulbTemp: tRoom,
+                roomRelativeHumidity: rhRoom,
+                atmosphericReference: atm
+            )
+        }
+        switch built {
+        case .success(let input):
+            ventResult = VentilationCoolingLoadEstimator().estimate(input: input)
+        case .failure(let error):
+            ventResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Cooling Tower Water Balance (ASHRAE Ch. 40)
+
+    @ViewBuilder
+    private func coolingWaterBlowdownSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Теплосброс градирни Q" : "Heat Rejection Q", unit: isRU ? "кВт (тепл.)" : "kW (th)", text: $cwHeatKWText)
+            NumericQuantityField(label: isRU ? "Скрытая теплота h_fg" : "Latent Heat h_fg", unit: isRU ? "кДж/кг" : "kJ/kg", text: $cwHfgKJkgText)
+            NumericQuantityField(label: isRU ? "Кратность упаривания COC (>1)" : "Cycles of Concentration COC (>1)", unit: "", text: $cwCOCText)
+            NumericQuantityField(label: isRU ? "Каплеунос (drift)" : "Drift Loss Rate", unit: isRU ? "кг/с" : "kg/s", text: $cwDriftKgSText)
+            Text(
+                isRU
+                    ? "h_fg, COC и каплеунос задаются явно без скрытых значений по умолчанию."
+                    : "h_fg, COC, and drift loss are explicit user inputs (zero hidden defaults)."
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+
+            Button {
+                runCoolingWaterBlowdown()
+            } label: {
+                Text(isRU ? "Рассчитать баланс воды" : "Calculate Water Balance")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = cwResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Подпиточная вода" : "Make-Up Water Rate",
+                    value: EngineeringFormatting.formatNumber(out.makeupWaterRate.value(in: .kgPerSecond), decimals: 4, language: lang),
+                    unit: isRU ? "кг/с" : "kg/s",
+                    status: res.status,
+                    subtitle: "ASHRAE Ch. 40",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Испарение" : "Evaporation Rate",
+                        value: EngineeringFormatting.formatNumber(out.evaporationRate.value(in: .kgPerSecond), decimals: 4, language: lang),
+                        unit: isRU ? "кг/с" : "kg/s"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Продувка (blowdown)" : "Blowdown Rate",
+                        value: EngineeringFormatting.formatNumber(out.blowdownRate.value(in: .kgPerSecond), decimals: 4, language: lang),
+                        unit: isRU ? "кг/с" : "kg/s"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Каплеунос (drift)" : "Drift Loss Rate",
+                        value: EngineeringFormatting.formatNumber(out.driftLossRate.value(in: .kgPerSecond), decimals: 4, language: lang),
+                        unit: isRU ? "кг/с" : "kg/s"
+                    )
+                }
+                .engineeringCard()
+            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runCoolingWaterBlowdown() {
+        inputError = nil
+        let built = Result<CoolingWaterBlowdownInput, Error> {
+            let q = try ThermalPower.kW(try parseFinite(cwHeatKWText, label: "Heat rejection (kW)"))
+            let hfg = try Enthalpy(value: try parseFinite(cwHfgKJkgText, label: "Latent heat h_fg (kJ/kg)"), unit: .kilojoulePerKg)
+            let coc = try DimensionlessRatio(rawRatio: try parseFinite(cwCOCText, label: "Cycles of concentration"))
+            let drift = try MassFlow.kgPerSecond(try parseFinite(cwDriftKgSText, label: "Drift loss (kg/s)"))
+            return CoolingWaterBlowdownInput(
+                mode: .detailed,
+                heatRejection: q,
+                latentHeatOfVaporization: hfg,
+                cyclesOfConcentration: coc,
+                driftLossRate: drift
+            )
+        }
+        switch built {
+        case .success(let input):
+            cwResult = CoolingWaterBlowdownEstimator().estimate(input: input)
+        case .failure(let error):
+            cwResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Multi-Room Load Diversity (ASHRAE Ch. 16 / SP 60)
+
+    @ViewBuilder
+    private func coolingLoadDiversitySection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Камера 1 (пик)" : "Room 1 Peak Load", unit: isRU ? "кВт (тепл.)" : "kW (th)", text: $divRoom1KWText)
+            NumericQuantityField(label: isRU ? "Камера 2 (пик)" : "Room 2 Peak Load", unit: isRU ? "кВт (тепл.)" : "kW (th)", text: $divRoom2KWText)
+            NumericQuantityField(label: isRU ? "Камера 3 (пик)" : "Room 3 Peak Load", unit: isRU ? "кВт (тепл.)" : "kW (th)", text: $divRoom3KWText)
+            NumericQuantityField(label: isRU ? "Коэфф. одновременности (0…1]" : "Diversity Factor (0…1]", unit: "", text: $divFactorText)
+            Text(
+                isRU
+                    ? "Коэффициент одновременности задаётся пользователем явно (без скрытых значений)."
+                    : "Diversity factor is an explicit user input (zero hidden defaults)."
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+
+            Button {
+                runCoolingLoadDiversity()
+            } label: {
+                Text(isRU ? "Рассчитать нагрузку централи" : "Calculate Block Load")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = divResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Расчётная одновременная нагрузка" : "Simultaneous Design Load",
+                    value: EngineeringFormatting.formatNumber(out.simultaneousDesignLoad.value(in: .kilowatt), decimals: 2, language: lang),
+                    unit: isRU ? "кВт (тепл.)" : "kW (th)",
+                    status: res.status,
+                    subtitle: "ASHRAE Ch. 16 • SP 60",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Сумма пиковых нагрузок" : "Sum of Peak Loads",
+                        value: EngineeringFormatting.formatNumber(out.sumOfPeakLoads.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт (тепл.)" : "kW (th)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Экономия за счёт одновременности" : "Peak Diversity Savings",
+                        value: EngineeringFormatting.formatNumber(out.peakDiversitySavings.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт (тепл.)" : "kW (th)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Наиболее нагруженная камера" : "Peak Load Room",
+                        value: out.peakRoom.roomName
+                    )
+                }
+                .engineeringCard()
+            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runCoolingLoadDiversity() {
+        inputError = nil
+        let isRU = env.unitPreferences.isRU
+        let built = Result<CoolingLoadDiversityInput, Error> {
+            let r1 = RoomCoolingLoadEntry(
+                roomId: "r1",
+                roomName: isRU ? "Камера 1" : "Room 1",
+                peakLoad: try ThermalPower.kW(try parseFinite(divRoom1KWText, label: "Room 1 load (kW)"))
+            )
+            let r2 = RoomCoolingLoadEntry(
+                roomId: "r2",
+                roomName: isRU ? "Камера 2" : "Room 2",
+                peakLoad: try ThermalPower.kW(try parseFinite(divRoom2KWText, label: "Room 2 load (kW)"))
+            )
+            let r3 = RoomCoolingLoadEntry(
+                roomId: "r3",
+                roomName: isRU ? "Камера 3" : "Room 3",
+                peakLoad: try ThermalPower.kW(try parseFinite(divRoom3KWText, label: "Room 3 load (kW)"))
+            )
+            let factor = try DimensionlessRatio(rawRatio: try parseFinite(divFactorText, label: "Diversity factor"))
+            return CoolingLoadDiversityInput(
+                mode: .detailed,
+                rooms: [r1, r2, r3],
+                diversityFactor: factor
+            )
+        }
+        switch built {
+        case .success(let input):
+            divResult = CoolingLoadDiversityEstimator().estimate(input: input)
+        case .failure(let error):
+            divResult = nil
             inputError = error.localizedDescription
         }
     }
