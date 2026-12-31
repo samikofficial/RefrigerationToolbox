@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0",
+  "manufacturer": "Frascold",
+  "verification_status": "verified",
+  "compressors": [
+    {
+      "compressor_id": "frascold_q_q4_25_1y_m2",
+      "manufacturer": "Frascold",
+      "series": "Q_STANDARD",
+      "model": "Q4-25.1Y",
+      "compressor_type": "reciprocating_semihermetic",
+      "motor_version": "M2",
+      "displacement_m3_h_50hz": 24.7,
+      "displacement_m3_h_60hz": 29.6,
+      "cylinder_count": 4,
+      "bore_mm": null,
+      "stroke_mm": null,
+      "max_lp_bar_g": 20.5,
+      "max_hp_bar_g": 30.0,
+      "oil_type": "POE32",
+      "oil_charge_dm3": 1.6,
+      "weight_kg": 77.0,
+      "nominal_voltage_v": 400,
+      "max_operating_current_a": 11.0,
+      "locked_rotor_current_a": 53.2,
+      "suction_connection_mm": 28.6,
+      "discharge_connection_mm": 19.0,
+      "capacity_control": {
+        "steps_percent": [50, 75, 100],
+        "vfd_hz_min": 25,
+        "vfd_hz_max": 87
+      },
+      "source_id": "frascold-q4-25-1y",
+      "page": 1
+    },
+    {
+      "compressor_id": "frascold_s_s15_56y_m2",
+      "manufacturer": "Frascold",
+      "series": "S_STANDARD",
+      "model": "S15-56Y",
+      "compressor_type": "reciprocating_semihermetic",
+      "motor_version": "M2",
+      "displacement_m3_h_50hz": 56.0,
+      "displacement_m3_h_60hz": 67.2,
+      "cylinder_count": 4,
+      "bore_mm": null,
+      "stroke_mm": null,
+      "max_lp_bar_g": 20.5,
+      "max_hp_bar_g": 30.0,
+      "oil_type": "POE32",
+      "oil_charge_dm3": 2.9,
+      "weight_kg": 130.0,
+      "nominal_voltage_v": 400,
+      "max_operating_current_a": 30.7,
+      "locked_rotor_current_a": 117.1,
+      "suction_connection_mm": 42.0,
+      "discharge_connection_mm": 28.6,
+      "capacity_control": {
+        "steps_percent": [50, 75, 100],
+        "vfd_hz_min": 25,
+        "vfd_hz_max": 87
+      },
+      "source_id": "frascold-s15-56y",
+      "page": 1
+    }
+  ],
+  "rating_grid_points": []
+}

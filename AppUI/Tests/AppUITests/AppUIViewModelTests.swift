@@ -435,5 +435,18 @@ final class AppUIViewModelTests: XCTestCase {
         let q1Hot = try XCTUnwrap(hotRes.output?.q1Transmission.value(in: .watt))
         XCTAssertGreaterThan(q1Hot, q1Base)
     }
+
+    func testAllFourCompressorBrandsInSQLiteCatalog() throws {
+        let env = AppEnvironment()
+        XCTAssertEqual(env.dataLoadErrors, [])
+        let manifest = try XCTUnwrap(env.catalogManifest, "Expected bundled catalog_manifest_v1.json")
+        let counts = manifest.recordCounts
+        XCTAssertGreaterThanOrEqual(counts["ecoline_v1_models"] ?? 0, 136)
+        XCTAssertGreaterThanOrEqual(counts["copeland_v1_models"] ?? 0, 1)
+        XCTAssertGreaterThanOrEqual(counts["dorin_v1_models"] ?? 0, 30, "Expected verified Dorin H-series models")
+        XCTAssertGreaterThanOrEqual(counts["frascold_v1_models"] ?? 0, 2, "Expected verified Frascold Q/S models")
+        XCTAssertGreaterThanOrEqual(counts["compressors_unique"] ?? 0, 259, "Expected BITZER + Copeland + Dorin + Frascold models")
+        XCTAssertGreaterThanOrEqual(counts["rating_grid_points"] ?? 0, 364, "Expected BITZER + Copeland + Dorin H101CC rating points")
+    }
 }
 #endif

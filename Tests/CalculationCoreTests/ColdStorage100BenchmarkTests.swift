@@ -726,4 +726,28 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         XCTAssertEqual(resBadArea.status, .blocked)
         XCTAssertTrue(resBadArea.blockers.contains(where: { $0.code == "M02_INVALID_SURFACE_AREA" }))
     }
+
+    func testDorinH101CCR449AGoldenReference() throws {
+        // Golden reference from official Dorin Software v.25.03 (10/07/2025), sourceId: dorin-h101cc-sw2503
+        // H101CC / R449A / 50 Hz / t0 = -10 °C (Dew) / tc = 45 °C (Dew) / T_suc = 20 °C (SH = 30 K) / SC = 0 K
+        // Expected: Q0 = 2.55 kW, P_el = 1.24 kW, COP = 2.05, mass flow = 56.7 kg/h (0.01575 kg/s)
+        let thermo = try makeThermo()
+        let input = M01CycleInput(
+            mode: .fast,
+            refrigerant: .R449A,
+            evaporationSpec: .temperature(try Temperature.celsius(-10.0), reference: .dewPoint),
+            condensationSpec: .temperature(try Temperature.celsius(45.0), reference: .dewPoint),
+            usefulSuperheat: try TemperatureDelta.kelvinDelta(30.0),
+            subcooling: try TemperatureDelta.kelvinDelta(0.0),
+            targetCoolingCapacity: try ThermalPower.kW(2.55),
+            isentropicEfficiency: try Percentage(percent: 65.0),
+            electromechanicalEfficiency: try Percentage(percent: 90.0)
+        )
+        let res = M01CycleCalculator.calculate(input: input, thermo: thermo)
+        XCTAssertTrue(res.isValid, "Dorin H101CC R449A cycle failed: \(res.blockers)")
+        let output = try XCTUnwrap(res.output)
+        let mDotKgPerH = output.massFlowRate.value(in: .kgPerSecond) * 3600.0
+        XCTAssertEqual(mDotKgPerH, 56.7, accuracy: 56.7 * 0.05, "Mass flow must match Dorin Software v.25.03 within ±5%")
+        XCTAssertEqual(output.cop.rawValue, 2.05, accuracy: 2.05 * 0.25, "COP should be physically aligned with Dorin Software v.25.03")
+    }
 }

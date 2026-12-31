@@ -341,6 +341,10 @@ def main() -> int:
     r410a_data = json.loads((DATA_VERIFIED / "bitzer_r410a_rating_grid.json").read_text(encoding="utf-8"))
     copeland_path = DATA_VERIFIED / "copeland_stream_verified_v1.json"
     copeland_data = json.loads(copeland_path.read_text(encoding="utf-8")) if copeland_path.exists() else None
+    dorin_path = DATA_VERIFIED / "dorin_h_series_verified_v1.json"
+    dorin_data = json.loads(dorin_path.read_text(encoding="utf-8")) if dorin_path.exists() else None
+    frascold_path = DATA_VERIFIED / "frascold_recip_verified_v1.json"
+    frascold_data = json.loads(frascold_path.read_text(encoding="utf-8")) if frascold_path.exists() else None
     sec_fluids_path = DATA_VERIFIED / "secondary_fluids_coolprop_v1.json"
     sec_fluids_data = json.loads(sec_fluids_path.read_text(encoding="utf-8"))
     sec_fluids_sha = sha256_file(sec_fluids_path)
@@ -390,7 +394,14 @@ def main() -> int:
                 (
                     sid,
                     s["title"],
-                    "Copeland" if sid.startswith("copeland") else "BITZER Kühlmaschinenbau GmbH",
+                    (
+                        "Copeland" if sid.startswith("copeland")
+                        else "Officine Mario Dorin S.p.A." if sid.startswith("dorin")
+                        else "Frascold S.p.A." if sid.startswith("frascold")
+                        else "Güntner GmbH & Co. KG" if sid.startswith("guntner")
+                        else "thermofin GmbH" if sid.startswith("thermofin")
+                        else "BITZER Kühlmaschinenbau GmbH"
+                    ),
                     s["version"],
                     s["version"],
                     None,
@@ -838,6 +849,161 @@ def main() -> int:
                 )
                 grid_count += 1
 
+        # 10. Insert verified Dorin H-series compressors & rating points
+        dorin_v1_count = 0
+        if dorin_data is not None:
+            for c in dorin_data["compressors"]:
+                cap_json = json.dumps(c["capacity_control"]) if c.get("capacity_control") is not None else None
+                conn.execute(
+                    """
+                    INSERT INTO compressors (
+                        compressor_id, manufacturer, series, model, compressor_type, motor_version,
+                        displacement_m3_h_50hz, displacement_m3_h_60hz, cylinder_count, bore_mm, stroke_mm,
+                        max_lp_bar_g, max_hp_bar_g, oil_type, oil_charge_dm3, weight_kg,
+                        nominal_voltage_v, max_operating_current_a, suction_connection_mm, discharge_connection_mm,
+                        capacity_control_json, source_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        c["compressor_id"],
+                        c["manufacturer"],
+                        c["series"],
+                        c["model"],
+                        c["compressor_type"],
+                        c["motor_version"],
+                        float(c["displacement_m3_h_50hz"]),
+                        float(c["displacement_m3_h_60hz"]) if c.get("displacement_m3_h_60hz") is not None else None,
+                        int(c["cylinder_count"]) if c.get("cylinder_count") is not None else None,
+                        float(c["bore_mm"]) if c.get("bore_mm") is not None else None,
+                        float(c["stroke_mm"]) if c.get("stroke_mm") is not None else None,
+                        float(c["max_lp_bar_g"]) if c.get("max_lp_bar_g") is not None else None,
+                        float(c["max_hp_bar_g"]) if c.get("max_hp_bar_g") is not None else None,
+                        c.get("oil_type"),
+                        float(c["oil_charge_dm3"]) if c.get("oil_charge_dm3") is not None else None,
+                        float(c["weight_kg"]) if c.get("weight_kg") is not None else None,
+                        int(c["nominal_voltage_v"]) if c.get("nominal_voltage_v") is not None else None,
+                        float(c["max_operating_current_a"]) if c.get("max_operating_current_a") is not None else None,
+                        float(c["suction_connection_mm"]) if c.get("suction_connection_mm") is not None else None,
+                        float(c["discharge_connection_mm"]) if c.get("discharge_connection_mm") is not None else None,
+                        cap_json,
+                        c["source_id"],
+                    ),
+                )
+                comp_count += 1
+                dorin_v1_count += 1
+                if c.get("max_operating_current_a") is not None and c.get("nominal_voltage_v") is not None:
+                    conn.execute(
+                        """
+                        INSERT INTO compressor_electrical (
+                            electrical_id, compressor_id, voltage_v, frequency_hz, start_type,
+                            max_operating_current_a, locked_rotor_current_a, motor_version, source_id
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            f"{c['compressor_id']}_400v_50hz",
+                            c["compressor_id"],
+                            int(c["nominal_voltage_v"]),
+                            50,
+                            "Y",
+                            float(c["max_operating_current_a"]),
+                            float(c["locked_rotor_current_a"]) if c.get("locked_rotor_current_a") is not None else None,
+                            c["motor_version"],
+                            c["source_id"],
+                        ),
+                    )
+                    elec_count += 1
+            for pt in dorin_data.get("rating_grid_points", []):
+                pid = f"dorin_{pt['model']}_{pt['refrigerant_code']}_{int(pt['frequency_hz'])}hz_to{pt['to_c']}_tc{pt['tc_c']}"
+                conn.execute(
+                    """
+                    INSERT INTO rating_grid_points (
+                        point_id, model, refrigerant_code, frequency_hz,
+                        suction_gas_temp_c, subcooling_k, to_c, tc_c,
+                        cooling_capacity_w, power_input_kw, source_id, page, table_ref
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        pid,
+                        pt["model"],
+                        pt["refrigerant_code"],
+                        int(pt["frequency_hz"]),
+                        float(pt["suction_gas_temp_c"]),
+                        float(pt["subcooling_k"]),
+                        float(pt["to_c"]),
+                        float(pt["tc_c"]),
+                        float(pt["cooling_capacity_w"]),
+                        float(pt["power_input_kw"]),
+                        pt["source_id"],
+                        int(pt["page"]),
+                        pt["table_ref"],
+                    ),
+                )
+                grid_count += 1
+
+        # 11. Insert verified Frascold reciprocating compressors
+        frascold_v1_count = 0
+        if frascold_data is not None:
+            for c in frascold_data["compressors"]:
+                cap_json = json.dumps(c["capacity_control"]) if c.get("capacity_control") is not None else None
+                conn.execute(
+                    """
+                    INSERT INTO compressors (
+                        compressor_id, manufacturer, series, model, compressor_type, motor_version,
+                        displacement_m3_h_50hz, displacement_m3_h_60hz, cylinder_count, bore_mm, stroke_mm,
+                        max_lp_bar_g, max_hp_bar_g, oil_type, oil_charge_dm3, weight_kg,
+                        nominal_voltage_v, max_operating_current_a, suction_connection_mm, discharge_connection_mm,
+                        capacity_control_json, source_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        c["compressor_id"],
+                        c["manufacturer"],
+                        c["series"],
+                        c["model"],
+                        c["compressor_type"],
+                        c["motor_version"],
+                        float(c["displacement_m3_h_50hz"]),
+                        float(c["displacement_m3_h_60hz"]) if c.get("displacement_m3_h_60hz") is not None else None,
+                        int(c["cylinder_count"]) if c.get("cylinder_count") is not None else None,
+                        float(c["bore_mm"]) if c.get("bore_mm") is not None else None,
+                        float(c["stroke_mm"]) if c.get("stroke_mm") is not None else None,
+                        float(c["max_lp_bar_g"]) if c.get("max_lp_bar_g") is not None else None,
+                        float(c["max_hp_bar_g"]) if c.get("max_hp_bar_g") is not None else None,
+                        c.get("oil_type"),
+                        float(c["oil_charge_dm3"]) if c.get("oil_charge_dm3") is not None else None,
+                        float(c["weight_kg"]) if c.get("weight_kg") is not None else None,
+                        int(c["nominal_voltage_v"]) if c.get("nominal_voltage_v") is not None else None,
+                        float(c["max_operating_current_a"]) if c.get("max_operating_current_a") is not None else None,
+                        float(c["suction_connection_mm"]) if c.get("suction_connection_mm") is not None else None,
+                        float(c["discharge_connection_mm"]) if c.get("discharge_connection_mm") is not None else None,
+                        cap_json,
+                        c["source_id"],
+                    ),
+                )
+                comp_count += 1
+                frascold_v1_count += 1
+                if c.get("max_operating_current_a") is not None and c.get("nominal_voltage_v") is not None:
+                    conn.execute(
+                        """
+                        INSERT INTO compressor_electrical (
+                            electrical_id, compressor_id, voltage_v, frequency_hz, start_type,
+                            max_operating_current_a, locked_rotor_current_a, motor_version, source_id
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            f"{c['compressor_id']}_400v_50hz",
+                            c["compressor_id"],
+                            int(c["nominal_voltage_v"]),
+                            50,
+                            "DOL" if c["model"].startswith("Q4") else "PWS",
+                            float(c["max_operating_current_a"]),
+                            float(c["locked_rotor_current_a"]) if c.get("locked_rotor_current_a") is not None else None,
+                            c["motor_version"],
+                            c["source_id"],
+                        ),
+                    )
+                    elec_count += 1
+
         hx_count = conn.execute("SELECT COUNT(*) FROM heat_exchangers").fetchone()[0]
 
         conn.commit()
@@ -874,6 +1040,8 @@ def main() -> int:
             "ecoline_v1_models": len(ecoline_v1),
             "screw_v1_models": len(screw_v1),
             "copeland_v1_models": copeland_v1_count,
+            "dorin_v1_models": dorin_v1_count,
+            "frascold_v1_models": frascold_v1_count,
             "compressors_unique": comp_count,
             "compressor_electrical": elec_count,
             "rating_grid_points": grid_count,

@@ -100,6 +100,78 @@
                         "relativePath":  "sources\\originals\\copeland_4mf-4mk-alfaco2.pdf",
                         "sha256":  "6263ee67c2ff68054c4c458b89d7d26a29d462290eef94278dbca33f8be82be0",
                         "notes":  "Official Copeland/Emerson PDF via alfaco.cz"
+                    },
+                    {
+                        "id":  "dorin-h101cc-sw2503",
+                        "title":  "Dorin Software v.25.03 Calculation Sheet H101CC (R449A)",
+                        "version":  "v25.03-2025-07-10",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\dorin_frigoplus.pdf",
+                        "sha256":  "62dea9ed4f920df468e58bbf855ef87ae50a4c6e1c589c71399f8a5d79526d19",
+                        "notes":  "Official Dorin Software PDF export via cdn.frigo-plus.hr"
+                    },
+                    {
+                        "id":  "dorin-k-h-cross-chart",
+                        "title":  "Dorin K-Series to H-Series Displacement Cross Chart",
+                        "version":  "cross-chart",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\dorin_schiessl.pdf",
+                        "sha256":  "3d8e93c540244bdae73bfc5f3564b2656f83a7a51a451429aa11a93726717142",
+                        "notes":  "Distributor mirror via schiessl.cz"
+                    },
+                    {
+                        "id":  "frascold-q4-25-1y",
+                        "title":  "Frascold Q4-25.1Y Technical Datasheet",
+                        "version":  "datasheet",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\frascold_holodtk.pdf",
+                        "sha256":  "a851c130dcb0209205b93941ab191bf8f21de53011a5684542e7e7b5b3a0d2fe",
+                        "notes":  "Official Frascold datasheet via holod-tk.ru"
+                    },
+                    {
+                        "id":  "frascold-s15-56y",
+                        "title":  "Frascold S15-56Y Technical Datasheet",
+                        "version":  "datasheet",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\frascold_coldmaster.pdf",
+                        "sha256":  "1a483833e5cc222f6dde401b6689209d6553e970e7c34128a10776fe81f05c2d",
+                        "notes":  "Official Frascold datasheet via coldmaster24.pl"
+                    },
+                    {
+                        "id":  "guntner-gacc-rx-manual",
+                        "title":  "Guentner GACC RX Cubic Compact Air Coolers (2015-12)",
+                        "version":  "2015-12",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\guntner_gacc_rx_bitzer.pdf",
+                        "sha256":  "0ecb016c0c2d7e0661c300d640e95d33b717385a152c200db4ba6c802ab471ba",
+                        "notes":  "Official Guentner PDF via bitzer.de/shared_media/documentation/bt_guentner_gacc_rx-1.pdf"
+                    },
+                    {
+                        "id":  "guntner-ghn2-manual",
+                        "title":  "Guentner GHN.2 Industrial Air Coolers (2015-12)",
+                        "version":  "2015-12",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\guntner_ghn2_bitzer.pdf",
+                        "sha256":  "aa8db72499976705b2a0e78049e643cb07ab303eba143e3f675a9194bbc9c6e0",
+                        "notes":  "Official Guentner PDF via bitzer.de/shared_media/documentation/bt_guentner_ghn-1.pdf"
+                    },
+                    {
+                        "id":  "guntner-gvd-manual",
+                        "title":  "Guentner GVD V-Coil Condensers (2018-04)",
+                        "version":  "2018-04",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\guntner_gvd_bitzer.pdf",
+                        "sha256":  "9938e7539d9491e88ae2cec65675b9b0dd193c1a8f53acb839f5574666959547",
+                        "notes":  "Official Guentner PDF via bitzer.de/shared_media/documentation/bt_guentner_gvd-1.pdf"
+                    },
+                    {
+                        "id":  "thermofin-industrial-overview",
+                        "title":  "thermofin Industrial Refrigeration Overview Catalog",
+                        "version":  "catalog",
+                        "addedAt":  "2026-12-31",
+                        "relativePath":  "sources\\originals\\thermofin_overview.pdf",
+                        "sha256":  "004217a9fdcf6948a6f1ca109520a9fcfa5c969664b5db2e7d92c7b5778b07ef",
+                        "notes":  "Official thermofin PDF via exhibitorsearch.messefrankfurt.com"
                     }
                 ]
 }

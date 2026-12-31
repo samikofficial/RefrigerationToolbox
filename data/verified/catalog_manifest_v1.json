@@ -7,10 +7,10 @@
   "createdAt": "2026-12-07T00:00:00Z",
   "file": {
     "name": "equipment_catalog_v1.sqlite",
-    "sizeBytes": 368640,
-    "sha256": "5f0df60b959d3b1987c17a29c5988cf31fd91a61eff04ebac4109d3b4e3e2d89"
+    "sizeBytes": 372736,
+    "sha256": "9a9e28af82878b33aa5f4f232886f617e0b3f2bceb51591162a04c0f2b5ebd97"
   },
-  "contentDigest": "5f0df60b959d3b1987c17a29c5988cf31fd91a61eff04ebac4109d3b4e3e2d89",
+  "contentDigest": "9a9e28af82878b33aa5f4f232886f617e0b3f2bceb51591162a04c0f2b5ebd97",
   "sources": [
     {
       "sourceId": "bitzer-kp-180",
@@ -79,6 +79,54 @@
       "licenseStatus": "manufacturer_public_catalog"
     },
     {
+      "sourceId": "dorin-h101cc-sw2503",
+      "sha256": "62dea9ed4f920df468e58bbf855ef87ae50a4c6e1c589c71399f8a5d79526d19",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "dorin-k-h-cross-chart",
+      "sha256": "3d8e93c540244bdae73bfc5f3564b2656f83a7a51a451429aa11a93726717142",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "frascold-q4-25-1y",
+      "sha256": "a851c130dcb0209205b93941ab191bf8f21de53011a5684542e7e7b5b3a0d2fe",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "frascold-s15-56y",
+      "sha256": "1a483833e5cc222f6dde401b6689209d6553e970e7c34128a10776fe81f05c2d",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "guntner-gacc-rx-manual",
+      "sha256": "0ecb016c0c2d7e0661c300d640e95d33b717385a152c200db4ba6c802ab471ba",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "guntner-ghn2-manual",
+      "sha256": "aa8db72499976705b2a0e78049e643cb07ab303eba143e3f675a9194bbc9c6e0",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "guntner-gvd-manual",
+      "sha256": "9938e7539d9491e88ae2cec65675b9b0dd193c1a8f53acb839f5574666959547",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "thermofin-industrial-overview",
+      "sha256": "004217a9fdcf6948a6f1ca109520a9fcfa5c969664b5db2e7d92c7b5778b07ef",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
       "sourceId": "coolprop-8.1.0-incomp",
       "sha256": "d4dfd72548f4d79e83a41374631661e582f1a667f521809865428e13897013a5",
       "verificationStatus": "verified",
@@ -98,7 +146,7 @@
     },
     {
       "sourceId": "ashrae-refrigeration-thermal-properties-foods",
-      "sha256": "fe6546ed793e372d3752f8ede9baa3df1775b98764090673b9becadc9381229c",
+      "sha256": "7576793b516817373aa60f7526d040ba4e0882e4b6e1e857f2d3fedc5606f72f",
       "verificationStatus": "pending_verification",
       "licenseStatus": "public_normative_reference"
     },
@@ -110,18 +158,20 @@
     }
   ],
   "recordCounts": {
-    "data_sources": 16,
+    "data_sources": 24,
     "ecoline_v1_models": 136,
     "screw_v1_models": 90,
     "copeland_v1_models": 1,
-    "compressors_unique": 225,
-    "compressor_electrical": 244,
-    "rating_grid_points": 363,
+    "dorin_v1_models": 32,
+    "frascold_v1_models": 2,
+    "compressors_unique": 259,
+    "compressor_electrical": 247,
+    "rating_grid_points": 364,
     "heat_exchangers": 0,
     "secondary_fluid_properties": 105,
     "rf_pue7_copper_cables": 12,
     "rf_climate_stations": 10,
-    "food_thermal_properties": 8,
+    "food_thermal_properties": 7,
     "rmrs_marine_limits": 1
   },
   "revokedCatalogVersions": [],
