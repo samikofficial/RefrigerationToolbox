@@ -188,7 +188,7 @@ public struct PTTableView: View {
                             liveMetricBox(
                                 title: isRU ? "Глайд" : "Glide",
                                 value: "\(EngineeringFormatting.formatNumber(live.glideK, decimals: 2, language: lang)) \(isRU ? "К" : "K")",
-                                color: live.glideK > 0.05 ? .orange : .secondary
+                                color: live.glideK > 0.05 ? AppTheme.statusWarning : .secondary
                             )
                         }
                         HStack(spacing: 10) {

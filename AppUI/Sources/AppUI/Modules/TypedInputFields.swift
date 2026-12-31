@@ -57,7 +57,7 @@ public struct PressureInputField: View {
                     .textFieldStyle(.roundedBorder)
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
-                            .stroke(isRequiredError ? Color.red : Color.clear, lineWidth: 1.5)
+                            .stroke(isRequiredError ? AppTheme.statusBlocked : Color.clear, lineWidth: 1.5)
                     )
 
                 Text(shortScaleBadge(scale))
@@ -240,7 +240,7 @@ public struct NumericQuantityField: View {
                 .frame(width: 102)
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
-                        .stroke(isHighlightedError ? Color.red : Color.clear, lineWidth: 1.5)
+                        .stroke(isHighlightedError ? AppTheme.statusBlocked : Color.clear, lineWidth: 1.5)
                 )
             Text(unit)
                 .font(.caption.monospacedDigit())

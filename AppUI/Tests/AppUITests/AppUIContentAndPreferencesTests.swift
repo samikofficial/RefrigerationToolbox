@@ -784,5 +784,46 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertNil(vm.result)
         XCTAssertNil(vm.errorMessage)
     }
+
+    func testScenarioComparisonPresetsAndQuickSummaryRespectBlockedGuard() {
+        let presets = ScenarioComparisonView.quickPresets
+        XCTAssertEqual(presets.count, 3)
+        XCTAssertEqual(Set(presets.map(\.id)).count, 3)
+        for preset in presets {
+            XCTAssertNotEqual(preset.baselineRefrigerant, preset.alt1Refrigerant)
+            XCTAssertNotEqual(preset.baselineRefrigerant, preset.alt2Refrigerant)
+            XCTAssertNotEqual(preset.alt1Refrigerant, preset.alt2Refrigerant)
+        }
+
+        let vm = ScenarioComparisonViewModel()
+        vm.applyPreset(presets[1])
+        XCTAssertEqual(vm.baselineRefrigerant, .R404A)
+        XCTAssertEqual(vm.alt1Refrigerant, .R449A)
+        XCTAssertEqual(vm.alt2Refrigerant, .R717)
+        XCTAssertTrue(vm.alt1Enabled)
+        XCTAssertTrue(vm.alt2Enabled)
+        XCTAssertEqual(vm.evapTempText, "-35.0")
+        XCTAssertNil(vm.comparisonResult)
+        XCTAssertNil(vm.baselineSnapshot)
+        XCTAssertTrue(vm.scenarioBlockers.isEmpty)
+        XCTAssertNil(vm.errorMessage)
+
+        let blocker = CalculationWarning(severity: .blocker, code: "TEST_BLOCK", message: "Blocked")
+        let blocked = CalculationResult<PlantScenarioComparisonOutput>(
+            output: nil,
+            status: .blocked,
+            warnings: [],
+            blockers: [blocker],
+            trace: CalculationTrace(moduleId: .m10, mode: .detailed, blockers: [blocker])
+        )
+        XCTAssertNil(
+            ScenarioComparisonView.formatQuickSummaryText(
+                result: blocked,
+                baselineSnapshot: nil,
+                language: .ru,
+                isRU: true
+            )
+        )
+    }
 }
 #endif

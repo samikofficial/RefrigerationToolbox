@@ -7,6 +7,26 @@ import ReportEngine
 import SwiftUI
 import ThermoEngine
 
+/// Explicit EN 12900 plant comparison preset (user-triggered, zero silent substitution).
+public struct ScenarioPreset: Identifiable, Sendable {
+    public let id: String
+    public let titleRU: String
+    public let titleEN: String
+    public let baselineRefrigerant: Refrigerant
+    public let alt1Refrigerant: Refrigerant
+    public let alt1CapexDeltaText: String
+    public let alt2Refrigerant: Refrigerant
+    public let alt2CapexDeltaText: String
+    public let coolingLoadKWText: String
+    public let evapTempText: String
+    public let condTempText: String
+    public let superheatText: String
+    public let subcoolingText: String
+    public let annualHoursText: String
+    public let tariffRUBPerKWhText: String
+    public let tempReference: TemperatureReference
+}
+
 /// `@MainActor @Observable` coordinator for refrigerant plant scenario comparison.
 /// Captures a `Sendable` snapshot on `@MainActor`, runs `M01CycleCalculator` and
 /// `PlantScenarioComparator` on `Task.detached`, and enforces `.blocked` zero-number guards
@@ -43,6 +63,28 @@ public final class ScenarioComparisonViewModel {
     public var errorMessage: String?
 
     public init() {}
+
+    public func applyPreset(_ preset: ScenarioPreset) {
+        baselineRefrigerant = preset.baselineRefrigerant
+        alt1Enabled = true
+        alt1Refrigerant = preset.alt1Refrigerant
+        alt1CapexDeltaText = preset.alt1CapexDeltaText
+        alt2Enabled = true
+        alt2Refrigerant = preset.alt2Refrigerant
+        alt2CapexDeltaText = preset.alt2CapexDeltaText
+        coolingLoadKWText = preset.coolingLoadKWText
+        evapTempText = preset.evapTempText
+        condTempText = preset.condTempText
+        superheatText = preset.superheatText
+        subcoolingText = preset.subcoolingText
+        annualHoursText = preset.annualHoursText
+        tariffRUBPerKWhText = preset.tariffRUBPerKWhText
+        tempReference = preset.tempReference
+        comparisonResult = nil
+        baselineSnapshot = nil
+        scenarioBlockers = []
+        errorMessage = nil
+    }
 
     private struct AlternativeSpec: Sendable {
         let id: String
@@ -304,6 +346,118 @@ public final class ScenarioComparisonViewModel {
 /// Interactive refrigerant plant scenario comparison screen powered by `M01CycleCalculator`
 /// and `PlantScenarioComparator`. Enforces strict `.blocked` zero-number guards.
 public struct ScenarioComparisonView: View {
+    public static let quickPresets: [ScenarioPreset] = [
+        ScenarioPreset(
+            id: "mt-retail",
+            titleRU: "СТ Магазин (−10/40 °C)",
+            titleEN: "MT Retail (−10/40 °C)",
+            baselineRefrigerant: .R404A,
+            alt1Refrigerant: .R448A,
+            alt1CapexDeltaText: "0",
+            alt2Refrigerant: .R290,
+            alt2CapexDeltaText: "150000",
+            coolingLoadKWText: "15.0",
+            evapTempText: "-10.0",
+            condTempText: "40.0",
+            superheatText: "10.0",
+            subcoolingText: "2.0",
+            annualHoursText: "6000.0",
+            tariffRUBPerKWhText: "7.50",
+            tempReference: .dewPoint
+        ),
+        ScenarioPreset(
+            id: "lt-freezer",
+            titleRU: "НТ Морозилка (−35/40 °C)",
+            titleEN: "LT Freezer (−35/40 °C)",
+            baselineRefrigerant: .R404A,
+            alt1Refrigerant: .R449A,
+            alt1CapexDeltaText: "0",
+            alt2Refrigerant: .R717,
+            alt2CapexDeltaText: "350000",
+            coolingLoadKWText: "25.0",
+            evapTempText: "-35.0",
+            condTempText: "40.0",
+            superheatText: "10.0",
+            subcoolingText: "2.0",
+            annualHoursText: "6500.0",
+            tariffRUBPerKWhText: "7.50",
+            tempReference: .dewPoint
+        ),
+        ScenarioPreset(
+            id: "ac-chiller",
+            titleRU: "Кондиционирование (+5/45 °C)",
+            titleEN: "AC / Chiller (+5/45 °C)",
+            baselineRefrigerant: .R410A,
+            alt1Refrigerant: .R32,
+            alt1CapexDeltaText: "0",
+            alt2Refrigerant: .R134a,
+            alt2CapexDeltaText: "80000",
+            coolingLoadKWText: "30.0",
+            evapTempText: "5.0",
+            condTempText: "45.0",
+            superheatText: "10.0",
+            subcoolingText: "2.0",
+            annualHoursText: "2500.0",
+            tariffRUBPerKWhText: "7.50",
+            tempReference: .dewPoint
+        ),
+    ]
+
+    public static func formatQuickSummaryText(
+        result: CalculationResult<PlantScenarioComparisonOutput>,
+        baselineSnapshot: PlantScenarioSnapshot?,
+        language: ReportLanguage,
+        isRU: Bool
+    ) -> String? {
+        guard result.status != .blocked, let output = result.output else {
+            return nil
+        }
+        let header = isRU
+            ? "Refrigeration Toolbox — Сравнение сценариев"
+            : "Refrigeration Toolbox — Scenario Comparison"
+        var lines: [String] = [
+            header,
+            "\(isRU ? "База" : "Baseline"): \(output.baselineName)",
+            "• \(isRU ? "Базовый COP" : "COP (base)"): \(EngineeringFormatting.cop(output.baselineCOP, language: language))"
+        ]
+        if let base = baselineSnapshot {
+            lines.append("• \(isRU ? "Базовая эл. мощность" : "P_el (base)"): \(EngineeringFormatting.electricalPower(base.electricalPower, language: language))")
+        }
+        if !output.rankedAlternatives.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Ранжированные альтернативы:" : "Ranked Alternatives:")
+            for delta in output.rankedAlternatives {
+                let dCOP = signedFormatted(delta.copDelta.rawRatio, decimals: 3, lang: language)
+                let dCOPPct = signedFormatted(delta.copChangePercent.rawRatio, decimals: 1, lang: language)
+                lines.append("#\(delta.rank) \(delta.scenarioName) [\(delta.refrigerant.ashraeSafetyClass.rawValue)]")
+                lines.append("• \(isRU ? "Изм. COP" : "ΔCOP"): \(dCOP) (\(dCOPPct) %)")
+                if let pSavings = delta.electricalPowerSavings {
+                    lines.append("• \(isRU ? "Изм. эл. мощности" : "ΔP_el"): \(EngineeringFormatting.electricalPower(pSavings, language: language))")
+                } else {
+                    lines.append("• \(isRU ? "Изм. эл. мощности" : "ΔP_el"): \(signedFormatted(delta.electricalPowerSavingsRatio.rawRatio * 100.0, decimals: 1, lang: language)) %")
+                }
+                if let eSavings = delta.annualEnergySavings {
+                    lines.append("• \(isRU ? "Экономия э/э / год" : "Annual Energy Savings"): \(EngineeringFormatting.formatNumber(eSavings.value(in: .kilowattHour), decimals: 0, language: language)) \(isRU ? "кВт·ч" : "kWh")")
+                }
+                if let costSavings = delta.annualCostSavings {
+                    lines.append("• \(isRU ? "Экономия / год" : "Annual Cost Savings"): \(signedFormatted(costSavings.amount, decimals: 0, lang: language)) \(costSavings.currency.rawValue)")
+                }
+                if let payback = delta.simplePaybackDuration {
+                    let years = payback.value(in: .second) / (365.25 * 24.0 * 3600.0)
+                    lines.append("• \(isRU ? "Окупаемость" : "Simple Payback"): \(EngineeringFormatting.formatNumber(years, decimals: 2, language: language)) \(isRU ? "лет" : "yr")")
+                } else if let capexDelta = delta.capexDelta, capexDelta.amount > 0.0 {
+                    lines.append("• \(isRU ? "Окупаемость" : "Simple Payback"): \(isRU ? "Не окупается" : "Non-recoverable")")
+                }
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func signedFormatted(_ value: Double, decimals: Int, lang: ReportLanguage) -> String {
+        let sign = value > 0 ? "+" : ""
+        return sign + EngineeringFormatting.formatNumber(value, decimals: decimals, language: lang)
+    }
+
     @Environment(AppEnvironment.self) private var env
     @State private var vm = ScenarioComparisonViewModel()
     @State private var showTraceSheet: Bool = false
@@ -315,6 +469,34 @@ public struct ScenarioComparisonView: View {
         let lang = env.unitPreferences.language
 
         Form {
+            Section(isRU ? "Типовые стартовые сценарии" : "Starter Scenarios") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Self.quickPresets) { preset in
+                            Button {
+                                AppHaptics.selection()
+                                vm.applyPreset(preset)
+                            } label: {
+                                Text(isRU ? preset.titleRU : preset.titleEN)
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(AppTheme.pageBackground)
+                                    .foregroundStyle(.primary)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+            }
+
             Section(isRU ? "Базовый сценарий" : "Baseline Scenario") {
                 Picker(isRU ? "Базовый хладагент" : "Baseline Refrigerant", selection: $vm.baselineRefrigerant) {
                     ForEach(Refrigerant.allCases, id: \.self) { ref in
@@ -595,6 +777,21 @@ public struct ScenarioComparisonView: View {
             }
         }
         .navigationTitle(isRU ? "Сравнение сценариев" : "Scenario Comparison")
+        .toolbar {
+            if let res = vm.comparisonResult,
+               let summary = Self.formatQuickSummaryText(
+                   result: res,
+                   baselineSnapshot: vm.baselineSnapshot,
+                   language: lang,
+                   isRU: isRU
+               ) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: summary) {
+                        Label(isRU ? "Поделиться" : "Share", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $showTraceSheet) {
             if let trace = vm.comparisonResult?.trace {
                 CalculationTraceSheet(trace: trace, isRU: isRU)
@@ -611,11 +808,11 @@ public struct ScenarioComparisonView: View {
             Text(value)
                 .font(.caption.monospacedDigit().weight(.semibold))
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func signedNumber(_ value: Double, decimals: Int, lang: ReportLanguage) -> String {
-        let sign = value > 0 ? "+" : ""
-        return sign + EngineeringFormatting.formatNumber(value, decimals: decimals, language: lang)
+        Self.signedFormatted(value, decimals: decimals, lang: lang)
     }
 
     private func writeTempFile(data: Data, filename: String) -> URL? {
