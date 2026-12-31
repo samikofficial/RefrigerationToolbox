@@ -84,7 +84,8 @@ final class VerifiedCatalogLoaderTests: XCTestCase {
         let counts = try XCTUnwrap(json["recordCounts"] as? [String: Int])
         XCTAssertEqual(counts["ecoline_v1_models"], 136)
         XCTAssertEqual(counts["screw_v1_models"], 90)
-        XCTAssertEqual(counts["rating_grid_points"], 256)
+        XCTAssertEqual(counts["copeland_v1_models"], 1)
+        XCTAssertEqual(counts["rating_grid_points"], 363)
     }
 
     private func sha256Hex(_ data: Data) -> String {
