@@ -869,7 +869,7 @@ public struct ReportExportSheet: View {
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(AppTheme.statusWarning)
                     .padding(.horizontal)
                 }
 
@@ -882,6 +882,18 @@ public struct ReportExportSheet: View {
 
                 switch buildReportResult(kind: canFinal ? requestedKind : .draft) {
                 case .success(let doc):
+                    if requestedKind == .final && canFinal && doc.reportKind == .draft {
+                        Label(
+                            isRU
+                                ? "Отчёт понижен до ЧЕРНОВИКА по правилам RV-05 (есть заблокированные слоты, пользовательские данные или неподтверждённые источники)."
+                                : "Report downgraded to DRAFT per RV-05 (blocked slots, user-supplied data, or unverified sources).",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.statusWarning)
+                        .padding(.horizontal)
+                    }
+
                     let pdfData = PDFReportRenderer.renderPDFData(
                         doc,
                         organizationHeader: env.unitPreferences.formattedReportHeader

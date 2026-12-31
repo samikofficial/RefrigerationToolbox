@@ -3113,7 +3113,20 @@ public struct DiagnosticReportExportSheet: View {
                     .buttonStyle(.borderedProminent)
                 }
 
-                if let doc = try? ReportDocumentBuilder.build(from: bundle) {
+                switch buildDocument(from: bundle) {
+                case .success(let doc):
+                    if requestedKind == .final && canFinal && doc.reportKind == .draft {
+                        Label(
+                            isRU
+                                ? "Отчёт понижен до ЧЕРНОВИКА по правилам RV-05 (пользовательские данные / неподтверждённые источники / предупреждения каталога)."
+                                : "Report downgraded to DRAFT per RV-05 (user-supplied data / unverified sources / catalog warnings).",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.statusWarning)
+                        .padding(.horizontal)
+                    }
+
                     let pdfData = PDFReportRenderer.renderPDFData(
                         doc,
                         organizationHeader: env.unitPreferences.formattedReportHeader
@@ -3151,14 +3164,19 @@ public struct DiagnosticReportExportSheet: View {
                         }
                     }
                     .padding(.bottom)
-                } else {
-                    EngineeringBannerView(
-                        status: .blocked,
-                        title: isRU ? "Не удалось сформировать отчёт" : "Failed to Build Report",
-                        message: reportTitle,
-                        isRU: isRU
+
+                case .failure(let error):
+                    Spacer()
+                    Label(
+                        isRU
+                            ? "Не удалось сформировать отчёт: \(error.localizedDescription)"
+                            : "Unable to build report: \(error.localizedDescription)",
+                        systemImage: "exclamationmark.triangle.fill"
                     )
-                    .padding(.horizontal)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.statusBlocked)
+                    .multilineTextAlignment(.center)
+                    .padding()
                     Spacer()
                 }
             }
@@ -3175,9 +3193,19 @@ public struct DiagnosticReportExportSheet: View {
         }
     }
 
+    private func buildDocument(from bundle: ReportSourceBundle) -> Result<ReportDocument, Error> {
+        do {
+            return .success(try ReportDocumentBuilder.build(from: bundle))
+        } catch {
+            return .failure(error)
+        }
+    }
+
     private static func sanitizedFilenameComponent(_ raw: String) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
-        let cleaned = raw.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" }
+        let cleaned = raw.unicodeScalars.map {
+            ($0.isASCII && allowed.contains($0)) ? Character($0) : "_"
+        }
         let result = String(cleaned)
         return result.isEmpty ? "report" : result
     }

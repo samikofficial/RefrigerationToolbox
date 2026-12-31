@@ -977,15 +977,19 @@ public struct ModuleReportShareSheet: View {
                     let doc = built.doc
                     let safeBase = Self.sanitizedFilename("\(section.sectionId)_\(doc.reportKind.rawValue)")
 
-                    if requestedKind == .final && section.status == .blocked {
+                    if requestedKind == .final && canProFinal && doc.reportKind == .draft {
                         Label(
-                            isRU
-                                ? "Расчёт заблокирован — отчёт будет помечен как ЧЕРНОВИК."
-                                : "Calculation blocked — report will be downgraded to DRAFT.",
+                            section.status == .blocked
+                                ? (isRU
+                                    ? "Расчёт заблокирован — отчёт будет помечен как ЧЕРНОВИК."
+                                    : "Calculation blocked — report will be downgraded to DRAFT.")
+                                : (isRU
+                                    ? "Отчёт понижен до ЧЕРНОВИКА по правилам RV-05 (пользовательские данные / неподтверждённые источники / предупреждения каталога)."
+                                    : "Report downgraded to DRAFT per RV-05 (user-supplied data / unverified sources / catalog warnings)."),
                             systemImage: "exclamationmark.triangle.fill"
                         )
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(AppTheme.statusWarning)
                         .padding(.horizontal)
                     }
 
@@ -1097,7 +1101,9 @@ public struct ModuleReportShareSheet: View {
 
     private static func sanitizedFilename(_ raw: String) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
-        let scalars = raw.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" }
+        let scalars = raw.unicodeScalars.map {
+            ($0.isASCII && allowed.contains($0)) ? Character($0) : "_"
+        }
         let cleaned = String(scalars)
         return cleaned.isEmpty ? "module_report" : cleaned
     }
