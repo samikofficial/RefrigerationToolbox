@@ -524,7 +524,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 atmosphericReference: env.unitPreferences.atmosphericReference
             )
             let cycRes = M01CycleCalculator.calculate(input: cycInput, thermo: env.thermo)
-            let hasApprovedSeries = env.seriesApprovalsLoader?.hasAnyApprovedSeries(for: refrigerant) ?? false
+            let hasApprovedSeries = env.seriesApprovalsLoader?.hasAnyApprovedSeries(for: refrigerant.rawValue) ?? false
             var matches: [CompressorQuickSelectorView.MatchedCompressor] = []
             if cycRes.status != .blocked, let cycOut = cycRes.output, let vSuc = cycOut.suctionVolumeFlow {
                 matches = CompressorQuickSelectorView.matchCompressors(

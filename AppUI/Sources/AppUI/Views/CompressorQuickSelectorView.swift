@@ -425,7 +425,7 @@ public struct CompressorQuickSelectorView: View {
                 )
             }
             let vSucM3H = vSuc.value(in: .cubicMetersPerHour)
-            let hasApprovedSeries = env.seriesApprovalsLoader?.hasAnyApprovedSeries(for: refrigerant) ?? false
+            let hasApprovedSeries = env.seriesApprovalsLoader?.hasAnyApprovedSeries(for: refrigerant.rawValue) ?? false
             let matches = matchCompressors(
                 env: env,
                 refrigerant: refrigerant,
@@ -496,7 +496,7 @@ public struct CompressorQuickSelectorView: View {
             let check = approvals.check(
                 manufacturer: rec.manufacturer,
                 series: rec.series,
-                refrigerant: refrigerant,
+                refrigerantCode: refrigerant.rawValue,
                 tEvap: tEvap,
                 tCond: tCond
             )

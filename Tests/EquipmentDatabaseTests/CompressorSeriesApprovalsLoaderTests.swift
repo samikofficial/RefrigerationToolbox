@@ -13,14 +13,14 @@ final class CompressorSeriesApprovalsLoaderTests: XCTestCase {
         return try CompressorSeriesApprovalsLoader(fileURL: url)
     }
 
-    func testApprovedBoundsAndOutOfEnvelopeForR410AAndCopelandR134a() throws {
+    func testApprovedBandsAndOutOfEnvelopeCorners() throws {
         let loader = try loadApprovals()
 
-        // Inside BITZER ECOLINE R410A verified rating grid bounds
+        // Inside BITZER ECOLINE R410A verified bands
         let ok410 = loader.check(
             manufacturer: .bitzer,
             series: "ECOLINE_R410A",
-            refrigerant: .R410A,
+            refrigerantCode: "R410A",
             tEvap: try Temperature.celsius(-10.0),
             tCond: try Temperature.celsius(40.0)
         )
@@ -29,23 +29,23 @@ final class CompressorSeriesApprovalsLoaderTests: XCTestCase {
         }
         XCTAssertEqual(src410, "bitzer-kp-101-rus")
 
-        // Outside BITZER ECOLINE R410A bounds (-45 / +60)
-        let out410 = loader.check(
+        // Out-of-envelope corner (-30, 50) on ECOLINE_R410A (at -30°C max tc is 40°C!)
+        let corner410 = loader.check(
             manufacturer: .bitzer,
             series: "ECOLINE_R410A",
-            refrigerant: .R410A,
-            tEvap: try Temperature.celsius(-45.0),
-            tCond: try Temperature.celsius(60.0)
+            refrigerantCode: "R410A",
+            tEvap: try Temperature.celsius(-30.0),
+            tCond: try Temperature.celsius(50.0)
         )
-        guard case .outOfEnvelope = out410 else {
-            return XCTFail("Expected outOfEnvelope for (-45, +60), got \(out410)")
+        guard case .outOfEnvelope = corner410 else {
+            return XCTFail("Expected outOfEnvelope for ECOLINE_R410A (-30, 50), got \(corner410)")
         }
 
-        // Copeland 4MK-35 STREAM_4M R134a verified bounds
+        // Inside Copeland 4MK-35 STREAM_4M R134a verified bands
         let okCop = loader.check(
             manufacturer: .copeland,
             series: "STREAM_4M",
-            refrigerant: .R134a,
+            refrigerantCode: "R134a",
             tEvap: try Temperature.celsius(-10.0),
             tCond: try Temperature.celsius(45.0)
         )
@@ -53,17 +53,29 @@ final class CompressorSeriesApprovalsLoaderTests: XCTestCase {
             return XCTFail("Expected approvedVerifiedBounds for Copeland STREAM_4M R134a, got \(okCop)")
         }
         XCTAssertEqual(srcCop, "copeland-stream-4mf-4mk-alfaco")
+
+        // Out-of-envelope corner (-20, 80) on STREAM_4M (at -20°C max tc is 55°C!)
+        let cornerCop = loader.check(
+            manufacturer: .copeland,
+            series: "STREAM_4M",
+            refrigerantCode: "R134a",
+            tEvap: try Temperature.celsius(-20.0),
+            tCond: try Temperature.celsius(80.0)
+        )
+        guard case .outOfEnvelope = cornerCop else {
+            return XCTFail("Expected outOfEnvelope for STREAM_4M (-20, 80), got \(cornerCop)")
+        }
     }
 
     func testRefrigerantIsolationForR717AndR32() throws {
         let loader = try loadApprovals()
-        XCTAssertFalse(loader.hasAnyApprovedSeries(for: .R32))
-        XCTAssertTrue(loader.hasAnyApprovedSeries(for: .R717))
+        XCTAssertFalse(loader.hasAnyApprovedSeries(for: "R32"))
+        XCTAssertTrue(loader.hasAnyApprovedSeries(for: "R717"))
 
         let bad717 = loader.check(
             manufacturer: .bitzer,
             series: "ECOLINE_HFC_HFO",
-            refrigerant: .R717,
+            refrigerantCode: "R717",
             tEvap: try Temperature.celsius(-10.0),
             tCond: try Temperature.celsius(35.0)
         )
@@ -72,7 +84,7 @@ final class CompressorSeriesApprovalsLoaderTests: XCTestCase {
         let ok717 = loader.check(
             manufacturer: .bitzer,
             series: "NH3_OPEN_WA",
-            refrigerant: .R717,
+            refrigerantCode: "R717",
             tEvap: try Temperature.celsius(-10.0),
             tCond: try Temperature.celsius(35.0)
         )

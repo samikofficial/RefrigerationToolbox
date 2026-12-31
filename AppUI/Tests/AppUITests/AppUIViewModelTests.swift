@@ -83,6 +83,7 @@ final class AppUIViewModelTests: XCTestCase {
             tCondC: 35.0,
             suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
         )
+        XCTAssertFalse(r717Matches.isEmpty, "R717 must return NH3_OPEN_WA candidates")
         XCTAssertTrue(r717Matches.allSatisfy { $0.record.series == "NH3_OPEN_WA" }, "R717 must NEVER recommend semi-hermetic compressors")
     }
 
