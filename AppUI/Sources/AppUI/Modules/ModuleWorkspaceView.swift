@@ -49,30 +49,33 @@ public struct ModuleWorkspaceView: View {
                 .pickerStyle(.segmented)
 
                 if vm.mode == .fast {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "info.circle.fill")
-                            .foregroundStyle(.orange)
-                        VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                             Text(
                                 isRU
-                                    ? "Применяются стандартные допущения методики — будут показаны в отчёте"
-                                    : "Standard engineering assumptions are applied — logged in the report"
+                                    ? "Стандартные параметры методики — доступны в отчёте"
+                                    : "Standard method parameters applied — logged in report"
                             )
-                            .font(.caption.weight(.semibold))
-                            if let trace = vm.payload?.trace, !trace.assumptions.isEmpty {
-                                DisclosureGroup(isRU ? "Допущения (\(trace.assumptions.count))" : "Assumptions (\(trace.assumptions.count))") {
-                                    ForEach(trace.assumptions.indices, id: \.self) { idx in
-                                        let a = trace.assumptions[idx]
-                                        Text("• \(a.parameter): \(a.assumedValueDisplay) (\(a.normativeBasis))")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                        if let trace = vm.payload?.trace, !trace.assumptions.isEmpty {
+                            DisclosureGroup(isRU ? "Допущения (\(trace.assumptions.count))" : "Assumptions (\(trace.assumptions.count))") {
+                                ForEach(trace.assumptions.indices, id: \.self) { idx in
+                                    let a = trace.assumptions[idx]
+                                    Text("• \(a.parameter): \(a.assumedValueDisplay) (\(a.normativeBasis))")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                 }
-                                .font(.caption2)
                             }
+                            .font(.caption2)
+                            .tint(.secondary)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 2)
                 }
             }
 

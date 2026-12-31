@@ -92,8 +92,6 @@ targets:
       - path: ../data/verified/rf_sp131_climate_stations_v1.json
       - path: ../data/verified/food_thermal_properties_v1.json
       - path: ../data/verified/rmrs_marine_limits_v1.json
-    info:
-      path: Sources/AppUI/Resources/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.refrigerationtoolbox.app

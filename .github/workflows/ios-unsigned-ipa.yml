@@ -43,6 +43,7 @@ jobs:
             echo "ERROR: $APP_PATH not found"
             exit 1
           fi
+          plutil -p "$APP_PATH/Info.plist" | grep -q UILaunchScreen || { echo "ERROR: UILaunchScreen missing from Info.plist!"; exit 1; }
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
           (cd dist && zip -qr ../RefrigerationToolbox-unsigned.ipa Payload)
