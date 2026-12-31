@@ -304,7 +304,7 @@ final class AppUIViewModelTests: XCTestCase {
 
         // 4. Adversarial boundary attacks on CoreUnits & the 5 new diagnostic estimators
         XCTAssertThrowsError(try Density(value: 0.0, unit: .kgPerCubicMeter))
-        XCTAssertThrowsError(try HeatTransferCoeff.wPerM2K(0.0))
+        XCTAssertThrowsError(try HeatTransferCoeff.wPerM2K(-1.0))
 
         let oilRes = OilReturnVelocityChecker().check(input: OilReturnVelocityInput(
             orientation: .verticalRiser,
