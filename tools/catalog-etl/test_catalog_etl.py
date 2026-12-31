@@ -118,6 +118,26 @@ class TestCatalogETL(unittest.TestCase):
             )
             self.assertNotEqual(verify_bad.returncode, 0)
 
+    def test_sqlite_contains_copeland_and_heat_exchangers_schema(self) -> None:
+        import sqlite3
+        db_path = ROOT / "data" / "verified" / "equipment_catalog_v1.sqlite"
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            cop_cnt = conn.execute(
+                "SELECT COUNT(*) FROM compressors WHERE manufacturer = 'Copeland' AND model = '4MK-35'"
+            ).fetchone()[0]
+            self.assertEqual(cop_cnt, 1)
+            pts_cnt = conn.execute(
+                "SELECT COUNT(*) FROM rating_grid_points WHERE model = '4MK-35' AND refrigerant_code = 'R134a'"
+            ).fetchone()[0]
+            self.assertEqual(pts_cnt, 107)
+            hx_tbl = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='heat_exchangers'"
+            ).fetchone()
+            self.assertIsNotNone(hx_tbl)
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

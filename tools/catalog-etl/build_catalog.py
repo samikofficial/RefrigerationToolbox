@@ -304,6 +304,32 @@ def create_schema(conn: sqlite3.Connection) -> None:
             verification_status       TEXT NOT NULL,
             source_id                 TEXT NOT NULL REFERENCES data_sources(source_id)
         );
+
+        CREATE TABLE heat_exchangers (
+            hx_id                     TEXT PRIMARY KEY NOT NULL,
+            manufacturer              TEXT NOT NULL CHECK (manufacturer IN ('Guntner', 'Thermofin')),
+            hx_type                   TEXT NOT NULL CHECK (hx_type IN ('air_cooler', 'condenser')),
+            series                    TEXT NOT NULL,
+            model                     TEXT NOT NULL,
+            refrigerant_code          TEXT NOT NULL CHECK (refrigerant_code IN (
+                                          'R404A', 'R134a', 'R507', 'R448A', 'R449A', 'R32', 'R410A', 'R290', 'R717'
+                                      )),
+            rating_standard           TEXT NOT NULL CHECK (rating_standard IN ('EN328', 'EN327', 'Manufacturer')),
+            rating_condition_code     TEXT NOT NULL,
+            nominal_capacity_kw       REAL NOT NULL CHECK (nominal_capacity_kw > 0),
+            delta_t_k                 REAL NOT NULL CHECK (delta_t_k > 0),
+            fin_spacing_mm            REAL CHECK (fin_spacing_mm IS NULL OR fin_spacing_mm > 0),
+            airflow_m3_h              REAL CHECK (airflow_m3_h IS NULL OR airflow_m3_h > 0),
+            air_throw_m               REAL CHECK (air_throw_m IS NULL OR air_throw_m > 0),
+            surface_area_m2           REAL CHECK (surface_area_m2 IS NULL OR surface_area_m2 > 0),
+            fan_count                 INTEGER CHECK (fan_count IS NULL OR fan_count > 0),
+            fan_power_w               REAL CHECK (fan_power_w IS NULL OR fan_power_w >= 0),
+            weight_kg                 REAL CHECK (weight_kg IS NULL OR weight_kg > 0),
+            source_id                 TEXT NOT NULL REFERENCES data_sources(source_id),
+            page                      INTEGER,
+            table_ref                 TEXT,
+            UNIQUE (manufacturer, model, rating_condition_code, refrigerant_code)
+        );
         """
     )
 
@@ -313,6 +339,8 @@ def main() -> int:
     ecoline_data = json.loads((DATA_VERIFIED / "bitzer_ecoline_full_catalog.json").read_text(encoding="utf-8"))
     screw_data = json.loads((DATA_VERIFIED / "bitzer_screw_full_catalog.json").read_text(encoding="utf-8"))
     r410a_data = json.loads((DATA_VERIFIED / "bitzer_r410a_rating_grid.json").read_text(encoding="utf-8"))
+    copeland_path = DATA_VERIFIED / "copeland_stream_verified_v1.json"
+    copeland_data = json.loads(copeland_path.read_text(encoding="utf-8")) if copeland_path.exists() else None
     sec_fluids_path = DATA_VERIFIED / "secondary_fluids_coolprop_v1.json"
     sec_fluids_data = json.loads(sec_fluids_path.read_text(encoding="utf-8"))
     sec_fluids_sha = sha256_file(sec_fluids_path)
@@ -362,7 +390,7 @@ def main() -> int:
                 (
                     sid,
                     s["title"],
-                    "BITZER Kühlmaschinenbau GmbH",
+                    "Copeland" if sid.startswith("copeland") else "BITZER Kühlmaschinenbau GmbH",
                     s["version"],
                     s["version"],
                     None,
@@ -725,6 +753,93 @@ def main() -> int:
         )
         rmrs_count = 1
 
+        # 9. Insert verified Copeland Stream compressors & rating grid points
+        copeland_v1_count = 0
+        if copeland_data is not None:
+            for c in copeland_data["compressors"]:
+                conn.execute(
+                    """
+                    INSERT INTO compressors (
+                        compressor_id, manufacturer, series, model, compressor_type, motor_version,
+                        displacement_m3_h_50hz, cylinder_count, bore_mm, stroke_mm,
+                        max_lp_bar_g, max_hp_bar_g, oil_type, oil_charge_dm3, weight_kg,
+                        nominal_voltage_v, max_operating_current_a, capacity_control_json, source_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        c["compressor_id"],
+                        c["manufacturer"],
+                        c["series"],
+                        c["model"],
+                        c["compressor_type"],
+                        c["motor_version"],
+                        float(c["displacement_m3_h_50hz"]),
+                        int(c["cylinder_count"]),
+                        float(c["bore_mm"]),
+                        float(c["stroke_mm"]),
+                        float(c["max_lp_bar_g"]),
+                        float(c["max_hp_bar_g"]),
+                        c["oil_type"],
+                        float(c["oil_charge_dm3"]),
+                        float(c["weight_kg"]),
+                        int(c["nominal_voltage_v"]),
+                        float(c["max_operating_current_a"]),
+                        json.dumps(c["capacity_control"]),
+                        c["source_id"],
+                    ),
+                )
+                comp_count += 1
+                copeland_v1_count += 1
+                conn.execute(
+                    """
+                    INSERT INTO compressor_electrical (
+                        electrical_id, compressor_id, voltage_v, frequency_hz, start_type,
+                        max_operating_current_a, locked_rotor_current_a, motor_version, source_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        f"{c['compressor_id']}_400v_50hz",
+                        c["compressor_id"],
+                        int(c["nominal_voltage_v"]),
+                        50,
+                        "YY/Y",
+                        float(c["max_operating_current_a"]),
+                        float(c["locked_rotor_current_a"]),
+                        c["motor_version"],
+                        c["source_id"],
+                    ),
+                )
+                elec_count += 1
+            for pt in copeland_data["rating_grid_points"]:
+                pid = f"copeland_{pt['model']}_{pt['refrigerant_code']}_{int(pt['frequency_hz'])}hz_to{pt['to_c']}_tc{pt['tc_c']}"
+                conn.execute(
+                    """
+                    INSERT INTO rating_grid_points (
+                        point_id, model, refrigerant_code, frequency_hz,
+                        suction_gas_temp_c, subcooling_k, to_c, tc_c,
+                        cooling_capacity_w, power_input_kw, source_id, page, table_ref
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        pid,
+                        pt["model"],
+                        pt["refrigerant_code"],
+                        int(pt["frequency_hz"]),
+                        float(pt["suction_gas_temp_c"]),
+                        float(pt["subcooling_k"]),
+                        float(pt["to_c"]),
+                        float(pt["tc_c"]),
+                        float(pt["cooling_capacity_w"]),
+                        float(pt["power_input_kw"]),
+                        pt["source_id"],
+                        int(pt["page"]),
+                        pt["table_ref"],
+                    ),
+                )
+                grid_count += 1
+
+        hx_count = conn.execute("SELECT COUNT(*) FROM heat_exchangers").fetchone()[0]
+
         conn.commit()
 
         # Integrity & FK checks
@@ -758,9 +873,11 @@ def main() -> int:
             "data_sources": len(catalog_sources),
             "ecoline_v1_models": len(ecoline_v1),
             "screw_v1_models": len(screw_v1),
+            "copeland_v1_models": copeland_v1_count,
             "compressors_unique": comp_count,
             "compressor_electrical": elec_count,
             "rating_grid_points": grid_count,
+            "heat_exchangers": hx_count,
             "secondary_fluid_properties": sec_fluid_count,
             "rf_pue7_copper_cables": pue_count,
             "rf_climate_stations": station_count,

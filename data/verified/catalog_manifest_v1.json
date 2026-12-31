@@ -7,10 +7,10 @@
   "createdAt": "2026-12-07T00:00:00Z",
   "file": {
     "name": "equipment_catalog_v1.sqlite",
-    "sizeBytes": 315392,
-    "sha256": "e93ccb643cbbc334d55a10d751eac15f04bdc3856ea1c4c5376414fd8eaa7188"
+    "sizeBytes": 368640,
+    "sha256": "5f0df60b959d3b1987c17a29c5988cf31fd91a61eff04ebac4109d3b4e3e2d89"
   },
-  "contentDigest": "e93ccb643cbbc334d55a10d751eac15f04bdc3856ea1c4c5376414fd8eaa7188",
+  "contentDigest": "5f0df60b959d3b1987c17a29c5988cf31fd91a61eff04ebac4109d3b4e3e2d89",
   "sources": [
     {
       "sourceId": "bitzer-kp-180",
@@ -33,6 +33,48 @@
     {
       "sourceId": "bitzer-kp-101-rus",
       "sha256": "dc5458dc456ff5d29fa0e7f08129f947c0f42d326afbef5e65243487f7e40b20",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "bitzer-a-501-22-en",
+      "sha256": "dca5754cc3e7e292b7be0c11b1585a405f0cc0dce879ad8bff3405b6cf12d2da",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "bitzer-kt-100-3",
+      "sha256": "44bd6b9a463059bddb711c8de31854fc1688a56a58c6b7ed77a596fdb20cd577",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "bitzer-kt-130-2",
+      "sha256": "e5a9c1ae3568969b77e37f22676c727259277aed9286cd062d6fcdc19b7d917d",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "bitzer-ct-110-3",
+      "sha256": "01c135a7b6b4d5a86a09274a8209e1f0f5ae8dfcfce8784c4c6c4ee7cd55260e",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "bitzer-kw-210-2",
+      "sha256": "47956ee2ca10e6550418a46889af4ea01c766e9b1ad5796231af829f4efefcf9",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "copeland-scroll-zb-alfaco",
+      "sha256": "6a744ccf58a8f9859029640cbb96f70dc09b6b949c75b758e31b13cd1c6e654c",
+      "verificationStatus": "verified",
+      "licenseStatus": "manufacturer_public_catalog"
+    },
+    {
+      "sourceId": "copeland-stream-4mf-4mk-alfaco",
+      "sha256": "6263ee67c2ff68054c4c458b89d7d26a29d462290eef94278dbca33f8be82be0",
       "verificationStatus": "verified",
       "licenseStatus": "manufacturer_public_catalog"
     },
@@ -68,12 +110,14 @@
     }
   ],
   "recordCounts": {
-    "data_sources": 9,
+    "data_sources": 16,
     "ecoline_v1_models": 136,
     "screw_v1_models": 90,
-    "compressors_unique": 224,
-    "compressor_electrical": 243,
-    "rating_grid_points": 256,
+    "copeland_v1_models": 1,
+    "compressors_unique": 225,
+    "compressor_electrical": 244,
+    "rating_grid_points": 363,
+    "heat_exchangers": 0,
     "secondary_fluid_properties": 105,
     "rf_pue7_copper_cables": 12,
     "rf_climate_stations": 10,
