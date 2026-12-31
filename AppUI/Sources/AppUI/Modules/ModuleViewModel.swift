@@ -218,6 +218,8 @@ public final class ModuleWorkspaceViewModel {
 
     // MARK: - M13 Electrical Drafts
     public var selectedM13CompressorId: String = ""
+    public var m13LoadCategory: M13LoadCategory = .compressor
+    public var m13IsSinglePhase: Bool = false
     public var m13StartingMethodIndex: Int = 0 // 0: DOL, 1: PW 50/50, 2: Y-Δ, 3: VFD
     public var m13GridVoltageText: String = "400.0"
     public var m13MotorNominalVoltageText: String = "400.0"
@@ -414,6 +416,8 @@ public final class ModuleWorkspaceViewModel {
         let m12ChamberAirTempText: String
 
         let selectedM13CompressorId: String
+        let m13LoadCategory: M13LoadCategory
+        let m13IsSinglePhase: Bool
         let m13StartingMethodIndex: Int
         let m13GridVoltageText: String
         let m13MotorNominalVoltageText: String
@@ -537,6 +541,8 @@ public final class ModuleWorkspaceViewModel {
             m12DurationHoursText: m12DurationHoursText,
             m12ChamberAirTempText: m12ChamberAirTempText,
             selectedM13CompressorId: selectedM13CompressorId,
+            m13LoadCategory: m13LoadCategory,
+            m13IsSinglePhase: m13IsSinglePhase,
             m13StartingMethodIndex: m13StartingMethodIndex,
             m13GridVoltageText: m13GridVoltageText,
             m13MotorNominalVoltageText: m13MotorNominalVoltageText,
@@ -889,7 +895,9 @@ public final class ModuleWorkspaceViewModel {
             default: startingMethod = .directOnLine
             }
 
-            if !snapshot.selectedM13CompressorId.isEmpty,
+            if snapshot.m13LoadCategory == .compressor,
+               !snapshot.m13IsSinglePhase,
+               !snapshot.selectedM13CompressorId.isEmpty,
                let comp = compressorQueryService?.records.first(where: { $0.compressorId == snapshot.selectedM13CompressorId }) {
                 let req = M13BitzerElectricalRequest(
                     mode: mode,
@@ -908,21 +916,29 @@ public final class ModuleWorkspaceViewModel {
                 return .m13(M13BitzerElectricalAdapter().calculate(request: req))
             }
 
-            let cosPhi = try PowerFactor(rawValue: try requireDouble(snapshot.m13PowerFactorText, name: "m13PowerFactorText"))
+            let cosPhi: PowerFactor
+            if snapshot.m13LoadCategory == .defrostHeater {
+                cosPhi = try PowerFactor(rawValue: 1.0)
+            } else {
+                cosPhi = try PowerFactor(rawValue: try requireDouble(snapshot.m13PowerFactorText, name: "m13PowerFactorText"))
+            }
             let supply = M13SupplySpec(
-                phaseCount: .threePhase,
+                phaseCount: snapshot.m13IsSinglePhase ? .singlePhase : .threePhase,
                 motorNominalVoltage: try Voltage.volts(try requireDouble(snapshot.m13MotorNominalVoltageText, name: "m13MotorNominalVoltageText")),
                 gridVoltage: try Voltage.volts(try requireDouble(snapshot.m13GridVoltageText, name: "m13GridVoltageText")),
                 supplyFrequency: try Frequency.hz(try requireDouble(snapshot.frequencyHzText, name: "frequencyHzText")),
                 powerFactor: cosPhi
             )
+            let lraCurrent: ElectricCurrent? = snapshot.m13LoadCategory == .defrostHeater
+                ? nil
+                : try parseDouble(snapshot.m13MotorLRAText).flatMap { $0 > 0 ? try ElectricCurrent.amperes($0) : nil }
             let load = M13ElectricalLoadItem(
-                id: "comp-1",
-                category: .compressor,
+                id: snapshot.m13LoadCategory.rawValue,
+                category: snapshot.m13LoadCategory,
                 maxOperatingCurrentMRA: try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText")),
-                lockedRotorCurrentLRA: try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorLRAText, name: "m13MotorLRAText")),
+                lockedRotorCurrentLRA: lraCurrent,
                 powerFactor: cosPhi,
-                startingMethod: startingMethod
+                startingMethod: snapshot.m13LoadCategory == .defrostHeater ? .directOnLine : startingMethod
             )
             let conductorRows = pue7.cables.map { entry in
                 M13VerifiedConductorRow(

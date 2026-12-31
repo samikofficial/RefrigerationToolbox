@@ -1,3 +1,4 @@
+import CalculationCore
 import CatalogUpdate
 import CoreUnits
 import EquipmentDatabase
@@ -30,11 +31,14 @@ public struct CatalogBrowserView: View {
     @State private var rulesOilResult: BitzerOilRecommendation?
     @State private var rulesVFDResult: BitzerVFDValidationResult?
     @State private var rulesError: String?
+    @State private var switchgearBrandFilter: M13SwitchgearBrand? = nil
+    @State private var switchgearKindFilter: Int = 0 // 0: All, 1: MSP, 2: Contactor, 3: RCBO
 
     public enum CatalogSectionTab: String, CaseIterable, Identifiable {
         case handbook = "Handbook"
         case globalSearch = "Search"
         case bitzerCompressors = "BITZER"
+        case switchgear = "Switchgear"
         case r410aRating = "R410A"
         case rules = "Rules"
         case refrigerants = "Ref"
@@ -65,6 +69,7 @@ public struct CatalogBrowserView: View {
                             catalogTabPill(isRU ? "Учебник" : "Handbook", tab: .handbook)
                             catalogTabPill(isRU ? "Поиск" : "Search", tab: .globalSearch)
                             catalogTabPill(isRU ? "Компрессоры" : "Compressors", tab: .bitzerCompressors)
+                            catalogTabPill(isRU ? "Электрика" : "Switchgear", tab: .switchgear)
                             catalogTabPill("R410A", tab: .r410aRating)
                             catalogTabPill(isRU ? "Масло и ЧРП" : "Oil & VFD", tab: .rules)
                             catalogTabPill(isRU ? "Хладагенты" : "Refrigerants", tab: .refrigerants)
@@ -81,6 +86,8 @@ public struct CatalogBrowserView: View {
                     globalSearchSection(isRU: isRU)
                 case .bitzerCompressors:
                     bitzerCompressorsSections(isRU: isRU)
+                case .switchgear:
+                    switchgearSection(isRU: isRU)
                 case .r410aRating:
                     r410aRatingSection(isRU: isRU)
                 case .rules:
@@ -91,7 +98,7 @@ public struct CatalogBrowserView: View {
             }
             .searchable(
                 text: $searchText,
-                prompt: isRU ? "Поиск статьи, модели или хладагента" : "Search guide, model, or refrigerant"
+                prompt: isRU ? "Поиск статьи, модели, артикула или газа" : "Search guide, model, article, or refrigerant"
             )
             .navigationTitle(isRU ? "Справочник" : "Handbook")
             .onAppear {
@@ -627,6 +634,155 @@ public struct CatalogBrowserView: View {
                 )
         }
         .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func switchgearSection(isRU: Bool) -> some View {
+        let results = M13ElectricalApparatusCatalog.search(searchText, brand: switchgearBrandFilter)
+
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    manufacturerFilterPill(isRU ? "Все бренды" : "All Brands", isSelected: switchgearBrandFilter == nil) {
+                        switchgearBrandFilter = nil
+                    }
+                    manufacturerFilterPill("Siemens", isSelected: switchgearBrandFilter == .siemens) {
+                        switchgearBrandFilter = .siemens
+                    }
+                    manufacturerFilterPill("ABB", isSelected: switchgearBrandFilter == .abb) {
+                        switchgearBrandFilter = .abb
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            Picker(isRU ? "Тип аппарата" : "Device Type", selection: $switchgearKindFilter) {
+                Text(isRU ? "Все" : "All").tag(0)
+                Text(isRU ? "Автоматы" : "MSP").tag(1)
+                Text(isRU ? "Контакторы" : "Contactors").tag(2)
+                Text(isRU ? "Дифавт." : "RCBO").tag(3)
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            HStack {
+                Text(isRU ? "Электрика щита: Siemens & ABB" : "Panel Switchgear: Siemens & ABB")
+                Spacer()
+                HelpInfoButton(help: EngineeringHelpCatalog.switchgearSiemensABB, isRU: isRU)
+            }
+        } footer: {
+            Text(
+                isRU
+                    ? "Источники: Siemens SIRIUS IC 10 / SENTRON LV 10 • ABB MS132/MS165, AF09–AF96, DS201/DS203NC. Поиск работает по старым и новым артикулам (напр., 3rv1041, MS165-65)."
+                    : "Sources: Siemens SIRIUS IC 10 / SENTRON LV 10 • ABB MS132/MS165, AF09–AF96, DS201/DS203NC. Search matches legacy and current codes (e.g. 3rv1041, MS165-65)."
+            )
+            .font(.caption2)
+        }
+
+        if switchgearKindFilter == 0 || switchgearKindFilter == 1 {
+            Section(isRU ? "Автоматы защиты двигателя (\(results.msps.count))" : "Motor Starter Protectors (\(results.msps.count))") {
+                ForEach(results.msps, id: \.orderNumber) { msp in
+                    let analogs = M13ElectricalApparatusCatalog.crossReferenceMSP(for: msp)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(msp.orderNumber)
+                                .font(.subheadline.monospaced().weight(.bold))
+                            Text(msp.brand.rawValue)
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(msp.brand == .siemens ? Color.teal.opacity(0.15) : Color.red.opacity(0.13))
+                                .foregroundStyle(msp.brand == .siemens ? .teal : .red)
+                                .clipShape(Capsule())
+                            if let legacy = msp.legacyOrderNumber {
+                                Text(isRU ? "замена \(legacy)" : "replaces \(legacy)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        let magText = msp.magneticTripCurrent.map {
+                            String(format: isRU ? " • отсечка %.0f А" : " • mag %.0f A", $0.value(in: .ampere))
+                        } ?? ""
+                        Text(
+                            String(
+                                format: isRU ? "%.2f–%.2f А%@ • до %.2f кВт (400 В)" : "%.2f–%.2f A%@ • up to %.2f kW (400 V)",
+                                msp.overloadMin.value(in: .ampere),
+                                msp.overloadMax.value(in: .ampere),
+                                magText,
+                                msp.maxMotorPower400V.value(in: .kilowatt)
+                            )
+                        )
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+
+                        if !analogs.isEmpty {
+                            let label = msp.brand == .siemens ? (isRU ? "Аналог ABB: " : "ABB eq.: ") : (isRU ? "Аналог Siemens: " : "Siemens eq.: ")
+                            Text(label + analogs.map(\.orderNumber).joined(separator: ", "))
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+
+        if switchgearKindFilter == 0 || switchgearKindFilter == 2 {
+            Section(isRU ? "Контакторы AC-3 400 В (\(results.contactors.count))" : "AC-3 Contactors 400 V (\(results.contactors.count))") {
+                ForEach(results.contactors, id: \.orderNumber) { cont in
+                    let analog = M13ElectricalApparatusCatalog.crossReferenceContactor(for: cont)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(cont.orderNumber)
+                                .font(.subheadline.monospaced().weight(.bold))
+                            Text(cont.brand.rawValue)
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(cont.brand == .siemens ? Color.teal.opacity(0.15) : Color.red.opacity(0.13))
+                                .foregroundStyle(cont.brand == .siemens ? .teal : .red)
+                                .clipShape(Capsule())
+                            Spacer()
+                            Text(String(format: isRU ? "%.0f А / %.1f кВт" : "%.0f A / %.1f kW", cont.ratedAC3Current400V.value(in: .ampere), cont.maxMotorPower400V.value(in: .kilowatt)))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        if let analog {
+                            let label = cont.brand == .siemens ? (isRU ? "Аналог ABB: " : "ABB eq.: ") : (isRU ? "Аналог Siemens: " : "Siemens eq.: ")
+                            Text("\(label)\(analog.orderNumber) (\(String(format: "%.0f A", analog.ratedAC3Current400V.value(in: .ampere))))")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+
+        if switchgearKindFilter == 0 || switchgearKindFilter == 3 {
+            Section(isRU ? "Дифавтоматы RCBO 30 мА, тип A, C (\(results.rcbos.count))" : "RCBOs 30 mA, Type A, C (\(results.rcbos.count))") {
+                ForEach(results.rcbos, id: \.orderNumber) { rcbo in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(rcbo.typeDesignation)
+                                .font(.subheadline.weight(.semibold))
+                            Text(rcbo.poles)
+                                .font(.caption2.weight(.medium))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color.secondary.opacity(0.14))
+                                .clipShape(Capsule())
+                            Spacer()
+                            Text(rcbo.brand.rawValue)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(rcbo.brand == .siemens ? .teal : .red)
+                        }
+                        Text("\(rcbo.orderNumber) • \(rcbo.residualCurrentmA) mA • \(isRU ? "тип" : "Type") \(rcbo.rcdType) • \(rcbo.curve) • \(rcbo.breakingCapacityKA) kA")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
     }
 
     @ViewBuilder

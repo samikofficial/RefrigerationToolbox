@@ -391,6 +391,70 @@ public enum M13ElectricalApparatusCatalog {
         M13RCBOSpec(brand: .abb, series: "DS203NC", typeDesignation: "DS203NC C25 A30", orderNumber: "2CSR256140R1254", poles: "3P+N", ratedCurrent: amp(25.0), sourceCitation: abbRCBOCitation),
         M13RCBOSpec(brand: .abb, series: "DS203NC", typeDesignation: "DS203NC C32 A30", orderNumber: "2CSR256140R1324", poles: "3P+N", ratedCurrent: amp(32.0), sourceCitation: abbRCBOCitation),
     ]
+
+    public struct M13SwitchgearSearchResults: Sendable, Hashable {
+        public let msps: [M13MotorStarterProtectorSpec]
+        public let contactors: [M13ContactorSpec]
+        public let rcbos: [M13RCBOSpec]
+        public var totalCount: Int { msps.count + contactors.count + rcbos.count }
+
+        public init(
+            msps: [M13MotorStarterProtectorSpec],
+            contactors: [M13ContactorSpec],
+            rcbos: [M13RCBOSpec]
+        ) {
+            self.msps = msps
+            self.contactors = contactors
+            self.rcbos = rcbos
+        }
+    }
+
+    /// Searches Siemens & ABB switchgear by order number, legacy number (e.g. `3RV1041-4JA10` / `3rv1041`),
+    /// series, frame size, or RCBO designation. Case- and hyphen-insensitive.
+    public static func search(_ rawQuery: String, brand: M13SwitchgearBrand? = nil) -> M13SwitchgearSearchResults {
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let compact = trimmed.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: " ", with: "")
+
+        func matches(_ fields: [String?]) -> Bool {
+            if trimmed.isEmpty { return true }
+            for field in fields {
+                guard let value = field?.uppercased(), !value.isEmpty else { continue }
+                if value.contains(trimmed) { return true }
+                let valueCompact = value.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: " ", with: "")
+                if !compact.isEmpty && valueCompact.contains(compact) { return true }
+            }
+            return false
+        }
+
+        let allMSPs = (siemensMSPs + abbMSPs).filter { brand == nil || $0.brand == brand }
+        let allContactors = (siemensContactors + abbContactors).filter { brand == nil || $0.brand == brand }
+        let allRCBOs = (siemensRCBOs1PN + abbRCBOs1PN + abbRCBOs3PN).filter { brand == nil || $0.brand == brand }
+
+        return M13SwitchgearSearchResults(
+            msps: allMSPs.filter { matches([$0.orderNumber, $0.legacyOrderNumber, $0.series, $0.frameSize]) },
+            contactors: allContactors.filter { matches([$0.orderNumber, $0.series, $0.frameSize]) },
+            rcbos: allRCBOs.filter { matches([$0.orderNumber, $0.typeDesignation, $0.series, $0.poles]) }
+        )
+    }
+
+    /// Returns opposite-brand MSPs whose overload current range overlaps `[spec.overloadMin, spec.overloadMax]`.
+    public static func crossReferenceMSP(for spec: M13MotorStarterProtectorSpec) -> [M13MotorStarterProtectorSpec] {
+        let candidates = spec.brand == .siemens ? abbMSPs : siemensMSPs
+        let lo = spec.overloadMin.value(in: .ampere)
+        let hi = spec.overloadMax.value(in: .ampere)
+        return candidates.filter {
+            let otherLo = $0.overloadMin.value(in: .ampere)
+            let otherHi = $0.overloadMax.value(in: .ampere)
+            return otherLo <= hi + 1e-6 && otherHi >= lo - 1e-6
+        }
+    }
+
+    /// Returns the smallest opposite-brand AC-3 contactor with rated current >= `spec.ratedAC3Current400V`.
+    public static func crossReferenceContactor(for spec: M13ContactorSpec) -> M13ContactorSpec? {
+        let candidates = spec.brand == .siemens ? abbContactors : siemensContactors
+        let targetA = spec.ratedAC3Current400V.value(in: .ampere)
+        return candidates.first { $0.ratedAC3Current400V.value(in: .ampere) >= targetA - 1e-6 }
+    }
 }
 
 // MARK: - Selector

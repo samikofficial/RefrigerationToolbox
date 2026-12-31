@@ -465,7 +465,14 @@ public struct ModuleInputViews: View {
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.teal)
             }
-            if let queryService = env.compressorQueryService {
+            Picker(isRU ? "Категория нагрузки" : "Load Category", selection: $vm.m13LoadCategory) {
+                Text(isRU ? "Компрессор" : "Compressor").tag(M13LoadCategory.compressor)
+                Text(isRU ? "ТЭН оттайки" : "Defrost Heater").tag(M13LoadCategory.defrostHeater)
+                Text(isRU ? "Вентилятор ВОП" : "Evaporator Fan").tag(M13LoadCategory.evaporatorFan)
+                Text(isRU ? "Вентилятор конд." : "Condenser Fan").tag(M13LoadCategory.condenserFan)
+                Text(isRU ? "Насос" : "Pump").tag(M13LoadCategory.pump)
+            }
+            if vm.m13LoadCategory == .compressor, !vm.m13IsSinglePhase, let queryService = env.compressorQueryService {
                 Picker(isRU ? "Компрессор BITZER" : "BITZER Compressor", selection: Binding(
                     get: { vm.selectedM13CompressorId },
                     set: { newId in
@@ -483,14 +490,29 @@ public struct ModuleInputViews: View {
                     }
                 }
             }
-            Picker(isRU ? "Способ пуска" : "Starting Method", selection: $vm.m13StartingMethodIndex) {
-                Text("DOL").tag(0)
-                Text("PW 50/50").tag(1)
-                Text("Y-Δ").tag(2)
-                Text("VFD").tag(3)
+            if vm.m13LoadCategory != .defrostHeater {
+                Picker(isRU ? "Способ пуска" : "Starting Method", selection: $vm.m13StartingMethodIndex) {
+                    Text("DOL").tag(0)
+                    Text("PW 50/50").tag(1)
+                    Text("Y-Δ").tag(2)
+                    Text("VFD").tag(3)
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
-            Picker(isRU ? "Напряжение сети" : "Grid Voltage", selection: $vm.m13GridVoltageText) {
+            Picker(isRU ? "Напряжение сети" : "Grid Voltage", selection: Binding(
+                get: { vm.m13GridVoltageText },
+                set: { newVal in
+                    vm.m13GridVoltageText = newVal
+                    if newVal == "230.0" {
+                        vm.m13IsSinglePhase = true
+                        vm.m13MotorNominalVoltageText = "230.0"
+                    } else {
+                        vm.m13IsSinglePhase = false
+                        vm.m13MotorNominalVoltageText = "400.0"
+                    }
+                }
+            )) {
+                Text("230 V (1~)").tag("230.0")
                 Text("380 V").tag("380.0")
                 Text("400 V").tag("400.0")
                 Text("420 V").tag("420.0")
@@ -519,17 +541,21 @@ public struct ModuleInputViews: View {
                 help: EngineeringHelpCatalog.mraLra,
                 isRU: isRU
             )
-            NumericQuantityField(
-                label: isRU ? "Пусковой ток LRA" : "LRA",
-                unit: isRU ? "А" : "A",
-                text: $vm.m13MotorLRAText,
-                subtitle: isRU ? "Ток заторможенного ротора при пуске" : "Locked rotor current on start",
-                help: EngineeringHelpCatalog.mraLra,
-                isRU: isRU
-            )
+            if vm.m13LoadCategory != .defrostHeater {
+                NumericQuantityField(
+                    label: isRU ? "Пусковой ток LRA" : "LRA",
+                    unit: isRU ? "А" : "A",
+                    text: $vm.m13MotorLRAText,
+                    subtitle: isRU ? "Ток заторможенного ротора при пуске" : "Locked rotor current on start",
+                    help: EngineeringHelpCatalog.mraLra,
+                    isRU: isRU
+                )
+            }
             NumericQuantityField(label: isRU ? "Длина кабеля" : "Cable Length", unit: isRU ? "м" : "m", text: $vm.m13CableLengthText)
             if vm.mode == .detailed {
-                NumericQuantityField(label: "cos φ", unit: "", text: $vm.m13PowerFactorText)
+                if vm.m13LoadCategory != .defrostHeater {
+                    NumericQuantityField(label: "cos φ", unit: "", text: $vm.m13PowerFactorText)
+                }
                 NumericQuantityField(label: isRU ? "Макс. падение ΔU" : "Max Voltage Drop", unit: "%", text: $vm.m13MaxVoltageDropPctText)
                 NumericQuantityField(label: isRU ? "T среды для кабеля" : "Cable Ambient T", unit: "°C", text: $vm.m13CableAmbientTempText)
             }

@@ -217,4 +217,58 @@ final class M13ElectricalSwitchgearTests: XCTestCase {
         XCTAssertEqual(sw.abb.motorStarterProtector?.magneticTripCurrent?.value(in: .ampere) ?? 0.0, 300.0, accuracy: 1e-6)
         XCTAssertTrue(sw.abb.warnings.contains { $0.contains("magnetic trip") })
     }
+
+    func testSearchFindsLegacy3RV1041AndCrossReferencesABB() {
+        let exact = M13ElectricalApparatusCatalog.search("3RV1041-4JA10")
+        XCTAssertEqual(exact.msps.first?.orderNumber, "3RV2041-4JA10")
+
+        let compact = M13ElectricalApparatusCatalog.search("3rv1041")
+        XCTAssertTrue(compact.msps.contains { $0.orderNumber == "3RV2041-4JA10" })
+
+        guard let siemens = exact.msps.first else {
+            return XCTFail("Expected 3RV2041-4JA10 in search results")
+        }
+        let abbAnalogs = M13ElectricalApparatusCatalog.crossReferenceMSP(for: siemens)
+        XCTAssertTrue(abbAnalogs.contains { $0.orderNumber == "MS165-65" })
+    }
+
+    func testCrossReferenceContactorSiemensAndABB() throws {
+        let siemens65 = try XCTUnwrap(M13ElectricalApparatusCatalog.siemensContactors.first { $0.orderNumber == "3RT2037" })
+        let abbEq = M13ElectricalApparatusCatalog.crossReferenceContactor(for: siemens65)
+        XCTAssertEqual(abbEq?.orderNumber, "AF65")
+
+        let abb65 = try XCTUnwrap(abbEq)
+        let siemensEq = M13ElectricalApparatusCatalog.crossReferenceContactor(for: abb65)
+        XCTAssertEqual(siemensEq?.orderNumber, "3RT2037")
+    }
+
+    func testSinglePhase230VDefrostHeaterSelection() throws {
+        let calc = M13ElectricalAndAutomationCalculator()
+        let input = M13Input(
+            mode: .fast,
+            supply: M13SupplySpec(
+                phaseCount: .singlePhase,
+                motorNominalVoltage: try Voltage.volts(230.0),
+                gridVoltage: try Voltage.volts(230.0),
+                supplyFrequency: try Frequency.hz(50.0),
+                powerFactor: try PowerFactor(rawValue: 1.0)
+            ),
+            loads: [
+                M13ElectricalLoadItem(
+                    id: "DEFROST-230V-14A",
+                    category: .defrostHeater,
+                    maxOperatingCurrentMRA: try ElectricCurrent.amperes(14.0),
+                    lockedRotorCurrentLRA: nil,
+                    startingMethod: .directOnLine
+                )
+            ]
+        )
+
+        let res = calc.calculate(input: input)
+        XCTAssertTrue(res.isValid)
+        let sw = try XCTUnwrap(res.output?.switchgearSelection)
+        XCTAssertEqual(sw.siemens.rcbo1PN?.orderNumber, "5SU1356-7KK16")
+        XCTAssertEqual(sw.abb.rcbo1PN?.orderNumber, "2CSR255140R1164")
+        XCTAssertEqual(sw.abb.rcbo1PN?.typeDesignation, "DS201 C16 A30")
+    }
 }
