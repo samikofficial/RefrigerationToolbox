@@ -25,7 +25,7 @@ public struct EngineeringDiagnosticsHubView: View {
             titleRU: "Диагностика SH / SC",
             titleEN: "SH / SC Field Advisor",
             estimatorType: "SuperheatSubcoolingAdvisor",
-            standardRef: "BITZER A-501 • M11",
+            standardRef: "BITZER A-501",
             verificationLevel: .candidate,
             systemImage: "thermometer.medium",
             summaryRU: "Классификация нормы, недозаправки, перезаправки, риска залива и засорения ТРВ.",
@@ -39,8 +39,8 @@ public struct EngineeringDiagnosticsHubView: View {
             standardRef: "ASHRAE Ch. 1",
             verificationLevel: .candidate,
             systemImage: "drop.triangle",
-            summaryRU: "Проверка запаса до точки росы (T_surf − T_dew) и риска обмерзания.",
-            summaryEN: "Checks dew-point margin (T_surf − T_dew) and condensation/frost risk."
+            summaryRU: "Проверка запаса до точки росы (T пов. − T росы) и риска обмерзания.",
+            summaryEN: "Checks dew-point margin (T surf − T dew) and condensation/frost risk."
         ),
         DiagnosticToolItem(
             id: "defrost-estimator",

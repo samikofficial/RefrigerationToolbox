@@ -125,7 +125,6 @@ public struct PTTableView: View {
     public var body: some View {
         let isRU = env.unitPreferences.isRU
         let lang = env.unitPreferences.language
-        let atm = env.unitPreferences.atmosphericReference
 
         List {
             // Live Danfoss Ref Tools-style interactive P/T Slider & Instant SH/SC
@@ -171,10 +170,10 @@ public struct PTTableView: View {
                         HStack {
                             NumericQuantityField(label: isRU ? "Т трубы" : "Pipe T", unit: "°C", text: $vm.measuredPipeTempText)
                             if let delta = vm.liveSHSC(live: live) {
-                                Text(String(format: "%.1f K", delta))
+                                Text("\(EngineeringFormatting.formatNumber(delta, decimals: 1, language: lang)) ΔK")
                                     .font(.headline.monospacedDigit())
                                     .foregroundStyle(delta < 0 ? AppTheme.statusBlocked : AppTheme.statusValid)
-                                    .frame(minWidth: 66, alignment: .trailing)
+                                    .frame(minWidth: 72, alignment: .trailing)
                             }
                         }
                     }
@@ -202,15 +201,9 @@ public struct PTTableView: View {
                     NumericQuantityField(label: isRU ? "До" : "To", unit: "°C", text: $vm.endTempC)
                 }
 
-                Text(
-                    String(
-                        format: "P_atm = %.5f bar(a) • %@",
-                        atm.pressure.value(in: .bar),
-                        env.unitPreferences.atmosphericStationLabel
-                    )
-                )
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
+                Text(env.unitPreferences.atmosphericStationLabel)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
 
                 Button {
                     vm.loadTable(env: env)
