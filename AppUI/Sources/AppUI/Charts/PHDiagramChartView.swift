@@ -156,7 +156,9 @@ public struct PHDiagramChartView: View {
                     AxisTick()
                     AxisValueLabel {
                         if let pAbs = value.as(Double.self) {
-                            Text(String(format: isRU ? "%.1f бар (абс.)" : "%.1f bar(a)", pAbs))
+                            let lang: ReportLanguage = isRU ? .ru : .en
+                            let pStr = EngineeringFormatting.formatNumber(pAbs, decimals: 1, language: lang)
+                            Text(isRU ? "\(pStr) бар (абс.)" : "\(pStr) bar(a)")
                                 .font(.caption2.monospacedDigit())
                         }
                     }
@@ -166,8 +168,10 @@ public struct PHDiagramChartView: View {
                     AxisValueLabel {
                         if let pAbs = value.as(Double.self),
                            let absPressure = try? AbsolutePressure.bar(pAbs) {
+                            let lang: ReportLanguage = isRU ? .ru : .en
                             let pGauge = absPressure.gauge(relativeTo: atmosphericReference).value(in: .bar)
-                            Text(String(format: isRU ? "%.1f бар (изб.)" : "%.1f bar(g)", pGauge))
+                            let pStr = EngineeringFormatting.formatNumber(pGauge, decimals: 1, language: lang)
+                            Text(isRU ? "\(pStr) бар (изб.)" : "\(pStr) bar(g)")
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(.teal)
                         }
@@ -182,12 +186,9 @@ public struct PHDiagramChartView: View {
             selectedStateReadoutCard(for: selectedPoint)
 
             Text(
-                String(
-                    format: isRU
-                        ? "Ось бар (изб.) привязана к активному P_атм = %.5f бар (абс.)"
-                        : "bar(g) axis bound to active P_atm = %.5f bar(a)",
-                    atmosphericReference.pressure.value(in: .bar)
-                )
+                isRU
+                    ? "Ось бар (изб.) привязана к активному P_атм = \(EngineeringFormatting.formatNumber(atmosphericReference.pressure.value(in: .bar), decimals: 5, language: .ru)) бар (абс.)"
+                    : "bar(g) axis bound to active P_atm = \(EngineeringFormatting.formatNumber(atmosphericReference.pressure.value(in: .bar), decimals: 5, language: .en)) bar(a)"
             )
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.secondary)
@@ -267,27 +268,37 @@ public struct PHDiagramChartView: View {
             ) {
                 readoutMetric(
                     label: isRU ? "Температура" : "Temperature",
-                    value: String(format: "%.2f °C", tempC)
+                    value: "\(EngineeringFormatting.formatNumber(tempC, decimals: 2, language: isRU ? .ru : .en)) °C"
                 )
                 readoutMetric(
                     label: isRU ? "Давление (изб.)" : "Pressure (g)",
-                    value: String(format: isRU ? "%.2f бар (изб.)" : "%.2f bar(g)", pGaugeBar)
+                    value: isRU
+                        ? "\(EngineeringFormatting.formatNumber(pGaugeBar, decimals: 2, language: .ru)) бар (изб.)"
+                        : "\(EngineeringFormatting.formatNumber(pGaugeBar, decimals: 2, language: .en)) bar(g)"
                 )
                 readoutMetric(
                     label: isRU ? "Давление (абс.)" : "Pressure (abs)",
-                    value: String(format: isRU ? "%.2f бар (абс.)" : "%.2f bar(a)", pAbsBar)
+                    value: isRU
+                        ? "\(EngineeringFormatting.formatNumber(pAbsBar, decimals: 2, language: .ru)) бар (абс.)"
+                        : "\(EngineeringFormatting.formatNumber(pAbsBar, decimals: 2, language: .en)) bar(a)"
                 )
                 readoutMetric(
                     label: isRU ? "Энтальпия h" : "Enthalpy h",
-                    value: String(format: isRU ? "%.2f кДж/кг" : "%.2f kJ/kg", hKJ)
+                    value: isRU
+                        ? "\(EngineeringFormatting.formatNumber(hKJ, decimals: 2, language: .ru)) кДж/кг"
+                        : "\(EngineeringFormatting.formatNumber(hKJ, decimals: 2, language: .en)) kJ/kg"
                 )
                 readoutMetric(
                     label: isRU ? "Энтропия s" : "Entropy s",
-                    value: String(format: isRU ? "%.4f кДж/(кг·К)" : "%.4f kJ/(kg·K)", sKJ)
+                    value: isRU
+                        ? "\(EngineeringFormatting.formatNumber(sKJ, decimals: 4, language: .ru)) кДж/(кг·К)"
+                        : "\(EngineeringFormatting.formatNumber(sKJ, decimals: 4, language: .en)) kJ/(kg·K)"
                 )
                 readoutMetric(
                     label: isRU ? "Плотность ρ" : "Density ρ",
-                    value: String(format: isRU ? "%.2f кг/м³" : "%.2f kg/m³", rho)
+                    value: isRU
+                        ? "\(EngineeringFormatting.formatNumber(rho, decimals: 2, language: .ru)) кг/м³"
+                        : "\(EngineeringFormatting.formatNumber(rho, decimals: 2, language: .en)) kg/m³"
                 )
             }
         }
@@ -310,5 +321,6 @@ public struct PHDiagramChartView: View {
                 .monospacedDigit()
                 .foregroundStyle(.primary)
         }
+        .accessibilityElement(children: .combine)
     }
 }

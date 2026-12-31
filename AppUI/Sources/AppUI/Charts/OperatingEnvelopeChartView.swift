@@ -98,7 +98,10 @@ public struct OperatingEnvelopeChartView: View {
                 .symbolSize(90)
                 .foregroundStyle(.red)
                 .annotation(position: .top) {
-                    Text(String(format: "(%.1f, %.1f) °C", evapTempC, condTempC))
+                    let lang: ReportLanguage = isRU ? .ru : .en
+                    let t0 = EngineeringFormatting.formatNumber(evapTempC, decimals: 1, language: lang)
+                    let tc = EngineeringFormatting.formatNumber(condTempC, decimals: 1, language: lang)
+                    Text("(\(t0), \(tc)) °C")
                         .font(.caption2.monospacedDigit().bold())
                 }
             }
@@ -128,13 +131,17 @@ public struct OperatingEnvelopeChartView: View {
     }
 
     private var operatingPointPill: some View {
+        let lang: ReportLanguage = isRU ? .ru : .en
         let deltaT = condTempC - evapTempC
+        let t0 = EngineeringFormatting.formatNumber(evapTempC, decimals: 1, language: lang)
+        let tc = EngineeringFormatting.formatNumber(condTempC, decimals: 1, language: lang)
+        let dt = EngineeringFormatting.formatNumber(deltaT, decimals: 1, language: lang)
         return HStack(spacing: 10) {
             Circle()
                 .fill(Color.red)
                 .frame(width: 7, height: 7)
 
-            Text(String(format: "t₀ %.1f °C", evapTempC))
+            Text("t₀ \(t0) °C")
                 .font(AppTheme.metricCompactFont)
                 .monospacedDigit()
 
@@ -142,7 +149,7 @@ public struct OperatingEnvelopeChartView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
-            Text(String(format: "tc %.1f °C", condTempC))
+            Text("tc \(tc) °C")
                 .font(AppTheme.metricCompactFont)
                 .monospacedDigit()
 
@@ -150,7 +157,7 @@ public struct OperatingEnvelopeChartView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
-            Text(String(format: "ΔT %.1f K", deltaT))
+            Text("ΔT \(dt) K")
                 .font(AppTheme.metricCompactFont)
                 .monospacedDigit()
                 .foregroundStyle(AppTheme.accent)
@@ -165,14 +172,9 @@ public struct OperatingEnvelopeChartView: View {
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            String(
-                format: isRU
-                    ? "Рабочая точка: кипение %.1f °C, конденсация %.1f °C, перепад %.1f K"
-                    : "Operating point: evaporation %.1f °C, condensation %.1f °C, lift %.1f K",
-                evapTempC,
-                condTempC,
-                deltaT
-            )
+            isRU
+                ? "Рабочая точка: кипение \(t0) °C, конденсация \(tc) °C, перепад \(dt) K"
+                : "Operating point: evaporation \(t0) °C, condensation \(tc) °C, lift \(dt) K"
         )
     }
 
@@ -199,16 +201,32 @@ public struct OperatingEnvelopeChartView: View {
         )
     }
 
-    private var chartAccessibilitySummary: String {
+    public static func formatAccessibilitySummary(
+        evapTempC: Double,
+        condTempC: Double,
+        referenceLabel: String,
+        zoneCount: Int,
+        isRU: Bool
+    ) -> String {
         let lang: ReportLanguage = isRU ? .ru : .en
         let t0 = EngineeringFormatting.formatNumber(evapTempC, decimals: 1, language: lang)
         let tc = EngineeringFormatting.formatNumber(condTempC, decimals: 1, language: lang)
         let dt = EngineeringFormatting.formatNumber(condTempC - evapTempC, decimals: 1, language: lang)
         if isRU {
-            return "t₀ \(t0) °C (\(referenceLabel)), tc \(tc) °C, перепад \(dt) K, зон: \(zones.count)"
+            return "t₀ \(t0) °C (\(referenceLabel)), tc \(tc) °C, перепад \(dt) K, зон: \(zoneCount)"
         } else {
-            return "t₀ \(t0) °C (\(referenceLabel)), tc \(tc) °C, lift \(dt) K, zones: \(zones.count)"
+            return "t₀ \(t0) °C (\(referenceLabel)), tc \(tc) °C, lift \(dt) K, zones: \(zoneCount)"
         }
+    }
+
+    private var chartAccessibilitySummary: String {
+        Self.formatAccessibilitySummary(
+            evapTempC: evapTempC,
+            condTempC: condTempC,
+            referenceLabel: referenceLabel,
+            zoneCount: zones.count,
+            isRU: isRU
+        )
     }
 
     private func zoneTitle(for kind: EnvelopeZoneKind) -> String {

@@ -847,5 +847,42 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         pinned = EngineeringDiagnosticsHubView.togglePinned(toolId: "sh-sc-advisor", in: pinned)
         XCTAssertEqual(pinned, Set(["oil-return-checker"]))
     }
+
+    func testChartAccessibilitySummariesUseDeterministicRUAndENNumberFormatting() {
+        let envRU = OperatingEnvelopeChartView.formatAccessibilitySummary(
+            evapTempC: -10.5,
+            condTempC: 42.3,
+            referenceLabel: "Пар (dew)",
+            zoneCount: 3,
+            isRU: true
+        )
+        XCTAssertEqual(envRU, "t₀ -10,5 °C (Пар (dew)), tc 42,3 °C, перепад 52,8 K, зон: 3")
+
+        let envEN = OperatingEnvelopeChartView.formatAccessibilitySummary(
+            evapTempC: -10.5,
+            condTempC: 42.3,
+            referenceLabel: "Dew",
+            zoneCount: 3,
+            isRU: false
+        )
+        XCTAssertEqual(envEN, "t₀ -10.5 °C (Dew), tc 42.3 °C, lift 52.8 K, zones: 3")
+
+        let seasonalRU = SeasonalEnergyChartView.formatAccessibilitySummary(
+            binCount: 12,
+            totalKWh: 4820.5,
+            outOfBoundsCount: 0,
+            isRU: true
+        )
+        XCTAssertEqual(seasonalRU, "12 бинов, суммарно 4820,5 кВт·ч")
+        XCTAssertFalse(seasonalRU.contains("вне конверта"))
+
+        let seasonalEN = SeasonalEnergyChartView.formatAccessibilitySummary(
+            binCount: 12,
+            totalKWh: 4820.5,
+            outOfBoundsCount: 2,
+            isRU: false
+        )
+        XCTAssertEqual(seasonalEN, "12 bins, total 4820.5 kWh, out of envelope: 2")
+    }
 }
 #endif
