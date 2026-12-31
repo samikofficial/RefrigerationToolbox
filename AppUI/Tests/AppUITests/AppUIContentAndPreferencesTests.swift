@@ -599,7 +599,7 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(ru.contains("Источник: bitzer_kp_104_3"))
     }
 
-    func testEngineeringFormattingLocalizedErrorCoversUnitReportThermoAndSVGInRUAndEN() {
+    func testEngineeringFormattingLocalizedErrorCoversUnitReportThermoAndSVGInRUAndEN() throws {
         let unitErr = UnitError.belowAbsoluteZero(kelvin: -5.0)
         let unitRU = EngineeringFormatting.localizedError(unitErr, isRU: true)
         XCTAssertTrue(unitRU.contains("абсолютного нуля"))
@@ -610,8 +610,24 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(EngineeringFormatting.localizedError(reportErr, isRU: true).contains("RV-04"))
         XCTAssertEqual(EngineeringFormatting.localizedError(reportErr, isRU: false), reportErr.localizedDescription)
 
+        let integrityErr = ReportValidationError.documentIntegrityMismatch(
+            expected: "abcdef1234567890",
+            actual: "1111222233334444"
+        )
+        let integrityRU = EngineeringFormatting.localizedError(integrityErr, isRU: true)
+        XCTAssertTrue(integrityRU.contains("abcdef123456"))
+        XCTAssertTrue(integrityRU.contains("111122223333"))
+
         let thermoErr = ThermoError.unitError(.nonPositiveAbsolutePressure(pascal: 0))
         XCTAssertTrue(EngineeringFormatting.localizedError(thermoErr, isRU: true).contains("> 0 Па"))
+
+        let ratioErr = ThermoError.invalidCompressionPressureRatio(
+            suction: try AbsolutePressure.bar(4.0),
+            discharge: try AbsolutePressure.bar(3.0)
+        )
+        let ratioRU = EngineeringFormatting.localizedError(ratioErr, isRU: true)
+        XCTAssertTrue(ratioRU.contains("3,00 бар(а)"))
+        XCTAssertTrue(ratioRU.contains("4,00 бар(а)"))
 
         let svgErr = PHDiagramSVGError.refrigerantMismatch(dome: .R448A, cycle: .R134a)
         let svgRU = EngineeringFormatting.localizedError(svgErr, isRU: true)

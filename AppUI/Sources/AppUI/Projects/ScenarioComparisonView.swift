@@ -178,6 +178,7 @@ public final class ScenarioComparisonViewModel {
             alts.append(AlternativeSpec(id: "alt-2", refrigerant: alt2Refrigerant, capexDeltaText: alt2CapexDeltaText))
         }
 
+        let isRU = env.unitPreferences.isRU
         let thermo = env.thermo
         let snapshot = Snapshot(
             baselineRefrigerant: baselineRefrigerant,
@@ -294,7 +295,7 @@ public final class ScenarioComparisonViewModel {
                 self.comparisonResult = run.comparison
                 self.scenarioBlockers = run.blockers
             case .failure(let err):
-                self.errorMessage = err.localizedDescription
+                self.errorMessage = EngineeringFormatting.localizedError(err, isRU: isRU)
             }
         }
     }

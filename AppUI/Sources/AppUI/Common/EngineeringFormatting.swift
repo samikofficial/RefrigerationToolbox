@@ -138,8 +138,8 @@ public enum EngineeringFormatting {
                 return "Отсутствует маркер раздела модуля \(mid.rawValue)."
             case .missingDraftWatermark:
                 return "Для чернового отчёта (DRAFT) обязателен водяной знак (RV-05)."
-            case .documentIntegrityMismatch:
-                return "Нарушена контрольная сумма (SHA-256) документа отчёта."
+            case .documentIntegrityMismatch(let expected, let actual):
+                return "Нарушена контрольная сумма (SHA-256) отчёта: ожидалось \(expected.prefix(12))…, получено \(actual.prefix(12))…."
             case .runIntegrityMismatch(let sid):
                 return "Нарушена целостность расчётного запуска в разделе \(sid)."
             case .finalReportViolatesInvariants(let reasons):
@@ -178,14 +178,14 @@ public enum EngineeringFormatting {
                 return "Несовпадение хладагентов: ожидался \(exp.rawValue), получен \(act.rawValue)."
             case .invalidSolverConfiguration(let detail):
                 return "Некорректная конфигурация термодинамического решателя: \(detail)."
-            case .invalidCompressionPressureRatio:
-                return "Некорректная степень сжатия (давление нагнетания должно превышать давление всасывания)."
+            case .invalidCompressionPressureRatio(let suction, let discharge):
+                return "Некорректная степень сжатия: P_нагн (\(pressureAbsolute(discharge, language: .ru, decimals: 2))) должно превышать P_вс (\(pressureAbsolute(suction, language: .ru, decimals: 2)))."
             case .negativeSuperheatOrSubcooling(let detail):
                 return "Отрицательный перегрев или переохлаждение недопустим: \(detail)."
-            case .midpointConvergenceFailed:
-                return "Не удалось найти точку midpoint насыщения за допустимое число итераций."
-            case .missingTransportProperty(let ref, let prop, _):
-                return "Отсутствует транспортное свойство «\(prop)» для \(ref.rawValue)."
+            case .midpointConvergenceFailed(let targetTemp, let iterations):
+                return "Не удалось найти точку midpoint насыщения при \(formatNumber(targetTemp.value(in: .celsius), decimals: 2, language: .ru)) °C за \(iterations) итераций."
+            case .missingTransportProperty(let ref, let prop, let detail):
+                return "Отсутствует транспортное свойство «\(prop)» для \(ref.rawValue): \(detail)."
             case .unavailableBackend(let detail):
                 return "Термодинамический бэкенд недоступен: \(detail)."
             case .bridgeError(let code, let msg):

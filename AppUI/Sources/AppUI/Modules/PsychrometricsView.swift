@@ -42,6 +42,7 @@ public final class PsychrometricsViewModel {
     public func calculate(env: AppEnvironment) {
         errorMessage = nil
         result = nil
+        let isRU = env.unitPreferences.isRU
 
         let snapshot = Snapshot(
             dryBulbTempText: dryBulbTempText,
@@ -76,7 +77,7 @@ public final class PsychrometricsViewModel {
             case .success(let res):
                 self.result = res
             case .failure(let err):
-                self.errorMessage = err.localizedDescription
+                self.errorMessage = EngineeringFormatting.localizedError(err, isRU: isRU)
             }
         }
     }

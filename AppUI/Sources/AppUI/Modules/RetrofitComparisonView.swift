@@ -45,7 +45,7 @@ public final class RetrofitComparisonViewModel {
     public func runComparison(env: AppEnvironment) {
         errorMessage = nil
         result = nil
-
+        let isRU = env.unitPreferences.isRU
         let thermo = env.thermo
         let snapshot = Snapshot(
             currentRefrigerant: currentRefrigerant,
@@ -96,7 +96,7 @@ public final class RetrofitComparisonViewModel {
             case .success(let res):
                 self.result = res
             case .failure(let err):
-                self.errorMessage = err.localizedDescription
+                self.errorMessage = EngineeringFormatting.localizedError(err, isRU: isRU)
             }
         }
     }
@@ -200,7 +200,7 @@ public struct RetrofitComparisonView: View {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.statusBlocked)
                 }
             }
 
@@ -211,7 +211,7 @@ public struct RetrofitComparisonView: View {
                             res.status.rawValue.uppercased(),
                             systemImage: res.status == .blocked ? "xmark.octagon.fill" : (res.status == .warning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         )
-                        .foregroundStyle(res.status == .blocked ? .red : (res.status == .warning ? .orange : .green))
+                        .foregroundStyle(AppTheme.color(for: res.status))
                         .font(.subheadline.weight(.semibold))
                         Spacer()
                         Button(isRU ? "Источники" : "Sources") {
@@ -224,14 +224,14 @@ public struct RetrofitComparisonView: View {
                         let b = res.blockers[idx]
                         Text("[\(b.code)] \(b.message)")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.statusBlocked)
                     }
 
                     ForEach(res.warnings.indices, id: \.self) { idx in
                         let w = res.warnings[idx]
                         Text("[\(w.code)] \(w.message)")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(AppTheme.statusWarning)
                     }
                 }
 

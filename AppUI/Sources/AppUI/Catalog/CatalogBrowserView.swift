@@ -572,7 +572,7 @@ public struct CatalogBrowserView: View {
                             refrigerant: rulesRefrigerant
                         )
                     } catch {
-                        rulesError = error.localizedDescription
+                        rulesError = EngineeringFormatting.localizedError(error, isRU: isRU)
                     }
                 }
 
@@ -662,11 +662,12 @@ public struct CatalogBrowserView: View {
     }
 
     private func runR410ALookup(evaluator: BitzerRatingGridEvaluator) {
+        let isRU = env.unitPreferences.isRU
         lookupResult = nil
         lookupError = nil
         guard let toVal = Double(lookupToC.replacingOccurrences(of: ",", with: ".")),
               let tcVal = Double(lookupTcC.replacingOccurrences(of: ",", with: ".")) else {
-            lookupError = "Invalid temperature values."
+            lookupError = isRU ? "Некорректные значения температур." : "Invalid temperature values."
             return
         }
         do {
@@ -678,7 +679,7 @@ public struct CatalogBrowserView: View {
                 condensingTemp: try Temperature.celsius(tcVal)
             )
         } catch {
-            lookupError = error.localizedDescription
+            lookupError = EngineeringFormatting.localizedError(error, isRU: isRU)
         }
     }
 

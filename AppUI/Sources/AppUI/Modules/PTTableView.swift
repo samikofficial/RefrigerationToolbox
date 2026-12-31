@@ -39,6 +39,7 @@ public final class PTTableViewModel {
 
     public func loadTable(env: AppEnvironment) {
         errorMessage = nil
+        let isRU = env.unitPreferences.isRU
         let thermo = env.thermo
         let atm = env.unitPreferences.atmosphericReference
         let snapshot = Snapshot(
@@ -74,7 +75,7 @@ public final class PTTableViewModel {
             case .success(let res):
                 self.result = res
             case .failure(let err):
-                self.errorMessage = err.localizedDescription
+                self.errorMessage = EngineeringFormatting.localizedError(err, isRU: isRU)
                 self.result = nil
             }
         }

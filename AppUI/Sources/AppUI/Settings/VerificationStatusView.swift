@@ -20,7 +20,7 @@ public struct VerificationStatusView: View {
                         systemImage: "checkmark.shield.fill"
                     )
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(AppTheme.statusValid)
 
                     Text(
                         isRU
@@ -95,7 +95,7 @@ public struct VerificationStatusView: View {
                     ForEach(env.dataLoadErrors, id: \.self) { err in
                         Label(err, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.statusBlocked)
                     }
                 }
             }

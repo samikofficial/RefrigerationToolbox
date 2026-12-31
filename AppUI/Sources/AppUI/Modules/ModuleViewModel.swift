@@ -332,6 +332,7 @@ public final class ModuleWorkspaceViewModel {
         cancelActiveCalculation()
         inputValidationMessage = nil
 
+        let isRU = env.unitPreferences.isRU
         let module = activeModule
         let currentMode = mode
         let thermo = env.thermo
@@ -372,7 +373,7 @@ public final class ModuleWorkspaceViewModel {
             case .success(let payload):
                 self.payload = payload
             case .failure(let error):
-                self.inputValidationMessage = error.localizedDescription
+                self.inputValidationMessage = EngineeringFormatting.localizedError(error, isRU: isRU)
             }
         }
     }
@@ -1380,6 +1381,7 @@ public final class ModuleWorkspaceViewModel {
         m05PipeSizingError = nil
         m05PipeSizingResult = nil
 
+        let isRU = env.unitPreferences.isRU
         let thermo = env.thermo
         let snapshot = PipeSizingSnapshot(
             mode: mode,
@@ -1457,7 +1459,7 @@ public final class ModuleWorkspaceViewModel {
                     self.m05LineInnerDiaMMText = String(format: "%.2f", rec.recommendedSize.innerDiameter.value(in: .millimeter))
                 }
             case .failure(let err):
-                self.m05PipeSizingError = err.localizedDescription
+                self.m05PipeSizingError = EngineeringFormatting.localizedError(err, isRU: isRU)
             }
         }
     }
