@@ -203,7 +203,7 @@ public struct UnitConverterView: View {
                 systemImage: "exclamationmark.triangle"
             )
             .font(.subheadline)
-            .foregroundStyle(.orange)
+            .foregroundStyle(AppTheme.statusWarning)
         }
     }
 
@@ -238,11 +238,11 @@ public struct UnitConverterView: View {
             valueRow(isRU ? "psi (изб.)" : "psi(g)", EngineeringFormatting.formatNumber(gaugeP.value(in: .psi), decimals: 3, language: lang))
         case .failure(let error):
             Label(
-                isRU ? "Недопустимое давление (вакуум ≤ 0 бар (абс.)): \(error.localizedDescription)" : "Invalid pressure (P_abs ≤ 0): \(error.localizedDescription)",
+                EngineeringFormatting.localizedError(error, isRU: isRU),
                 systemImage: "xmark.octagon.fill"
             )
             .font(.caption)
-            .foregroundStyle(.red)
+            .foregroundStyle(AppTheme.statusBlocked)
         }
     }
 
@@ -256,11 +256,11 @@ public struct UnitConverterView: View {
             valueRow("°F", EngineeringFormatting.formatNumber(temp.value(in: .fahrenheit), decimals: 2, language: lang))
         case .failure(let error):
             Label(
-                isRU ? "Ниже абсолютного нуля (0 K): \(error.localizedDescription)" : "Below absolute zero (0 K): \(error.localizedDescription)",
+                EngineeringFormatting.localizedError(error, isRU: isRU),
                 systemImage: "xmark.octagon.fill"
             )
             .font(.caption)
-            .foregroundStyle(.red)
+            .foregroundStyle(AppTheme.statusBlocked)
         }
     }
 
@@ -273,9 +273,9 @@ public struct UnitConverterView: View {
             valueRow(isRU ? "°C (разн.)" : "Δ°C", EngineeringFormatting.formatNumber(delta.value(in: .celsiusDelta), decimals: 3, language: lang))
             valueRow(isRU ? "°F (разн.)" : "Δ°F", EngineeringFormatting.formatNumber(delta.value(in: .fahrenheitDelta), decimals: 3, language: lang))
         case .failure(let error):
-            Label(error.localizedDescription, systemImage: "xmark.octagon.fill")
+            Label(EngineeringFormatting.localizedError(error, isRU: isRU), systemImage: "xmark.octagon.fill")
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.statusBlocked)
         }
     }
 
@@ -290,9 +290,9 @@ public struct UnitConverterView: View {
             valueRow(isRU ? "ккал/ч" : "kcal/h", EngineeringFormatting.formatNumber(power.value(in: .kcalPerHour), decimals: 1, language: lang))
             valueRow("TR", EngineeringFormatting.formatNumber(power.value(in: .tonOfRefrigeration), decimals: 4, language: lang))
         case .failure(let error):
-            Label(error.localizedDescription, systemImage: "xmark.octagon.fill")
+            Label(EngineeringFormatting.localizedError(error, isRU: isRU), systemImage: "xmark.octagon.fill")
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.statusBlocked)
         }
     }
 
@@ -305,9 +305,9 @@ public struct UnitConverterView: View {
             valueRow(isRU ? "кг/ч" : "kg/h", EngineeringFormatting.formatNumber(flow.value(in: .kgPerHour), decimals: 2, language: lang))
             valueRow("lb/h", EngineeringFormatting.formatNumber(flow.value(in: .lbPerHour), decimals: 2, language: lang))
         case .failure(let error):
-            Label(error.localizedDescription, systemImage: "xmark.octagon.fill")
+            Label(EngineeringFormatting.localizedError(error, isRU: isRU), systemImage: "xmark.octagon.fill")
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.statusBlocked)
         }
     }
 
@@ -321,9 +321,9 @@ public struct UnitConverterView: View {
             valueRow(isRU ? "л/мин" : "L/min", EngineeringFormatting.formatNumber(flow.value(in: .litersPerMinute), decimals: 2, language: lang))
             valueRow("ft³/min", EngineeringFormatting.formatNumber(flow.value(in: .cfm), decimals: 3, language: lang))
         case .failure(let error):
-            Label(error.localizedDescription, systemImage: "xmark.octagon.fill")
+            Label(EngineeringFormatting.localizedError(error, isRU: isRU), systemImage: "xmark.octagon.fill")
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.statusBlocked)
         }
     }
 

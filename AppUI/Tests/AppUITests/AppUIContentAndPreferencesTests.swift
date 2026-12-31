@@ -4,6 +4,7 @@ import CoreUnits
 import EquipmentDatabase
 import Foundation
 import ReportEngine
+import ThermoEngine
 import XCTest
 @testable import RefrigerationToolbox
 
@@ -596,6 +597,26 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(ru.contains("19 бар(и)"))
         XCTAssertTrue(ru.contains("28 бар(и)"))
         XCTAssertTrue(ru.contains("Источник: bitzer_kp_104_3"))
+    }
+
+    func testEngineeringFormattingLocalizedErrorCoversUnitReportThermoAndSVGInRUAndEN() {
+        let unitErr = UnitError.belowAbsoluteZero(kelvin: -5.0)
+        let unitRU = EngineeringFormatting.localizedError(unitErr, isRU: true)
+        XCTAssertTrue(unitRU.contains("абсолютного нуля"))
+        XCTAssertTrue(unitRU.contains("-5,00"))
+        XCTAssertEqual(EngineeringFormatting.localizedError(unitErr, isRU: false), unitErr.localizedDescription)
+
+        let reportErr = ReportValidationError.noSections
+        XCTAssertTrue(EngineeringFormatting.localizedError(reportErr, isRU: true).contains("RV-04"))
+        XCTAssertEqual(EngineeringFormatting.localizedError(reportErr, isRU: false), reportErr.localizedDescription)
+
+        let thermoErr = ThermoError.unitError(.nonPositiveAbsolutePressure(pascal: 0))
+        XCTAssertTrue(EngineeringFormatting.localizedError(thermoErr, isRU: true).contains("> 0 Па"))
+
+        let svgErr = PHDiagramSVGError.refrigerantMismatch(dome: .R448A, cycle: .R134a)
+        let svgRU = EngineeringFormatting.localizedError(svgErr, isRU: true)
+        XCTAssertTrue(svgRU.contains("R448A"))
+        XCTAssertTrue(svgRU.contains("R134a"))
     }
 }
 #endif

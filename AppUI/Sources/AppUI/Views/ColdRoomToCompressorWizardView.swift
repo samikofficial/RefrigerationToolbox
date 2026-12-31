@@ -335,7 +335,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 )
                 result.append(m02)
             } catch {
-                errors.append(isRU ? "M02: \(error.localizedDescription)" : "M02: \(error.localizedDescription)")
+                errors.append("M02: \(EngineeringFormatting.localizedError(error, isRU: isRU))")
             }
         }
         if let cycleRes = outcome.cycleResult {
@@ -348,7 +348,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 )
                 result.append(m01)
             } catch {
-                errors.append(isRU ? "M01: \(error.localizedDescription)" : "M01: \(error.localizedDescription)")
+                errors.append("M01: \(EngineeringFormatting.localizedError(error, isRU: isRU))")
             }
         }
         return (result, errors)

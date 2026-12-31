@@ -1,6 +1,7 @@
 import CoreUnits
 import Foundation
 import ReportEngine
+import ThermoEngine
 
 /// Strictly typed RU/EN display formatters over `CoreUnits` for `AppUI`.
 /// Guarantees explicit unit/scale suffixes (`bar(a)` vs `bar(g)`, `kW (th)` vs `kW (mech)` vs `kW (el)`)
@@ -91,5 +92,109 @@ public enum EngineeringFormatting {
 
     public static func percentage(_ value: Percentage, language: ReportLanguage = .ru, decimals: Int = 1) -> String {
         "\(formatNumber(value.percent, decimals: decimals, language: language)) %"
+    }
+
+    /// Formats typed core errors (`UnitError`, `ReportValidationError`, `PHDiagramSVGError`, `ThermoError`)
+    /// in user-friendly Russian when `isRU == true`, preserving exact English `localizedDescription` otherwise.
+    public static func localizedError(_ error: Error, isRU: Bool) -> String {
+        guard isRU else { return error.localizedDescription }
+
+        if let unitErr = error as? UnitError {
+            switch unitErr {
+            case .nonFiniteValue(let q):
+                return "Неконечное значение (NaN или ∞) для параметра \(q)."
+            case .nonPositiveAbsolutePressure(let pa):
+                return "Абсолютное давление должно быть > 0 Па (абс.), получено \(formatNumber(pa, decimals: 1, language: .ru)) Па (абс.)."
+            case .vacuumBelowAbsoluteZero(let gaugePa, let atmPa):
+                return "Вакуум ниже абсолютного нуля: \(formatNumber(gaugePa, decimals: 1, language: .ru)) Па (изб.) при P_атм \(formatNumber(atmPa, decimals: 1, language: .ru)) Па (абс.)."
+            case .mismatchedAtmosphericReference:
+                return "Несовпадающие опорные атмосферные давления (P_атм)."
+            case .belowAbsoluteZero(let k):
+                return "Температура ниже абсолютного нуля (0 K): получено \(formatNumber(k, decimals: 2, language: .ru)) K."
+            case .negativeQuantity(let q, let v):
+                return "Отрицательное значение недопустимо для \(q): \(formatNumber(v, decimals: 3, language: .ru))."
+            case .nonPositiveQuantity(let q, let v):
+                return "Значение для \(q) должно быть строго > 0 (получено \(formatNumber(v, decimals: 3, language: .ru)))."
+            case .outOfRange(let q, let v, let min, let max):
+                return "Значение \(q) (\(formatNumber(v, decimals: 3, language: .ru))) вне допустимого диапазона [\(formatNumber(min, decimals: 3, language: .ru)) … \(formatNumber(max, decimals: 3, language: .ru))]."
+            case .divisionByZero(let q):
+                return "Деление на ноль при вычислении \(q)."
+            case .unitMismatch(let exp, let act):
+                return "Несовпадение единиц измерения: ожидалось \(exp), получено \(act)."
+            }
+        }
+
+        if let reportErr = error as? ReportValidationError {
+            switch reportErr {
+            case .noSections:
+                return "Невозможно сформировать отчёт: требуется хотя бы один рассчитанный раздел модуля (RV-04)."
+            case .missingAssumptions(let exp, let act):
+                return "Нарушение RV-01: в реестре допущений \(act) записей вместо \(exp)."
+            case .missingDiagnostics(let exp, let act):
+                return "Нарушение RV-02: в диагностике \(act) записей вместо \(exp)."
+            case .missingSourceCitation(let sid):
+                return "Отсутствует подтверждённый источник данных: \(sid)."
+            case .missingSectionMarker(let mid):
+                return "Отсутствует маркер раздела модуля \(mid.rawValue)."
+            case .missingDraftWatermark:
+                return "Для чернового отчёта (DRAFT) обязателен водяной знак (RV-05)."
+            case .documentIntegrityMismatch:
+                return "Нарушена контрольная сумма (SHA-256) документа отчёта."
+            case .runIntegrityMismatch(let sid):
+                return "Нарушена целостность расчётного запуска в разделе \(sid)."
+            case .finalReportViolatesInvariants(let reasons):
+                return "Итоговый отчёт нарушает инварианты: \(reasons.joined(separator: "; "))."
+            case .unsafeEmbeddedSVG(let detail):
+                return "Небезопасный встроенный SVG отклонён: \(detail)."
+            }
+        }
+
+        if let svgErr = error as? PHDiagramSVGError {
+            switch svgErr {
+            case .emptyDomeCurve:
+                return "Купол насыщения lg p–h содержит недостаточно точек."
+            case .invalidDimensions(let w, let h):
+                return "Некорректный размер диаграммы SVG (\(w)×\(h)); минимум 240×180."
+            case .refrigerantMismatch(let dome, let cycle):
+                return "Несовпадение хладагентов на диаграмме lg p–h: купол \(dome.rawValue), цикл \(cycle.rawValue)."
+            case .nonFiniteCoordinate(let detail):
+                return "Неконечная координата при построении lg p–h: \(detail)."
+            }
+        }
+
+        if let thermoErr = error as? ThermoError {
+            switch thermoErr {
+            case .outOfEOSBounds(let ref, let detail):
+                return "Состояние \(ref.rawValue) вне границ уравнения состояния (EOS): \(detail)."
+            case .criticalPointExceeded(let ref, _, _):
+                return "Превышена критическая точка хладагента \(ref.rawValue)."
+            case .belowTriplePoint(let ref, _, _):
+                return "Состояние \(ref.rawValue) ниже тройной точки."
+            case .invalidTwoPhasePair(let ref, let detail):
+                return "Некорректная пара параметров для двухфазной области \(ref.rawValue): \(detail)."
+            case .negativeGlideComputed:
+                return "Вычислен отрицательный температурный глайд — некорректные данные насыщения."
+            case .refrigerantMismatch(let exp, let act):
+                return "Несовпадение хладагентов: ожидался \(exp.rawValue), получен \(act.rawValue)."
+            case .invalidSolverConfiguration(let detail):
+                return "Некорректная конфигурация термодинамического решателя: \(detail)."
+            case .invalidCompressionPressureRatio:
+                return "Некорректная степень сжатия (давление нагнетания должно превышать давление всасывания)."
+            case .negativeSuperheatOrSubcooling(let detail):
+                return "Отрицательный перегрев или переохлаждение недопустим: \(detail)."
+            case .midpointConvergenceFailed:
+                return "Не удалось найти точку midpoint насыщения за допустимое число итераций."
+            case .missingTransportProperty(let ref, let prop, _):
+                return "Отсутствует транспортное свойство «\(prop)» для \(ref.rawValue)."
+            case .unavailableBackend(let detail):
+                return "Термодинамический бэкенд недоступен: \(detail)."
+            case .bridgeError(let code, let msg):
+                return "Ошибка термодинамического ядра (\(code)): \(msg)."
+            case .unitError(let inner):
+                return localizedError(inner, isRU: true)
+            }
+        }
+
+        return error.localizedDescription
     }
 }

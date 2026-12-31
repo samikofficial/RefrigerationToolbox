@@ -494,9 +494,10 @@ public struct CompressorQuickSelectorView: View {
                         exportedSection = try buildM01ReportSection(from: cycleResult, isRU: isRU)
                         showReportExportSheet = true
                     } catch {
+                        let message = EngineeringFormatting.localizedError(error, isRU: isRU)
                         reportExportError = isRU
-                            ? "Не удалось подготовить отчёт: \(error.localizedDescription)"
-                            : "Failed to prepare report: \(error.localizedDescription)"
+                            ? "Не удалось подготовить отчёт: \(message)"
+                            : "Failed to prepare report: \(message)"
                     }
                 } label: {
                     Label(

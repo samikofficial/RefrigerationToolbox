@@ -1041,10 +1041,11 @@ public struct ModuleReportShareSheet: View {
 
                 case .failure(let error):
                     Spacer()
+                    let message = EngineeringFormatting.localizedError(error, isRU: isRU)
                     Label(
                         isRU
-                            ? "Не удалось сформировать отчёт: \(error.localizedDescription)"
-                            : "Unable to build report: \(error.localizedDescription)",
+                            ? "Не удалось сформировать отчёт: \(message)"
+                            : "Unable to build report: \(message)",
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.subheadline)
