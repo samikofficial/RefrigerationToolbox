@@ -658,7 +658,7 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         let secFoul = try DiagnosticsReportAdapters.adaptCondenserFoulingImpact(foul, runId: "r-foul")
         XCTAssertNotEqual(secFoul.status, .blocked)
         XCTAssertEqual(secFoul.moduleId, .m04)
-        XCTAssertEqual(secFoul.typedResults.count, 7)
+        XCTAssertEqual(secFoul.typedResults.count, 9)
         XCTAssertTrue(secFoul.trace.sources.contains { $0.sourceId == "tema-ahri-450-fouling-impact" })
 
         let badFoul = CondenserFoulingImpactEstimator().estimate(

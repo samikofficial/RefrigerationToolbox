@@ -154,5 +154,47 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
             XCTAssertFalse(containsPork(tool.summaryEN))
         }
     }
+
+    func testDiagnosticShareSummaryFormatsValidAndRedactsStepsWhenBlocked() {
+        let validTrace = CalculationTrace(
+            moduleId: .m05,
+            mode: .detailed,
+            inputs: [TracedInput(key: "flow", label: "Flow", valueDisplay: "0.08 kg/s")],
+            steps: [TraceStep(formulaId: "f1", description: "Capacity", equation: "Q = m*dh", resultDisplay: "12.50 kW")],
+            sources: [SourceCitation(sourceId: "src-1", documentCode: "ISO 12241", version: "2022")]
+        )
+        let validText = DiagnosticToolDetailView.formatShareSummary(
+            title: "Pipe Heat Gain",
+            standardRef: "ISO 12241",
+            status: .valid,
+            trace: validTrace,
+            engineerHeader: "ХолодПроект • Иванов А.В.",
+            isRU: false
+        )
+        XCTAssertTrue(validText.contains("Pipe Heat Gain"))
+        XCTAssertTrue(validText.contains("ХолодПроект • Иванов А.В."))
+        XCTAssertTrue(validText.contains("0.08 kg/s"))
+        XCTAssertTrue(validText.contains("12.50 kW"))
+        XCTAssertTrue(validText.contains("ISO 12241 (2022)"))
+
+        let blockedTrace = CalculationTrace(
+            moduleId: .m05,
+            mode: .detailed,
+            inputs: [TracedInput(key: "dp", label: "dP", valueDisplay: "-1 bar")],
+            steps: [TraceStep(formulaId: "f2", description: "Leaky Result", equation: "Q", resultDisplay: "99.99 kW")],
+            blockers: [CalculationWarning(severity: .blocker, code: "INVALID_DP", message: "Negative pressure drop")]
+        )
+        let blockedText = DiagnosticToolDetailView.formatShareSummary(
+            title: "TXV Kv",
+            standardRef: "IEC 60534-2-1",
+            status: .blocked,
+            trace: blockedTrace,
+            engineerHeader: nil,
+            isRU: true
+        )
+        XCTAssertTrue(blockedText.contains("INVALID_DP"))
+        XCTAssertTrue(blockedText.contains("Negative pressure drop"))
+        XCTAssertFalse(blockedText.contains("99.99 kW"))
+    }
 }
 #endif

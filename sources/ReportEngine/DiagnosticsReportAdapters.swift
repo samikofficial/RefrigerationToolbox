@@ -372,6 +372,8 @@ public enum DiagnosticsReportAdapters {
         if result.status != .blocked, let out = result.output {
             rows.append(.init(key: "clean_u", label: "Clean Overall U", typedValue: .heatTransferCoeff(out.cleanOverallU)))
             rows.append(.init(key: "fouled_u", label: "Fouled Overall U", typedValue: .heatTransferCoeff(out.fouledOverallU)))
+            rows.append(.init(key: "clean_lmtd", label: "Clean LMTD", typedValue: .temperatureDelta(out.cleanLMTD)))
+            rows.append(.init(key: "fouled_lmtd", label: "Fouled LMTD", typedValue: .temperatureDelta(out.fouledLMTD)))
             rows.append(.init(key: "condensing_temp_rise", label: "Condensing Temp Rise ΔT_c", typedValue: .temperatureDelta(out.condensingTempRise)))
             rows.append(.init(key: "capacity_factor", label: "Capacity Factor", typedValue: .ratio(out.capacityFactor)))
             rows.append(.init(key: "power_penalty_pct", label: "Power Penalty", typedValue: .percentage(out.powerPenaltyPercent)))

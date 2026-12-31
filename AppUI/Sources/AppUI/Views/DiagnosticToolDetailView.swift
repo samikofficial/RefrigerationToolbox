@@ -1170,6 +1170,79 @@ public struct DiagnosticToolDetailView: View {
         }
     }
 
+    public static func formatShareSummary(
+        title: String,
+        standardRef: String,
+        status: CalculationStatus,
+        trace: CalculationTrace,
+        engineerHeader: String?,
+        isRU: Bool
+    ) -> String {
+        var lines: [String] = []
+        lines.append("Refrigeration Toolbox — \(title) (\(standardRef))")
+        if let header = engineerHeader, !header.isEmpty {
+            lines.append(header)
+        }
+
+        let statusText: String
+        switch status {
+        case .valid:
+            statusText = isRU ? "Действителен" : "Valid"
+        case .warning:
+            statusText = isRU ? "Предупреждение" : "Warning"
+        case .blocked:
+            statusText = isRU ? "Заблокирован" : "Blocked"
+        }
+        lines.append("\(isRU ? "Статус" : "Status"): \(statusText)")
+
+        if !trace.inputs.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Исходные данные:" : "Inputs:")
+            for input in trace.inputs {
+                lines.append("- \(input.label): \(input.valueDisplay)")
+            }
+        }
+
+        if !trace.blockers.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Блокировки:" : "Blockers:")
+            for blocker in trace.blockers {
+                lines.append("- [\(blocker.code)] \(blocker.message)")
+            }
+        }
+
+        if status != .blocked {
+            if !trace.steps.isEmpty {
+                lines.append("")
+                lines.append(isRU ? "Результаты / шаги:" : "Results / Steps:")
+                for step in trace.steps {
+                    lines.append("- \(step.description): \(step.resultDisplay)")
+                }
+            }
+            if !trace.warnings.isEmpty {
+                lines.append("")
+                lines.append(isRU ? "Предупреждения:" : "Warnings:")
+                for warning in trace.warnings {
+                    lines.append("- [\(warning.code)] \(warning.message)")
+                }
+            }
+        }
+
+        if !trace.sources.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Источники:" : "Sources:")
+            for src in trace.sources {
+                if let version = src.version, !version.isEmpty {
+                    lines.append("- \(src.documentCode) (\(version))")
+                } else {
+                    lines.append("- \(src.documentCode)")
+                }
+            }
+        }
+
+        return lines.joined(separator: "\n")
+    }
+
     @ViewBuilder
     private func traceAndSources(_ trace: CalculationTrace, status: CalculationStatus, isRU: Bool) -> some View {
         EngineeringTraceSection(trace: trace, status: status, isRU: isRU)
@@ -1181,6 +1254,26 @@ public struct DiagnosticToolDetailView: View {
             }
             .engineeringCard()
         }
+        ShareLink(
+            item: Self.formatShareSummary(
+                title: isRU ? tool.titleRU : tool.titleEN,
+                standardRef: tool.standardRef,
+                status: status,
+                trace: trace,
+                engineerHeader: env.unitPreferences.formattedReportHeader,
+                isRU: isRU
+            )
+        ) {
+            Label(
+                isRU ? "Поделиться протоколом расчёта" : "Share Calculation Summary",
+                systemImage: "square.and.arrow.up"
+            )
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.bordered)
+        .tint(AppTheme.accent)
     }
 
     // MARK: - Throwing Helpers (Isolated Outside @ViewBuilder)
