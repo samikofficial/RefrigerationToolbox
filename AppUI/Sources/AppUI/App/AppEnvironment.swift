@@ -119,17 +119,20 @@ public final class AppEnvironment {
         }
 
         // 2. Load SecondaryFluidCatalogLoader (CoolProp 8.1.0 INCOMP Water/MEG/MPG).
+        var loadedFluids: SecondaryFluidCatalogLoader?
         if let url = resourceBundle.url(forResource: "secondary_fluids_coolprop_v1", withExtension: "json") {
             do {
-                self.secondaryFluidCatalog = try SecondaryFluidCatalogLoader(fileURL: url)
+                loadedFluids = try SecondaryFluidCatalogLoader(fileURL: url)
             } catch {
                 loadErrors.append("secondary_fluids_coolprop_v1.json: \(error.localizedDescription)")
             }
         } else {
             loadErrors.append("Missing bundled resource: secondary_fluids_coolprop_v1.json")
         }
+        self.secondaryFluidCatalog = loadedFluids
 
         // 3. Load Verified BITZER v1 Catalog JSON + R410A Rating Grid Evaluator.
+        var loadedBitzerBundle: VerifiedBitzerCatalogBundle?
         let loader = VerifiedCatalogJSONLoader()
         if let ecoURL = resourceBundle.url(forResource: "bitzer_ecoline_full_catalog", withExtension: "json"),
            let screwURL = resourceBundle.url(forResource: "bitzer_screw_full_catalog", withExtension: "json"),
@@ -138,14 +141,16 @@ public final class AppEnvironment {
                 let ecoSummary = try loader.loadCompressors(from: try Data(contentsOf: ecoURL))
                 let screwSummary = try loader.loadCompressors(from: try Data(contentsOf: screwURL))
                 let gridPoints = try loader.loadR410ARatingGrid(from: try Data(contentsOf: gridURL))
-                self.bitzerCatalogBundle = VerifiedBitzerCatalogBundle(
+                let bundle = VerifiedBitzerCatalogBundle(
                     ecolineV1Compressors: ecoSummary.records,
                     ecolineOutOfScopeExcluded: ecoSummary.outOfScopeExcludedCount,
                     screwV1Compressors: screwSummary.records,
                     screwOutOfScopeExcluded: screwSummary.outOfScopeExcludedCount,
                     r410aRatingGrid: gridPoints
                 )
-                self.compressorQueryService = CompressorCatalogQueryService(bundle: self.bitzerCatalogBundle!)
+                loadedBitzerBundle = bundle
+                self.bitzerCatalogBundle = bundle
+                self.compressorQueryService = CompressorCatalogQueryService(bundle: bundle)
                 self.bitzerR410AEvaluator = try BitzerRatingGridEvaluator(points: gridPoints)
             } catch {
                 loadErrors.append("BITZER v1 catalog load error: \(error.localizedDescription)")
@@ -189,35 +194,41 @@ public final class AppEnvironment {
         }
 
         // 5. Load 4 audited normative datasets (ПУЭ-7, СП 131.13330.2020, ASHRAE foods, РМРС).
+        var loadedPue7: PUE7CopperCableDataset?
         if let url = resourceBundle.url(forResource: "rf_pue7_copper_cables_v1", withExtension: "json") {
             do {
-                self.pue7CablesDataset = try NormativeReferenceLoaders.loadPUE7CopperCables(from: url)
+                loadedPue7 = try NormativeReferenceLoaders.loadPUE7CopperCables(from: url)
             } catch {
                 loadErrors.append("rf_pue7_copper_cables_v1.json: \(error.localizedDescription)")
             }
         } else {
             loadErrors.append("Missing bundled resource: rf_pue7_copper_cables_v1.json")
         }
+        self.pue7CablesDataset = loadedPue7
 
+        var loadedClimate: RFClimateStationsDataset?
         if let url = resourceBundle.url(forResource: "rf_sp131_climate_stations_v1", withExtension: "json") {
             do {
-                self.rfClimateDataset = try NormativeReferenceLoaders.loadRFClimateStations(from: url)
+                loadedClimate = try NormativeReferenceLoaders.loadRFClimateStations(from: url)
             } catch {
                 loadErrors.append("rf_sp131_climate_stations_v1.json: \(error.localizedDescription)")
             }
         } else {
             loadErrors.append("Missing bundled resource: rf_sp131_climate_stations_v1.json")
         }
+        self.rfClimateDataset = loadedClimate
 
+        var loadedFoods: FoodThermalPropertiesDataset?
         if let url = resourceBundle.url(forResource: "food_thermal_properties_v1", withExtension: "json") {
             do {
-                self.foodPropertiesDataset = try NormativeReferenceLoaders.loadFoodThermalProperties(from: url)
+                loadedFoods = try NormativeReferenceLoaders.loadFoodThermalProperties(from: url)
             } catch {
                 loadErrors.append("food_thermal_properties_v1.json: \(error.localizedDescription)")
             }
         } else {
             loadErrors.append("Missing bundled resource: food_thermal_properties_v1.json")
         }
+        self.foodPropertiesDataset = loadedFoods
 
         if let url = resourceBundle.url(forResource: "rmrs_marine_limits_v1", withExtension: "json") {
             do {
@@ -230,11 +241,11 @@ public final class AppEnvironment {
         }
 
         self.searchIndex = EquipmentSearchIndex(
-            compressors: (self.bitzerCatalogBundle?.ecolineV1Compressors ?? []) + (self.bitzerCatalogBundle?.screwV1Compressors ?? []),
-            secondaryFluids: self.secondaryFluidCatalog?.tables ?? [],
-            climateStations: self.rfClimateDataset,
-            foodProducts: self.foodPropertiesDataset,
-            pue7Cables: self.pue7CablesDataset
+            compressors: (loadedBitzerBundle?.ecolineV1Compressors ?? []) + (loadedBitzerBundle?.screwV1Compressors ?? []),
+            secondaryFluids: loadedFluids?.tables ?? [],
+            climateStations: loadedClimate,
+            foodProducts: loadedFoods,
+            pue7Cables: loadedPue7
         )
         self.dataLoadErrors = loadErrors
 
