@@ -1,5 +1,6 @@
 import Charts
 import EquipmentDatabase
+import ReportEngine
 import SwiftUI
 import ThermoEngine
 
@@ -108,6 +109,7 @@ public struct OperatingEnvelopeChartView: View {
             )
             .chartYAxisLabel(isRU ? "Конденсация tc (°C)" : "Condensation tc (°C)")
             .accessibilityLabel(isRU ? "Рабочий конверт компрессора" : "Compressor operating envelope")
+            .accessibilityValue(chartAccessibilitySummary)
 
             if !uniqueZoneKinds.isEmpty {
                 zoneLegendView
@@ -195,6 +197,18 @@ public struct OperatingEnvelopeChartView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
         )
+    }
+
+    private var chartAccessibilitySummary: String {
+        let lang: ReportLanguage = isRU ? .ru : .en
+        let t0 = EngineeringFormatting.formatNumber(evapTempC, decimals: 1, language: lang)
+        let tc = EngineeringFormatting.formatNumber(condTempC, decimals: 1, language: lang)
+        let dt = EngineeringFormatting.formatNumber(condTempC - evapTempC, decimals: 1, language: lang)
+        if isRU {
+            return "t₀ \(t0) °C (\(referenceLabel)), tc \(tc) °C, перепад \(dt) K, зон: \(zones.count)"
+        } else {
+            return "t₀ \(t0) °C (\(referenceLabel)), tc \(tc) °C, lift \(dt) K, zones: \(zones.count)"
+        }
     }
 
     private func zoneTitle(for kind: EnvelopeZoneKind) -> String {

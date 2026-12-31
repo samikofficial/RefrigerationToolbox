@@ -825,5 +825,27 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
             )
         )
     }
+
+    func testDiagnosticsHubPinnedToolsToggleAndPersistenceRoundTrip() throws {
+        let suiteName = "rt_test_pinned_tools_\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var pinned: Set<String> = []
+        pinned = EngineeringDiagnosticsHubView.togglePinned(toolId: "sh-sc-advisor", in: pinned)
+        pinned = EngineeringDiagnosticsHubView.togglePinned(toolId: "oil-return-checker", in: pinned)
+        pinned = EngineeringDiagnosticsHubView.togglePinned(toolId: "nonexistent-tool", in: pinned)
+        XCTAssertEqual(pinned, Set(["sh-sc-advisor", "oil-return-checker"]))
+
+        EngineeringDiagnosticsHubView.savePinnedToolIDs(pinned, defaults: defaults)
+        XCTAssertEqual(EngineeringDiagnosticsHubView.loadPinnedToolIDs(defaults: defaults), pinned)
+
+        // Inject an unknown ID into storage and verify load filters it out.
+        defaults.set(["sh-sc-advisor", "stale-removed-tool"], forKey: EngineeringDiagnosticsHubView.pinnedToolsDefaultsKey)
+        XCTAssertEqual(EngineeringDiagnosticsHubView.loadPinnedToolIDs(defaults: defaults), Set(["sh-sc-advisor"]))
+
+        pinned = EngineeringDiagnosticsHubView.togglePinned(toolId: "sh-sc-advisor", in: pinned)
+        XCTAssertEqual(pinned, Set(["oil-return-checker"]))
+    }
 }
 #endif

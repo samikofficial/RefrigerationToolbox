@@ -1,4 +1,5 @@
 import CalculationCore
+import Foundation
 import SwiftUI
 
 /// Catalog hub exposing all 22 offline field engineering diagnostic estimators
@@ -329,15 +330,42 @@ public struct EngineeringDiagnosticsHubView: View {
         }
     }
 
+    public static let pinnedToolsDefaultsKey = "rt_pinned_diagnostic_tools_v1"
+
+    public static func loadPinnedToolIDs(defaults: UserDefaults = .standard) -> Set<String> {
+        let validIDs = Set(tools.map(\.id))
+        let stored = defaults.stringArray(forKey: pinnedToolsDefaultsKey) ?? []
+        return Set(stored).intersection(validIDs)
+    }
+
+    public static func savePinnedToolIDs(_ ids: Set<String>, defaults: UserDefaults = .standard) {
+        let validIDs = Set(tools.map(\.id))
+        defaults.set(Array(ids.intersection(validIDs)).sorted(), forKey: pinnedToolsDefaultsKey)
+    }
+
+    public static func togglePinned(toolId: String, in current: Set<String>) -> Set<String> {
+        guard tools.contains(where: { $0.id == toolId }) else { return current }
+        var updated = current
+        if updated.contains(toolId) {
+            updated.remove(toolId)
+        } else {
+            updated.insert(toolId)
+        }
+        return updated
+    }
+
     @Environment(AppEnvironment.self) private var env
     @State private var selectedCategory: DiagnosticCategory = .all
     @State private var searchText: String = ""
+    @State private var pinnedToolIDs: Set<String> = EngineeringDiagnosticsHubView.loadPinnedToolIDs()
 
     public init() {}
 
     public var body: some View {
         let isRU = env.unitPreferences.isRU
         let filtered = Self.filteredTools(category: selectedCategory, query: searchText)
+        let pinnedFiltered = filtered.filter { pinnedToolIDs.contains($0.id) }
+        let otherFiltered = filtered.filter { !pinnedToolIDs.contains($0.id) }
 
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.cardPadding) {
@@ -437,9 +465,8 @@ public struct EngineeringDiagnosticsHubView: View {
                     .padding(.vertical, 2)
                 }
 
-                EngineeringDivider(label: isRU ? "Утилиты" : "Tools")
-
                 if filtered.isEmpty {
+                    EngineeringDivider(label: isRU ? "Утилиты" : "Tools")
                     Text(
                         isRU
                             ? "Инструменты по вашему запросу не найдены."
@@ -451,27 +478,18 @@ public struct EngineeringDiagnosticsHubView: View {
                     .padding(.vertical, 24)
                     .engineeringCard()
                 } else {
-                    ForEach(filtered) { tool in
-                        NavigationLink {
-                            DiagnosticToolDetailView(tool: tool)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 8) {
-                                EngineeringSectionHeader(
-                                    title: isRU ? tool.titleRU : tool.titleEN,
-                                    subtitle: tool.standardRef,
-                                    systemImage: tool.systemImage,
-                                    verificationLevel: tool.verificationLevel,
-                                    isRU: isRU
-                                )
-
-                                Text(isRU ? tool.summaryRU : tool.summaryEN)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .engineeringCard()
+                    if !pinnedFiltered.isEmpty {
+                        EngineeringDivider(label: isRU ? "Закреплённые" : "Pinned")
+                        ForEach(pinnedFiltered) { tool in
+                            toolCard(tool, isRU: isRU)
                         }
-                        .buttonStyle(.plain)
+                    }
+
+                    if !otherFiltered.isEmpty {
+                        EngineeringDivider(label: isRU ? "Утилиты" : "Tools")
+                        ForEach(otherFiltered) { tool in
+                            toolCard(tool, isRU: isRU)
+                        }
                     }
                 }
             }
@@ -482,5 +500,52 @@ public struct EngineeringDiagnosticsHubView: View {
             text: $searchText,
             prompt: isRU ? "Поиск инструмента или стандарта" : "Search tool or standard"
         )
+    }
+
+    @ViewBuilder
+    private func toolCard(_ tool: DiagnosticToolItem, isRU: Bool) -> some View {
+        let isPinned = pinnedToolIDs.contains(tool.id)
+        NavigationLink {
+            DiagnosticToolDetailView(tool: tool)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                EngineeringSectionHeader(
+                    title: isRU ? tool.titleRU : tool.titleEN,
+                    subtitle: tool.standardRef,
+                    systemImage: tool.systemImage,
+                    verificationLevel: tool.verificationLevel,
+                    isRU: isRU
+                )
+                .padding(.trailing, 36)
+
+                Text(isRU ? tool.summaryRU : tool.summaryEN)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .engineeringCard()
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            Button {
+                AppHaptics.selection()
+                pinnedToolIDs = Self.togglePinned(toolId: tool.id, in: pinnedToolIDs)
+                Self.savePinnedToolIDs(pinnedToolIDs)
+            } label: {
+                Image(systemName: isPinned ? "star.fill" : "star")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isPinned ? .orange : .secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 2)
+            .padding(.trailing, 2)
+            .accessibilityLabel(
+                isRU
+                    ? (isPinned ? "Открепить \(tool.titleRU)" : "Закрепить \(tool.titleRU)")
+                    : (isPinned ? "Unpin \(tool.titleEN)" : "Pin \(tool.titleEN)")
+            )
+        }
     }
 }

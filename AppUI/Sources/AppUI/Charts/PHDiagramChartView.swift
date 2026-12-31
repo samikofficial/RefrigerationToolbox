@@ -1,6 +1,7 @@
 import CalculationCore
 import Charts
 import CoreUnits
+import ReportEngine
 import SwiftUI
 import ThermoEngine
 
@@ -174,6 +175,7 @@ public struct PHDiagramChartView: View {
                 }
             }
             .accessibilityLabel(isRU ? "Диаграмма lg p - h холодильного цикла" : "Refrigeration cycle lg p - h diagram")
+            .accessibilityValue(chartAccessibilitySummary)
 
             selectorPillsBar
 
@@ -192,11 +194,23 @@ public struct PHDiagramChartView: View {
         }
     }
 
+    private var chartAccessibilitySummary: String {
+        let lang: ReportLanguage = isRU ? .ru : .en
+        let hUnit = isRU ? "кДж/кг" : "kJ/kg"
+        let pUnit = isRU ? "бар(а)" : "bar(a)"
+        return selectablePoints.map { pt in
+            let hStr = EngineeringFormatting.formatNumber(pt.h, decimals: 1, language: lang)
+            let pStr = EngineeringFormatting.formatNumber(pt.pAbsBar, decimals: 2, language: lang)
+            return "\(pt.id): \(hStr) \(hUnit), \(pStr) \(pUnit)"
+        }.joined(separator: "; ")
+    }
+
     private var selectorPillsBar: some View {
         HStack(spacing: 6) {
             ForEach(selectablePoints) { item in
                 let isSelected = selectedPointId == item.id
                 Button {
+                    AppHaptics.selection()
                     selectedPointId = item.id
                 } label: {
                     Text(item.shortLabel)
