@@ -120,7 +120,7 @@ public struct CompressorQuickSelectorView: View {
                     Divider()
 
                     inputRow(
-                        title: isRU ? "Холодопроизводительность Q₀" : "Cooling Capacity Q₀",
+                        title: isRU ? "Мощность Q₀" : "Capacity Q₀",
                         unit: isRU ? "кВт" : "kW",
                         text: $capacityText,
                         helpTitle: isRU ? "Холодопроизводительность Q₀" : "Cooling Capacity Q₀",
@@ -320,17 +320,17 @@ public struct CompressorQuickSelectorView: View {
             // 3-Column KPI Strip (strictly M01 outputs — zero invented ηᵥ!)
             HStack(spacing: 10) {
                 kpiTile(
-                    title: isRU ? "Подача V_suc" : "Suction V_suc",
+                    title: isRU ? "Объём пара" : "Suction Flow",
                     value: outcome.suctionFlowM3H.map { String(format: "%.1f", $0) } ?? "—",
                     unit: "m³/h"
                 )
                 kpiTile(
-                    title: "COP (eff)",
+                    title: "COP",
                     value: out.copEffective.map { String(format: "%.2f", $0.rawValue) } ?? "—",
                     unit: ""
                 )
                 kpiTile(
-                    title: isRU ? "Конденс. Qk" : "Cond. Qk",
+                    title: isRU ? "Сброс тепла" : "Cond. Heat",
                     value: out.condenserHeatRejection.map { String(format: "%.1f", $0.value(in: .kilowatt)) } ?? "—",
                     unit: isRU ? "кВт" : "kW"
                 )
@@ -341,14 +341,14 @@ public struct CompressorQuickSelectorView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(
                         isRU
-                            ? "Кандидаты Vₕ ≥ V_suc (\(outcome.matches.count))"
-                            : "Candidates Vₕ ≥ V_suc (\(outcome.matches.count))"
+                            ? "Подходят по расходу (\(outcome.matches.count))"
+                            : "Matched by Flow (\(outcome.matches.count))"
                     )
                     .font(.headline)
                     Text(
                         isRU
-                            ? "Необходимое условие Vₕ ≥ V_suc — реальное Q₀ и конверт не проверены (ηᵥ < 1)."
-                            : "Necessary condition Vₕ ≥ V_suc only — actual Q₀ & envelope not verified (ηᵥ < 1)."
+                            ? "Предварительный отбор по объёму всасывания — точный КПД и конверт проверяйте по каталогу."
+                            : "Preliminary screening by swept volume — verify exact capacity & envelope against catalog."
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)

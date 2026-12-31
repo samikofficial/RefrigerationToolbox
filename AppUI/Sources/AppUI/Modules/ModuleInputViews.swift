@@ -54,7 +54,7 @@ public struct ModuleInputViews: View {
     // MARK: - M01 Cycle
     @ViewBuilder
     private func m01Inputs(isRU: Bool, isDetailed: Bool) -> some View {
-        Section(isRU ? "Хладагент и насыщение (M01)" : "Refrigerant & Saturation (M01)") {
+        Section(isRU ? "Хладагент и насыщение" : "Refrigerant & Saturation") {
             refrigerantPicker(isRU: isRU)
             TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.refrigerant, isRU: isRU)
 
@@ -101,7 +101,7 @@ public struct ModuleInputViews: View {
                 text: $vm.subcoolingText
             )
             NumericQuantityField(
-                label: isRU ? "Холодопроизводительность Q₀" : "Cooling Capacity Q₀",
+                label: isRU ? "Мощность Q₀" : "Capacity Q₀",
                 unit: "kW",
                 text: $vm.coolingCapacityText
             )
@@ -132,7 +132,7 @@ public struct ModuleInputViews: View {
     // MARK: - M02 Cold Room
     @ViewBuilder
     private func m02Inputs(isRU: Bool, isDetailed: Bool) -> some View {
-        Section(isRU ? "Геометрия и климат камеры (M02)" : "Chamber Geometry & Climate (M02)") {
+        Section(isRU ? "Геометрия и климат камеры" : "Chamber Geometry & Climate") {
             if let climate = env.rfClimateDataset {
                 Picker(isRU ? "Город РФ (СП 131.13330.2020)" : "RF Station (SP 131.13330.2020)", selection: Binding(
                     get: { vm.selectedRFCityRU },

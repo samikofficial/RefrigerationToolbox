@@ -13,7 +13,7 @@ public struct VerificationStatusView: View {
         let isRU = env.unitPreferences.isRU
 
         List {
-            Section(isRU ? "Принцип достоверности (AGENTS.md)" : "Accuracy & Transparency Notice") {
+            Section(isRU ? "Принцип достоверности" : "Accuracy & Transparency Notice") {
                 VStack(alignment: .leading, spacing: 6) {
                     Label(
                         isRU ? "Без выдуманных коэффициентов и скрытых замен" : "Zero fabricated constants or silent substitutions",
@@ -33,7 +33,7 @@ public struct VerificationStatusView: View {
                 .padding(.vertical, 4)
             }
 
-            Section(isRU ? "Термодинамическое ядро (ThermoEngine)" : "Thermodynamic Engine") {
+            Section(isRU ? "Термодинамическое ядро" : "Thermodynamic Engine") {
                 LabeledContent("Backend ID", value: env.thermo.backendIdentifier)
                     .font(.caption.monospaced())
                 LabeledContent(isRU ? "Режим работы" : "Backend Kind", value: backendKindLabel(env.thermoBackendKind, isRU: isRU))

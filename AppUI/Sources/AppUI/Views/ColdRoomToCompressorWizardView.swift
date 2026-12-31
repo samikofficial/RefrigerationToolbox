@@ -232,7 +232,7 @@ public struct ColdRoomToCompressorWizardView: View {
             .padding(AppTheme.cardPadding)
         }
         .background(AppTheme.pageBackground)
-        .navigationTitle(isRU ? "Камера → Компрессор" : "Room → Compressor")
+        .navigationTitle(isRU ? "Подбор камеры" : "Cold Room Wizard")
         .navigationBarTitleDisplayMode(.large)
         .onAppear {
             if autoEvaluate && outcome == nil {

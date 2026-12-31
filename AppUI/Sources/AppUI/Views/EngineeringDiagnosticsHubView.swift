@@ -92,21 +92,21 @@ public struct EngineeringDiagnosticsHubView: View {
                     unit: isRU ? "инструм." : "tools",
                     status: .valid,
                     subtitle: isRU
-                        ? "Все 5 интерактивных калькуляторов работают локально в CalculationCore."
-                        : "All 5 interactive calculators execute locally inside CalculationCore.",
+                        ? "Все 5 интерактивных калькуляторов работают локально без интернета."
+                        : "All 5 interactive calculators run locally offline.",
                     isRU: isRU
                 )
 
                 EngineeringBannerView(
                     status: .warning,
-                    title: isRU ? "Статус верификации: CANDIDATE" : "Verification Status: CANDIDATE",
+                    title: isRU ? "Предварительная оценка" : "Preliminary Estimator",
                     message: isRU
-                        ? "Инструменты доступны в ядре CalculationCore и ожидают независимой эталонной приёмки (AGENTS.md §2.9)."
-                        : "Advisors execute locally in CalculationCore and await independent reference sign-off (AGENTS.md §2.9).",
+                        ? "Инструменты предназначены для быстрой полевой диагностики и ожидают независимой эталонной сверки."
+                        : "Advisors provide quick field diagnostics and await independent reference sign-off.",
                     isRU: isRU
                 )
 
-                EngineeringDivider(label: isRU ? "Диагностические утилиты" : "Field Advisors")
+                EngineeringDivider(label: isRU ? "Утилиты" : "Tools")
 
                 ForEach(Self.tools) { tool in
                     NavigationLink {
@@ -115,7 +115,7 @@ public struct EngineeringDiagnosticsHubView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             EngineeringSectionHeader(
                                 title: isRU ? tool.titleRU : tool.titleEN,
-                                subtitle: "\(tool.estimatorType) • \(tool.standardRef)",
+                                subtitle: tool.standardRef,
                                 systemImage: tool.systemImage,
                                 verificationLevel: tool.verificationLevel
                             )

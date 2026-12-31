@@ -55,7 +55,7 @@ public struct PressureInputField: View {
 
             HStack {
                 TextField("0.000", text: $valueText)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(.numbersAndPunctuation)
                     .monospacedDigit()
                     .textFieldStyle(.roundedBorder)
                     .overlay(

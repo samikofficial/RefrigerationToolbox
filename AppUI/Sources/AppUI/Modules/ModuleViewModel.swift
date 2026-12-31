@@ -558,14 +558,18 @@ public final class ModuleWorkspaceViewModel {
             let lightP = try ElectricalPower.kW(parseDouble(snapshot.lightingPowerText) ?? 0.24)
             let fanP = try ElectricalPower.kW(parseDouble(snapshot.fanPowerText) ?? 0.60)
 
+            guard let foodDataset,
+                  let food = foodDataset.products.first(where: { $0.productId == snapshot.selectedFoodProductId }) ?? foodDataset.products.first else {
+                throw UnitError.nonFiniteValue(quantity: "Food thermal properties dataset is unavailable.")
+            }
             let productSpec = ProductThermalSpec(
-                name: "Chilled Meat (GOST / ASHRAE)",
-                specificHeatAboveFreezing: try SpecificHeatCapacity(value: 3.18, unit: .kilojoulePerKgK),
-                specificHeatBelowFreezing: try SpecificHeatCapacity(value: 1.72, unit: .kilojoulePerKgK),
-                freezingPoint: try Temperature.celsius(-1.7),
-                latentHeatOfFreezing: try Enthalpy.kJPerKg(232.0),
+                name: food.nameRU,
+                specificHeatAboveFreezing: food.cpAboveFreezing,
+                specificHeatBelowFreezing: food.cpBelowFreezing,
+                freezingPoint: food.cryoscopicTemp,
+                latentHeatOfFreezing: food.latentHeat,
                 respirationHeatPerTonne: nil,
-                sourceId: "gost-product-meat-v1"
+                sourceId: foodDataset.header.sourceId
             )
             let input = M02ColdRoomInput(
                 mode: mode,

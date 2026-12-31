@@ -447,7 +447,7 @@ public struct CatalogBrowserView: View {
 
     @ViewBuilder
     private func refrigerantsSection(isRU: Bool) -> some View {
-        Section(isRU ? "Поддерживаемые хладагенты (AGENTS.md §2.4)" : "Supported Refrigerants") {
+        Section(isRU ? "Поддерживаемые хладагенты" : "Supported Refrigerants") {
             ForEach(filteredRefrigerants, id: \.self) { ref in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

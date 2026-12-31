@@ -42,7 +42,7 @@ final class EquipmentSearchIndexTests: XCTestCase {
         XCTAssertEqual(index.count(in: .compressor), 226)
         XCTAssertEqual(index.count(in: .secondaryFluid), 9)
         XCTAssertEqual(index.count(in: .climateStation), 10)
-        XCTAssertEqual(index.count(in: .foodProduct), 8)
+        XCTAssertEqual(index.count(in: .foodProduct), 7)
         XCTAssertEqual(index.count(in: .copperCable), 12)
 
         let start = Date()

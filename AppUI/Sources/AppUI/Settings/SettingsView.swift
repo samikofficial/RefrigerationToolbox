@@ -19,9 +19,9 @@ public struct SettingsView: View {
         NavigationStack {
             Form {
                 Section(isRU ? "Язык и единицы отображения" : "Language & Display Units") {
-                    Picker(isRU ? "Язык интерфейса и отчётов" : "Language", selection: $bindableEnv.unitPreferences.language) {
-                        Text("Русский (ГОСТ / СП)").tag(ReportLanguage.ru)
-                        Text("English (EN 12900)").tag(ReportLanguage.en)
+                    Picker(isRU ? "Язык" : "Language", selection: $bindableEnv.unitPreferences.language) {
+                        Text("Русский").tag(ReportLanguage.ru)
+                        Text("English").tag(ReportLanguage.en)
                     }
 
                     Picker(isRU ? "Шкала давления" : "Pressure Scale", selection: $bindableEnv.unitPreferences.pressureScale) {
@@ -39,7 +39,7 @@ public struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
-                Section(isRU ? "Атмосферное давление (AtmosphericReference)" : "Atmospheric Reference") {
+                Section(isRU ? "Атмосферное давление" : "Atmospheric Reference") {
                     LabeledContent(
                         isRU ? "Активное P_атм" : "Active P_atm",
                         value: String(format: "%.5f bar(a)", env.unitPreferences.atmosphericReference.pressure.value(in: .bar))
