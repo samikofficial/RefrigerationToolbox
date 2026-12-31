@@ -191,6 +191,16 @@ public struct ModuleInputViews: View {
                         typicalRange: "1.0 – 1.2 (макс. 1.5)"
                     )
                 }
+                Toggle(isRU ? "Поэлементный расчёт ограждений (стены / кровля / пол)" : "Per-surface envelope (walls / roof / floor)", isOn: $vm.m02UseCustomSurfaces)
+                if vm.m02UseCustomSurfaces {
+                    NumericQuantityField(label: isRU ? "Т кровли (наружн.)" : "Roof Outside T", unit: "°C", text: $vm.m02RoofAmbientTempCText)
+                    NumericQuantityField(label: isRU ? "U кровли" : "Roof U-Value", unit: "Вт/(м²·К)", text: $vm.m02RoofUValueText)
+                    NumericQuantityField(label: isRU ? "Коэфф. солнца ξ (кровля)" : "Roof Solar ξ", unit: "", text: $vm.m02RoofSolarXiText)
+                    NumericQuantityField(label: isRU ? "Площадь южной стены" : "South Wall Area", unit: "м²", text: $vm.m02SouthWallAreaM2Text)
+                    NumericQuantityField(label: isRU ? "Т южной стены" : "South Wall T", unit: "°C", text: $vm.m02SouthWallTempCText)
+                    NumericQuantityField(label: isRU ? "Коэфф. солнца ξ (юг)" : "South Wall Solar ξ", unit: "", text: $vm.m02SouthWallSolarXiText)
+                    NumericQuantityField(label: isRU ? "U пола" : "Floor U-Value", unit: "Вт/(м²·К)", text: $vm.m02FloorUValueText)
+                }
             }
         }
         Section(isRU ? "Продукт и эксплуатация" : "Product & Operations") {

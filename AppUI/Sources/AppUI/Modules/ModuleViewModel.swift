@@ -123,6 +123,14 @@ public final class ModuleWorkspaceViewModel {
     public var insulationThicknessMMText: String = "100.0"
     public var insulationConductivityText: String = ""
     public var m02SolarFactorText: String = "1.0"
+    public var m02UseCustomSurfaces: Bool = false
+    public var m02RoofAmbientTempCText: String = "35.0"
+    public var m02RoofSolarXiText: String = "1.20"
+    public var m02RoofUValueText: String = "0.22"
+    public var m02SouthWallAreaM2Text: String = "18.0"
+    public var m02SouthWallTempCText: String = "32.0"
+    public var m02SouthWallSolarXiText: String = "1.15"
+    public var m02FloorUValueText: String = "0.25"
     public var m02UseDoorInfiltration: Bool = false
     public var m02DoorHeightMText: String = "2.2"
     public var m02DoorWidthMText: String = "1.2"
@@ -318,6 +326,14 @@ public final class ModuleWorkspaceViewModel {
         let insulationThicknessMMText: String
         let insulationConductivityText: String
         let m02SolarFactorText: String
+        let m02UseCustomSurfaces: Bool
+        let m02RoofAmbientTempCText: String
+        let m02RoofSolarXiText: String
+        let m02RoofUValueText: String
+        let m02SouthWallAreaM2Text: String
+        let m02SouthWallTempCText: String
+        let m02SouthWallSolarXiText: String
+        let m02FloorUValueText: String
         let m02UseDoorInfiltration: Bool
         let m02DoorHeightMText: String
         let m02DoorWidthMText: String
@@ -436,6 +452,14 @@ public final class ModuleWorkspaceViewModel {
             insulationThicknessMMText: insulationThicknessMMText,
             insulationConductivityText: insulationConductivityText,
             m02SolarFactorText: m02SolarFactorText,
+            m02UseCustomSurfaces: m02UseCustomSurfaces,
+            m02RoofAmbientTempCText: m02RoofAmbientTempCText,
+            m02RoofSolarXiText: m02RoofSolarXiText,
+            m02RoofUValueText: m02RoofUValueText,
+            m02SouthWallAreaM2Text: m02SouthWallAreaM2Text,
+            m02SouthWallTempCText: m02SouthWallTempCText,
+            m02SouthWallSolarXiText: m02SouthWallSolarXiText,
+            m02FloorUValueText: m02FloorUValueText,
             m02UseDoorInfiltration: m02UseDoorInfiltration,
             m02DoorHeightMText: m02DoorHeightMText,
             m02DoorWidthMText: m02DoorWidthMText,
@@ -609,6 +633,39 @@ public final class ModuleWorkspaceViewModel {
             let solarFactor: DimensionlessRatio? = mode == .detailed
                 ? try DimensionlessRatio(rawRatio: try requireDouble(snapshot.m02SolarFactorText, name: "m02SolarFactorText"))
                 : nil
+            let customSurfaces: [M02EnvelopeSurfaceSpec]?
+            if mode == .detailed && snapshot.m02UseCustomSurfaces {
+                let lM = length.value(in: .meter)
+                let wM = width.value(in: .meter)
+                let hM = height.value(in: .meter)
+                let floorAreaM2 = lM * wM
+                let totalWallsM2 = 2.0 * (lM + wM) * hM
+                let rawSouthM2 = try requireDouble(snapshot.m02SouthWallAreaM2Text, name: "m02SouthWallAreaM2Text")
+                let southM2 = min(max(rawSouthM2, 0.0), totalWallsM2)
+                let otherWallsM2 = max(0.1, totalWallsM2 - southM2)
+                let lamVal = lambda?.value(in: .wPerMK) ?? 0.022
+                let wallUVal = 1.0 / (insul.value(in: .meter) / lamVal + 0.17)
+                let wallU = try HeatTransferCoeff.wPerM2K(wallUVal)
+                let roofU = try HeatTransferCoeff.wPerM2K(try requireDouble(snapshot.m02RoofUValueText, name: "m02RoofUValueText"))
+                let floorU = try HeatTransferCoeff.wPerM2K(try requireDouble(snapshot.m02FloorUValueText, name: "m02FloorUValueText"))
+                let roofTemp = try Temperature.celsius(try requireDouble(snapshot.m02RoofAmbientTempCText, name: "m02RoofAmbientTempCText"))
+                let southTemp = try Temperature.celsius(try requireDouble(snapshot.m02SouthWallTempCText, name: "m02SouthWallTempCText"))
+                let roofXi = try DimensionlessRatio(rawRatio: try requireDouble(snapshot.m02RoofSolarXiText, name: "m02RoofSolarXiText"))
+                let southXi = try DimensionlessRatio(rawRatio: try requireDouble(snapshot.m02SouthWallSolarXiText, name: "m02SouthWallSolarXiText"))
+                let unityXi = try DimensionlessRatio(rawRatio: 1.0)
+                let floorTemp = try Temperature.celsius(10.0)
+                var list: [M02EnvelopeSurfaceSpec] = [
+                    M02EnvelopeSurfaceSpec(label: "Кровля", area: try Area.squareMeter(floorAreaM2), uValue: roofU, outsideTemp: roofTemp, solarFactor: roofXi),
+                    M02EnvelopeSurfaceSpec(label: "Пол", area: try Area.squareMeter(floorAreaM2), uValue: floorU, outsideTemp: floorTemp, solarFactor: unityXi)
+                ]
+                if southM2 > 0.0 {
+                    list.append(M02EnvelopeSurfaceSpec(label: "Южная стена", area: try Area.squareMeter(southM2), uValue: wallU, outsideTemp: southTemp, solarFactor: southXi))
+                }
+                list.append(M02EnvelopeSurfaceSpec(label: "Остальные стены", area: try Area.squareMeter(otherWallsM2), uValue: wallU, outsideTemp: tAmbient, solarFactor: unityXi))
+                customSurfaces = list
+            } else {
+                customSurfaces = nil
+            }
             let doorSpec: M02DoorInfiltrationSpec? = (mode == .detailed && snapshot.m02UseDoorInfiltration)
                 ? M02DoorInfiltrationSpec(
                     doorHeight: try Length.meter(try requireDouble(snapshot.m02DoorHeightMText, name: "m02DoorHeightMText")),
@@ -649,6 +706,7 @@ public final class ModuleWorkspaceViewModel {
                 insulationThickness: insul,
                 insulationThermalConductivity: lambda,
                 solarRadiationFactor: solarFactor,
+                envelopeSurfaces: customSurfaces,
                 productDailyTurnover: turnover,
                 storedProductMass: stored,
                 productIncomingTemp: tIn,

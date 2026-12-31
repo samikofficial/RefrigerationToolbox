@@ -641,4 +641,89 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         XCTAssertEqual(resBadCurtain.status, .blocked)
         XCTAssertTrue(resBadCurtain.blockers.contains(where: { $0.code == "M02_INVALID_CURTAIN_EFFECTIVENESS" }))
     }
+
+    func testM02CustomEnvelopeSurfacesBreakdown() throws {
+        let beef = try makeBeef()
+        func makeInput(surfaces: [M02EnvelopeSurfaceSpec]?) throws -> M02ColdRoomInput {
+            M02ColdRoomInput(
+                mode: .detailed,
+                length: try .meter(10.0),
+                width: try .meter(6.0),
+                height: try .meter(4.0),
+                chamberAirTemp: try .celsius(0.0),
+                chamberRelativeHumidity: try .init(percent: 85.0),
+                ambientTemp: try .celsius(30.0),
+                ambientRelativeHumidity: try .init(percent: 60.0),
+                floorAmbientTemp: try .celsius(10.0),
+                insulatedFloor: true,
+                insulationThickness: try .millimeter(100.0),
+                insulationThermalConductivity: try .init(value: 0.022, unit: .wPerMK),
+                surfaceFilmResistanceCoeff: try .wPerM2K(1.0 / 0.17),
+                envelopeSurfaces: surfaces,
+                productDailyTurnover: try .kg(2000.0),
+                storedProductMass: try .kg(10000.0),
+                productIncomingTemp: try .celsius(15.0),
+                productTargetTemp: try .celsius(0.0),
+                productCoolingTime: try .hours(24.0),
+                productSpec: beef,
+                airChangesPerDay: try .perDay(5.0),
+                lightingPower: try .kW(0.4),
+                lightingHoursPerDay: try .hours(2.0),
+                evaporatorFanPower: try .kW(1.2),
+                compressorRuntimeHoursPerDay: try .hours(18.0),
+                safetyFactor: try .init(percent: 10.0)
+            )
+        }
+
+        // Golden test: 6-surface cold warehouse (walls + roof + floor)
+        let surfaces: [M02EnvelopeSurfaceSpec] = [
+            M02EnvelopeSurfaceSpec(label: "Южная стена", area: try .squareMeter(40.0), uValue: try .wPerM2K(0.21), outsideTemp: try .celsius(35.0), solarFactor: try .init(rawRatio: 1.20)),
+            M02EnvelopeSurfaceSpec(label: "Восточная стена", area: try .squareMeter(24.0), uValue: try .wPerM2K(0.21), outsideTemp: try .celsius(30.0), solarFactor: try .init(rawRatio: 1.10)),
+            M02EnvelopeSurfaceSpec(label: "Западная стена", area: try .squareMeter(24.0), uValue: try .wPerM2K(0.21), outsideTemp: try .celsius(30.0), solarFactor: try .init(rawRatio: 1.10)),
+            M02EnvelopeSurfaceSpec(label: "Северная стена", area: try .squareMeter(40.0), uValue: try .wPerM2K(0.21), outsideTemp: try .celsius(25.0), solarFactor: try .init(rawRatio: 1.00)),
+            M02EnvelopeSurfaceSpec(label: "Кровля", area: try .squareMeter(60.0), uValue: try .wPerM2K(0.18), outsideTemp: try .celsius(38.0), solarFactor: try .init(rawRatio: 1.25)),
+            M02EnvelopeSurfaceSpec(label: "Пол", area: try .squareMeter(60.0), uValue: try .wPerM2K(0.25), outsideTemp: try .celsius(10.0), solarFactor: try .init(rawRatio: 1.00))
+        ]
+        let expectedArea = 248.0
+        let expectedU = (40.0 * 0.21 + 24.0 * 0.21 + 24.0 * 0.21 + 40.0 * 0.21 + 60.0 * 0.18 + 60.0 * 0.25) / expectedArea
+        let expectedQ1W =
+            0.21 * 40.0 * 35.0 * 1.20 +
+            0.21 * 24.0 * 30.0 * 1.10 +
+            0.21 * 24.0 * 30.0 * 1.10 +
+            0.21 * 40.0 * 25.0 * 1.00 +
+            0.18 * 60.0 * 38.0 * 1.25 +
+            0.25 * 60.0 * 10.0 * 1.00
+
+        let res = M02ColdRoomLoadCalculator.calculate(input: try makeInput(surfaces: surfaces))
+        XCTAssertTrue(res.isValid, "Custom surfaces calculation failed: \(res.blockers)")
+        let output = try XCTUnwrap(res.output)
+        XCTAssertEqual(output.envelopeArea.value(in: .squareMeter), expectedArea, accuracy: 1e-6)
+        XCTAssertEqual(output.wallUValue.value(in: .wPerM2K), expectedU, accuracy: 1e-6)
+        XCTAssertEqual(output.q1Transmission.value(in: .kilowatt), expectedQ1W / 1000.0, accuracy: 1e-3)
+        XCTAssertTrue(res.trace.steps.contains(where: { $0.id == "m02-q1-custom-surfaces" }))
+        XCTAssertTrue(res.trace.sources.contains(where: { $0.sourceId == "sp-109-ashrae-envelope-surfaces" }))
+
+        // Boundary 1: empty array blocks
+        let resEmpty = M02ColdRoomLoadCalculator.calculate(input: try makeInput(surfaces: []))
+        XCTAssertEqual(resEmpty.status, .blocked)
+        XCTAssertTrue(resEmpty.blockers.contains(where: { $0.code == "M02_EMPTY_ENVELOPE_SURFACES" }))
+
+        // Boundary 2: solarFactor > 1.5 blocks
+        let badSolar = [M02EnvelopeSurfaceSpec(label: "Кровля", area: try .squareMeter(60.0), uValue: try .wPerM2K(0.18), outsideTemp: try .celsius(38.0), solarFactor: try .init(rawRatio: 1.6))]
+        let resBadSolar = M02ColdRoomLoadCalculator.calculate(input: try makeInput(surfaces: badSolar))
+        XCTAssertEqual(resBadSolar.status, .blocked)
+        XCTAssertTrue(resBadSolar.blockers.contains(where: { $0.code == "M02_INVALID_SOLAR_FACTOR" }))
+
+        // Boundary 3: U-value == 0 blocks
+        let badU = [M02EnvelopeSurfaceSpec(label: "Стена", area: try .squareMeter(20.0), uValue: try .wPerM2K(0.0), outsideTemp: try .celsius(30.0), solarFactor: try .init(rawRatio: 1.0))]
+        let resBadU = M02ColdRoomLoadCalculator.calculate(input: try makeInput(surfaces: badU))
+        XCTAssertEqual(resBadU.status, .blocked)
+        XCTAssertTrue(resBadU.blockers.contains(where: { $0.code == "M02_INVALID_SURFACE_U" }))
+
+        // Boundary 4: area == 0 blocks
+        let badArea = [M02EnvelopeSurfaceSpec(label: "Пол", area: try .squareMeter(0.0), uValue: try .wPerM2K(0.25), outsideTemp: try .celsius(10.0), solarFactor: try .init(rawRatio: 1.0))]
+        let resBadArea = M02ColdRoomLoadCalculator.calculate(input: try makeInput(surfaces: badArea))
+        XCTAssertEqual(resBadArea.status, .blocked)
+        XCTAssertTrue(resBadArea.blockers.contains(where: { $0.code == "M02_INVALID_SURFACE_AREA" }))
+    }
 }

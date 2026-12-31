@@ -93,6 +93,9 @@ final class VisualSnapshotTests: XCTestCase {
         try capture(TenModulesDashboardView(), name: "13_dark_dashboard.png", env: env, colorScheme: .dark)
         try capture(CompressorQuickSelectorView(autoEvaluate: true), name: "14_dark_compressor_selector.png", env: env, wrapInNavigationStack: true, colorScheme: .dark)
         try capture(EngineeringDiagnosticsHubView(), name: "15_dark_diagnostics_hub.png", env: env, wrapInNavigationStack: true, colorScheme: .dark)
+        try capture(ModuleWorkspaceView(section: .coldRoomLoad), name: "16_dark_module_cold_room.png", env: env, wrapInNavigationStack: true, colorScheme: .dark)
+        try capture(PTTableView(), name: "17_dark_pt_table.png", env: env, wrapInNavigationStack: true, colorScheme: .dark)
+        try capture(ProjectWorkspaceView(), name: "18_dark_project_workspace.png", env: env, colorScheme: .dark)
     }
 }
 #endif

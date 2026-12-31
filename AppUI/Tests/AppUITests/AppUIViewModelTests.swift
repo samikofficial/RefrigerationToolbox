@@ -380,5 +380,44 @@ final class AppUIViewModelTests: XCTestCase {
         XCTAssertFalse(html.contains("<script>"), "HTMLReportExporter must escape raw <script> tags")
         XCTAssertTrue(html.contains("&lt;script&gt;"), "HTMLReportExporter must HTML-escape script tags")
     }
+
+    func testM02CustomSurfacesDetailedMode() async throws {
+        let env = AppEnvironment()
+        XCTAssertEqual(env.dataLoadErrors, [])
+
+        let vm = ModuleWorkspaceViewModel(activeModule: .m02)
+        vm.mode = .detailed
+        vm.insulationConductivityText = "0.022"
+        vm.m02UseCustomSurfaces = true
+        vm.m02RoofAmbientTempCText = "35.0"
+        vm.m02RoofSolarXiText = "1.20"
+        vm.m02RoofUValueText = "0.22"
+        vm.m02SouthWallAreaM2Text = "18.0"
+        vm.m02SouthWallTempCText = "32.0"
+        vm.m02SouthWallSolarXiText = "1.15"
+        vm.m02FloorUValueText = "0.25"
+        vm.runCalculation(env: env)
+        try await Task.sleep(for: .milliseconds(200))
+
+        guard case .m02(let baselineResult) = vm.latestResult else {
+            XCTFail("Expected M02 result for baseline custom surfaces")
+            return
+        }
+        XCTAssertTrue(baselineResult.isValid, "Unexpected blockers: \(baselineResult.blockers)")
+        let q1Base = try XCTUnwrap(baselineResult.output?.q1Transmission.value(in: .watt))
+
+        vm.m02RoofAmbientTempCText = "45.0"
+        vm.m02SouthWallTempCText = "42.0"
+        vm.runCalculation(env: env)
+        try await Task.sleep(for: .milliseconds(200))
+
+        guard case .m02(let hotResult) = vm.latestResult else {
+            XCTFail("Expected M02 result for hot custom surfaces")
+            return
+        }
+        XCTAssertTrue(hotResult.isValid, "Unexpected blockers: \(hotResult.blockers)")
+        let q1Hot = try XCTUnwrap(hotResult.output?.q1Transmission.value(in: .watt))
+        XCTAssertGreaterThan(q1Hot, q1Base, "Higher roof and south wall temps must increase Q1")
+    }
 }
 #endif

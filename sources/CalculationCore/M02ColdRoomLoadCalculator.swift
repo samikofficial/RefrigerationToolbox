@@ -53,6 +53,30 @@ public struct M02DoorInfiltrationSpec: Sendable, Hashable, Codable {
     }
 }
 
+/// Explicitly typed envelope surface for per-element Q1 transmission heat load
+/// (SP 109.13330 / ASHRAE Handbook — Refrigeration Ch. 24: walls, roof, floor).
+public struct M02EnvelopeSurfaceSpec: Sendable, Hashable, Codable {
+    public let label: String
+    public let area: Area
+    public let uValue: HeatTransferCoeff
+    public let outsideTemp: Temperature
+    public let solarFactor: DimensionlessRatio
+
+    public init(
+        label: String,
+        area: Area,
+        uValue: HeatTransferCoeff,
+        outsideTemp: Temperature,
+        solarFactor: DimensionlessRatio
+    ) {
+        self.label = label
+        self.area = area
+        self.uValue = uValue
+        self.outsideTemp = outsideTemp
+        self.solarFactor = solarFactor
+    }
+}
+
 /// Strictly typed inputs for `M02` Cold Room Heat Load (RF profile: SP 109.13330 / SP 131.13330).
 public struct M02ColdRoomInput: Sendable, Hashable, Codable {
     public let mode: CalculationMode
@@ -69,6 +93,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
     public let insulationThermalConductivity: ThermalConductivity?
     public let surfaceFilmResistanceCoeff: HeatTransferCoeff?
     public let solarRadiationFactor: DimensionlessRatio?
+    public let envelopeSurfaces: [M02EnvelopeSurfaceSpec]?
 
     public let productDailyTurnover: Mass
     public let storedProductMass: Mass
@@ -112,6 +137,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
         insulationThermalConductivity: ThermalConductivity? = nil,
         surfaceFilmResistanceCoeff: HeatTransferCoeff? = nil,
         solarRadiationFactor: DimensionlessRatio? = nil,
+        envelopeSurfaces: [M02EnvelopeSurfaceSpec]? = nil,
         productDailyTurnover: Mass,
         storedProductMass: Mass,
         productIncomingTemp: Temperature,
@@ -149,6 +175,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
         self.insulationThermalConductivity = insulationThermalConductivity
         self.surfaceFilmResistanceCoeff = surfaceFilmResistanceCoeff
         self.solarRadiationFactor = solarRadiationFactor
+        self.envelopeSurfaces = envelopeSurfaces
         self.productDailyTurnover = productDailyTurnover
         self.storedProductMass = storedProductMass
         self.productIncomingTemp = productIncomingTemp
@@ -507,50 +534,112 @@ public enum M02ColdRoomLoadCalculator {
                 }
             }
 
+            if let surfaces = input.envelopeSurfaces {
+                if surfaces.isEmpty {
+                    trace.addBlocker(
+                        code: "M02_EMPTY_ENVELOPE_SURFACES",
+                        message: "envelopeSurfaces cannot be empty when specified.",
+                        parameter: "envelopeSurfaces"
+                    )
+                } else {
+                    for s in surfaces {
+                        if !(s.area.value(in: .squareMeter).isFinite && s.area.value(in: .squareMeter) > 0.0) {
+                            trace.addBlocker(
+                                code: "M02_INVALID_SURFACE_AREA",
+                                message: "Surface '\(s.label)' area must be > 0 m².",
+                                parameter: "envelopeSurfaces"
+                            )
+                        }
+                        if !(s.uValue.value(in: .wPerM2K).isFinite && s.uValue.value(in: .wPerM2K) > 0.0) {
+                            trace.addBlocker(
+                                code: "M02_INVALID_SURFACE_U",
+                                message: "Surface '\(s.label)' U-value must be > 0 W/(m²·K).",
+                                parameter: "envelopeSurfaces"
+                            )
+                        }
+                        let sXi = s.solarFactor.rawRatio
+                        if !(sXi.isFinite && sXi >= 1.0 && sXi <= 1.5) {
+                            trace.addBlocker(
+                                code: "M02_INVALID_SOLAR_FACTOR",
+                                message: "Surface '\(s.label)' solarFactor ξ must be in 1.0...1.5.",
+                                parameter: "envelopeSurfaces"
+                            )
+                        }
+                    }
+                }
+            }
+
             if !trace.blockers.isEmpty {
                 return trace.build(output: nil)
             }
 
             // 3. Geometry & Q1 Transmission
             let floorAreaVal = lM * wM
-            let wallAndCeilingAreaVal = 2.0 * (lM + wM) * hM + floorAreaVal
-            let totalEnvAreaVal = wallAndCeilingAreaVal + floorAreaVal
             let floorArea = try Area.squareMeter(floorAreaVal)
-            let envelopeArea = try Area.squareMeter(totalEnvAreaVal)
             let chamberVolume = try Volume.cubicMeter(volM3)
 
-            let uWallVal = 1.0 / (input.insulationThickness.value(in: .meter) / resolvedLambda.value(in: .wPerMK) + rSurface)
-            let wallU = try HeatTransferCoeff.wPerM2K(uWallVal)
+            let totalEnvAreaVal: Double
+            let uWallVal: Double
+            let q1RawW: Double
 
-            let solarXi = input.solarRadiationFactor?.rawRatio ?? 1.0
-            let q1WallsCeilingW = uWallVal * wallAndCeilingAreaVal * (input.ambientTemp - input.chamberAirTemp).value(in: .kelvinDelta) * solarXi
-            if input.solarRadiationFactor != nil {
+            if let surfaces = input.envelopeSurfaces {
+                totalEnvAreaVal = surfaces.reduce(0.0) { $0 + $1.area.value(in: .squareMeter) }
+                let weightedUSum = surfaces.reduce(0.0) { $0 + $1.uValue.value(in: .wPerM2K) * $1.area.value(in: .squareMeter) }
+                uWallVal = weightedUSum / totalEnvAreaVal
+                q1RawW = surfaces.reduce(0.0) { acc, s in
+                    acc + s.uValue.value(in: .wPerM2K)
+                        * s.area.value(in: .squareMeter)
+                        * (s.outsideTemp - input.chamberAirTemp).value(in: .kelvinDelta)
+                        * s.solarFactor.rawRatio
+                }
                 trace.addSource(SourceCitation(
-                    sourceId: "sp-109-kurylev-solar-xi",
-                    documentCode: "SP 109.13330 / Kurylev solar factor ξ"
+                    sourceId: "sp-109-ashrae-envelope-surfaces",
+                    documentCode: "СП 109.13330 / ASHRAE Ch. 24 (поэлементный расчёт ограждений Q1)"
                 ))
                 trace.addStep(
-                    id: "m02-q1-solar-factor",
-                    description: "Applied solar radiation factor ξ to walls and ceiling transmission load",
-                    equation: "Q1_wc = U * A_wc * (T_amb - T_room) * ξ",
-                    result: String(format: "ξ=%.2f, Q1_wc=%.1f W", solarXi, q1WallsCeilingW),
-                    sourceRef: "sp-109-kurylev-solar-xi"
+                    id: "m02-q1-custom-surfaces",
+                    description: "Computed per-surface Q1 transmission across walls, roof, and floor",
+                    equation: "Q1 = Σ (U_i · A_i · (T_out,i − T_room) · ξ_i)",
+                    result: String(format: "n=%d, A=%.1f m², U_avg=%.3f W/(m²·K), Q1_raw=%.1f W", surfaces.count, totalEnvAreaVal, uWallVal, q1RawW),
+                    sourceRef: "sp-109-ashrae-envelope-surfaces"
                 )
-            }
-            let q1FloorW: Double
-            if input.insulatedFloor {
-                q1FloorW = uWallVal * floorAreaVal * (resolvedFloorTemp - input.chamberAirTemp).value(in: .kelvinDelta)
             } else {
-                // Uninsulated floor uses floor surface heat transfer without panel thickness credit.
-                let uUninsulatedFloor = 1.0 / max(rSurface, 0.17)
-                q1FloorW = uUninsulatedFloor * floorAreaVal * (resolvedFloorTemp - input.chamberAirTemp).value(in: .kelvinDelta)
-                trace.addWarning(
-                    code: "M02_UNINSULATED_FLOOR",
-                    message: "Uninsulated floor increases transmission load and ground freezing risk."
-                )
+                let wallAndCeilingAreaVal = 2.0 * (lM + wM) * hM + floorAreaVal
+                totalEnvAreaVal = wallAndCeilingAreaVal + floorAreaVal
+                uWallVal = 1.0 / (input.insulationThickness.value(in: .meter) / resolvedLambda.value(in: .wPerMK) + rSurface)
+
+                let solarXi = input.solarRadiationFactor?.rawRatio ?? 1.0
+                let q1WallsCeilingW = uWallVal * wallAndCeilingAreaVal * (input.ambientTemp - input.chamberAirTemp).value(in: .kelvinDelta) * solarXi
+                if input.solarRadiationFactor != nil {
+                    trace.addSource(SourceCitation(
+                        sourceId: "sp-109-kurylev-solar-xi",
+                        documentCode: "SP 109.13330 / Kurylev solar factor ξ"
+                    ))
+                    trace.addStep(
+                        id: "m02-q1-solar-factor",
+                        description: "Applied solar radiation factor ξ to walls and ceiling transmission load",
+                        equation: "Q1_wc = U * A_wc * (T_amb - T_room) * ξ",
+                        result: String(format: "ξ=%.2f, Q1_wc=%.1f W", solarXi, q1WallsCeilingW),
+                        sourceRef: "sp-109-kurylev-solar-xi"
+                    )
+                }
+                let q1FloorW: Double
+                if input.insulatedFloor {
+                    q1FloorW = uWallVal * floorAreaVal * (resolvedFloorTemp - input.chamberAirTemp).value(in: .kelvinDelta)
+                } else {
+                    // Uninsulated floor uses floor surface heat transfer without panel thickness credit.
+                    let uUninsulatedFloor = 1.0 / max(rSurface, 0.17)
+                    q1FloorW = uUninsulatedFloor * floorAreaVal * (resolvedFloorTemp - input.chamberAirTemp).value(in: .kelvinDelta)
+                    trace.addWarning(
+                        code: "M02_UNINSULATED_FLOOR",
+                        message: "Uninsulated floor increases transmission load and ground freezing risk."
+                    )
+                }
+                q1RawW = q1WallsCeilingW + q1FloorW
             }
 
-            let q1RawW = q1WallsCeilingW + q1FloorW
+            let envelopeArea = try Area.squareMeter(totalEnvAreaVal)
+            let wallU = try HeatTransferCoeff.wPerM2K(uWallVal)
             let q1Raw = try ThermalPower.watt(q1RawW)
             let q1DesignW: Double
             if input.ambientTemp <= input.chamberAirTemp || q1RawW < 0.0 {
