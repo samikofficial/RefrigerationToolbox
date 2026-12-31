@@ -562,8 +562,9 @@ public final class ModuleWorkspaceViewModel {
                 name: "Chilled Meat (GOST / ASHRAE)",
                 specificHeatAboveFreezing: try SpecificHeatCapacity(value: 3.18, unit: .kilojoulePerKgK),
                 specificHeatBelowFreezing: try SpecificHeatCapacity(value: 1.72, unit: .kilojoulePerKgK),
-                latentHeatOfFusion: try Enthalpy.kJPerKg(232.0),
                 freezingPoint: try Temperature.celsius(-1.7),
+                latentHeatOfFusion: try Enthalpy.kJPerKg(232.0),
+                respirationHeatPerTonne: nil,
                 sourceId: "gost-product-meat-v1"
             )
             let input = M02ColdRoomInput(

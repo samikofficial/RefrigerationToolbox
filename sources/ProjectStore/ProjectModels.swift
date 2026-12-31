@@ -409,6 +409,46 @@ public struct CalculationRunRecord: Sendable, Hashable, Codable {
     public let isCurrent: Bool
     public let isLegacyPayload: Bool
     public let lineage: [LineageEntry]
+
+    public init(
+        runId: String,
+        slotId: String?,
+        moduleId: ModuleID,
+        mode: CalculationMode,
+        status: CalculationStatus,
+        inputPayloadVersion: Int,
+        outputPayloadVersion: Int,
+        inputJSON: Data,
+        inputSHA256: String,
+        resultJSON: Data,
+        resultDigest: String,
+        resultDigestPolicy: String,
+        provenance: CalculationProvenance,
+        computedAt: String,
+        supersededByRunId: String?,
+        isCurrent: Bool,
+        isLegacyPayload: Bool,
+        lineage: [LineageEntry]
+    ) {
+        self.runId = runId
+        self.slotId = slotId
+        self.moduleId = moduleId
+        self.mode = mode
+        self.status = status
+        self.inputPayloadVersion = inputPayloadVersion
+        self.outputPayloadVersion = outputPayloadVersion
+        self.inputJSON = inputJSON
+        self.inputSHA256 = inputSHA256
+        self.resultJSON = resultJSON
+        self.resultDigest = resultDigest
+        self.resultDigestPolicy = resultDigestPolicy
+        self.provenance = provenance
+        self.computedAt = computedAt
+        self.supersededByRunId = supersededByRunId
+        self.isCurrent = isCurrent
+        self.isLegacyPayload = isLegacyPayload
+        self.lineage = lineage
+    }
 }
 
 public struct CalculationRunSummary: Sendable, Hashable, Codable {
@@ -419,6 +459,24 @@ public struct CalculationRunSummary: Sendable, Hashable, Codable {
     public let resultDigest: String
     public let computedAt: String
     public let isCurrent: Bool
+
+    public init(
+        runId: String,
+        moduleId: ModuleID,
+        mode: CalculationMode,
+        status: CalculationStatus,
+        resultDigest: String,
+        computedAt: String,
+        isCurrent: Bool
+    ) {
+        self.runId = runId
+        self.moduleId = moduleId
+        self.mode = mode
+        self.status = status
+        self.resultDigest = resultDigest
+        self.computedAt = computedAt
+        self.isCurrent = isCurrent
+    }
 }
 
 // MARK: - Computed Staleness
@@ -558,6 +616,26 @@ public struct ReportExportRecord: Sendable, Hashable, Codable {
     public let documentSHA256: String
     public let runIds: [String]
     public let createdAt: String
+
+    public init(
+        exportId: String,
+        projectId: String?,
+        reportKind: ReportKind,
+        format: ReportExportFormat,
+        language: String,
+        documentSHA256: String,
+        runIds: [String],
+        createdAt: String
+    ) {
+        self.exportId = exportId
+        self.projectId = projectId
+        self.reportKind = reportKind
+        self.format = format
+        self.language = language
+        self.documentSHA256 = documentSHA256
+        self.runIds = runIds
+        self.createdAt = createdAt
+    }
 }
 
 public enum UserEquipmentKind: String, Sendable, Hashable, Codable, CaseIterable {
