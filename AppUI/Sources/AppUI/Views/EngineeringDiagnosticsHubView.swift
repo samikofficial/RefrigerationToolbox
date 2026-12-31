@@ -184,6 +184,39 @@ public struct EngineeringDiagnosticsHubView: View {
             systemImage: "cylinder.split.1x2",
             summaryRU: "Покомпонентный баланс массы хладагента (ресивер, конденсатор, испаритель) с явным коэффициентом заполнения.",
             summaryEN: "Component-level refrigerant charge balance (receiver, condenser, evaporator) using explicit fill fractions."
+        ),
+        DiagnosticToolItem(
+            id: "pump-hydraulic-power",
+            titleRU: "Мощность насоса контура",
+            titleEN: "Pump Hydraulic Power",
+            estimatorType: "PumpHydraulicPowerEstimator",
+            standardRef: "ISO 9906 • ASHRAE",
+            verificationLevel: .candidate,
+            systemImage: "drop.circle",
+            summaryRU: "Гидравлическая, на валу и электрическая мощность насоса гликолевого/водяного контура.",
+            summaryEN: "Hydraulic, shaft, and electrical power sizing for secondary-loop glycol/water pumps."
+        ),
+        DiagnosticToolItem(
+            id: "subcooler-effectiveness",
+            titleRU: "Эффективность переохладителя",
+            titleEN: "Subcooler / SLHX Effectiveness",
+            estimatorType: "SubcoolerEffectivenessEstimator",
+            standardRef: "ASHRAE SLHX",
+            verificationLevel: .candidate,
+            systemImage: "thermometer.snowflake",
+            summaryRU: "Эффективность ε, теплосъём и подход внешнего переохладителя / РТО (SLHX).",
+            summaryEN: "Effectiveness ε, subcooling duty, and cold-end approach of an external subcooler / SLHX."
+        ),
+        DiagnosticToolItem(
+            id: "expansion-vessel-sizing",
+            titleRU: "Расширительный бак контура",
+            titleEN: "Expansion Vessel Sizing",
+            estimatorType: "ThermalExpansionVolumeEstimator",
+            standardRef: "EN 12828 • DIN 4807",
+            verificationLevel: .candidate,
+            systemImage: "cylinder",
+            summaryRU: "Объём теплового расширения и минимальный объём мембранного бака закрытого контура.",
+            summaryEN: "Thermal expansion volume and minimum diaphragm vessel volume for closed-loop brine systems."
         )
     ]
 

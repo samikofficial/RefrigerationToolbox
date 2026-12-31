@@ -228,6 +228,54 @@ public enum DiagnosticsReportAdapters {
             rows.append(.init(key: "volumetric_flow", label: "Liquid Volumetric Flow", typedValue: .volumeFlow(out.volumetricFlow)))
             rows.append(.init(key: "kv", label: "Flow Coefficient Kv", typedValue: .flowCoefficient(try FlowCoefficient(value: out.kv.rawValue, unit: .kv))))
         }
+        return try makeSection(result, moduleId: .m05, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptPumpHydraulicPower(
+        _ result: CalculationResult<PumpHydraulicPowerOutput>,
+        sectionId: String = "sec-diag-pump-power",
+        title: String = "Diagnostics — Secondary-Loop Pump Power (ISO 9906)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "hydraulic_power", label: "Hydraulic Power", typedValue: .mechanicalPower(out.hydraulicPower)))
+            rows.append(.init(key: "shaft_power", label: "Shaft Power", typedValue: .mechanicalPower(out.shaftPower)))
+            rows.append(.init(key: "electrical_power", label: "Electrical Input Power", typedValue: .electricalPower(out.electricalPower)))
+            rows.append(.init(key: "overall_efficiency", label: "Overall Pump-Motor Efficiency", typedValue: .percentage(out.overallEfficiency)))
+        }
+        return try makeSection(result, moduleId: .m09, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptSubcoolerEffectiveness(
+        _ result: CalculationResult<SubcoolerEffectivenessOutput>,
+        sectionId: String = "sec-diag-subcooler",
+        title: String = "Diagnostics — Subcooler / SLHX Effectiveness",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "effectiveness", label: "Effectiveness ε", typedValue: .percentage(out.effectiveness)))
+            rows.append(.init(key: "subcooling_duty", label: "Subcooling Duty Q_sub", typedValue: .thermalPower(out.subcoolingDuty)))
+            rows.append(.init(key: "hot_temp_drop", label: "Liquid Temp Drop ΔT_h", typedValue: .temperatureDelta(out.hotTempDrop)))
+            rows.append(.init(key: "cold_end_approach", label: "Cold-End Approach", typedValue: .temperatureDelta(out.coldEndApproach)))
+        }
+        return try makeSection(result, moduleId: .m04, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    public static func adaptThermalExpansionVolume(
+        _ result: CalculationResult<ThermalExpansionOutput>,
+        sectionId: String = "sec-diag-expansion-vessel",
+        title: String = "Diagnostics — Closed-Loop Expansion Vessel (EN 12828 / DIN 4807)",
+        runId: String? = nil
+    ) throws -> ReportSourceSection {
+        var rows: [ReportValueRow] = []
+        if result.status != .blocked, let out = result.output {
+            rows.append(.init(key: "expansion_volume", label: "Expansion Volume V_exp", typedValue: .volume(out.expansionVolume)))
+            rows.append(.init(key: "relative_expansion", label: "Relative Expansion Fraction", typedValue: .ratio(out.relativeExpansionFraction)))
+            rows.append(.init(key: "acceptance_factor", label: "Acceptance Factor", typedValue: .ratio(out.acceptanceFactor)))
+            rows.append(.init(key: "min_vessel_volume", label: "Minimum Vessel Volume V_min", typedValue: .volume(out.minimumVesselVolume)))
+        }
         return try makeSection(result, moduleId: .m06, sectionId: sectionId, title: title, runId: runId, rows: rows)
     }
 

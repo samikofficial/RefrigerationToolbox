@@ -144,6 +144,29 @@ public struct DiagnosticToolDetailView: View {
     @State private var chgEvapFillText: String = "0.30"
     @State private var chgResult: CalculationResult<RefrigerantChargeEstimateOutput>?
 
+    // Pump Hydraulic Power Estimator inputs (ISO 9906)
+    @State private var pumpFlowM3HText: String = "12.0"
+    @State private var pumpDeltaPBarText: String = "2.5"
+    @State private var pumpEffPctText: String = "68.0"
+    @State private var pumpMotorEffPctText: String = "90.0"
+    @State private var pumpResult: CalculationResult<PumpHydraulicPowerOutput>?
+
+    // Subcooler / SLHX Effectiveness Estimator inputs (ASHRAE)
+    @State private var scHotInCText: String = "38.0"
+    @State private var scHotOutCText: String = "28.0"
+    @State private var scColdInCText: String = "10.0"
+    @State private var scMassFlowText: String = "0.12"
+    @State private var scCpText: String = "1.45"
+    @State private var scResult: CalculationResult<SubcoolerEffectivenessOutput>?
+
+    // Thermal Expansion Vessel Estimator inputs (EN 12828 / DIN 4807)
+    @State private var teSysVolLText: String = "500.0"
+    @State private var teRhoColdText: String = "1045.0"
+    @State private var teRhoHotText: String = "1015.0"
+    @State private var tePMinBarAText: String = "2.0"
+    @State private var tePMaxBarAText: String = "4.0"
+    @State private var teResult: CalculationResult<ThermalExpansionOutput>?
+
     @State private var inputError: String?
 
     public init(tool: EngineeringDiagnosticsHubView.DiagnosticToolItem) {
@@ -196,6 +219,12 @@ public struct DiagnosticToolDetailView: View {
                     coolingTowerSection(isRU: isRU, lang: lang)
                 case "refrigerant-charge":
                     refrigerantChargeSection(isRU: isRU, lang: lang)
+                case "pump-hydraulic-power":
+                    pumpHydraulicPowerSection(isRU: isRU, lang: lang)
+                case "subcooler-effectiveness":
+                    subcoolerSection(isRU: isRU, lang: lang)
+                case "expansion-vessel-sizing":
+                    expansionVesselSection(isRU: isRU, lang: lang)
                 default:
                     EngineeringBannerView(
                         status: .warning,
@@ -325,16 +354,7 @@ public struct DiagnosticToolDetailView: View {
                 .engineeringCard()
             }
 
-            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
-
-            if !res.trace.sources.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(res.trace.sources.indices, id: \.self) { idx in
-                        EngineeringSourceCitationRow(citation: res.trace.sources[idx])
-                    }
-                }
-                .engineeringCard()
-            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
         }
     }
 
@@ -417,16 +437,7 @@ public struct DiagnosticToolDetailView: View {
                 .engineeringCard()
             }
 
-            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
-
-            if !res.trace.sources.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(res.trace.sources.indices, id: \.self) { idx in
-                        EngineeringSourceCitationRow(citation: res.trace.sources[idx])
-                    }
-                }
-                .engineeringCard()
-            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
         }
     }
 
@@ -1471,7 +1482,7 @@ public struct DiagnosticToolDetailView: View {
                 }
                 .engineeringCard()
             }
-            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
         }
     }
 
@@ -1570,7 +1581,7 @@ public struct DiagnosticToolDetailView: View {
                 }
                 .engineeringCard()
             }
-            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
         }
     }
 
@@ -1666,7 +1677,7 @@ public struct DiagnosticToolDetailView: View {
                 }
                 .engineeringCard()
             }
-            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
         }
     }
 
@@ -1767,7 +1778,7 @@ public struct DiagnosticToolDetailView: View {
                 }
                 .engineeringCard()
             }
-            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
         }
     }
 
@@ -1887,7 +1898,7 @@ public struct DiagnosticToolDetailView: View {
                 }
                 .engineeringCard()
             }
-            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
         }
     }
 
@@ -1927,6 +1938,289 @@ public struct DiagnosticToolDetailView: View {
             chgResult = RefrigerantChargeEstimator().estimate(input: input)
         case .failure(let error):
             chgResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Pump Hydraulic Power (ISO 9906)
+
+    @ViewBuilder
+    private func pumpHydraulicPowerSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Объёмный расход" : "Volumetric Flow", unit: isRU ? "м³/ч" : "m³/h", text: $pumpFlowM3HText)
+            NumericQuantityField(label: isRU ? "Напор ΔP" : "Pressure Rise ΔP", unit: isRU ? "бар" : "bar", text: $pumpDeltaPBarText)
+            NumericQuantityField(label: isRU ? "КПД насоса" : "Pump Efficiency", unit: "%", text: $pumpEffPctText)
+            NumericQuantityField(label: isRU ? "КПД двигателя" : "Motor Efficiency", unit: "%", text: $pumpMotorEffPctText)
+
+            Button {
+                runPumpPower()
+            } label: {
+                Text(isRU ? "Рассчитать мощность насоса" : "Calculate Pump Power")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = pumpResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Электрическая мощность" : "Electrical Input Power",
+                    value: EngineeringFormatting.formatNumber(out.electricalPower.value(in: .kilowatt), decimals: 2, language: lang),
+                    unit: isRU ? "кВт (эл.)" : "kW (el)",
+                    status: res.status,
+                    subtitle: "ISO 9906",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Гидравлическая мощность" : "Hydraulic Power",
+                        value: EngineeringFormatting.formatNumber(out.hydraulicPower.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт (гидр.)" : "kW (hyd)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Мощность на валу" : "Shaft Power",
+                        value: EngineeringFormatting.formatNumber(out.shaftPower.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт (вал)" : "kW (mech)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Суммарный КПД" : "Overall Efficiency",
+                        value: EngineeringFormatting.formatNumber(out.overallEfficiency.percent, decimals: 1, language: lang),
+                        unit: "%"
+                    )
+                }
+                .engineeringCard()
+            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runPumpPower() {
+        inputError = nil
+        let built = Result<PumpHydraulicPowerInput, Error> {
+            let flow = try VolumeFlow(value: try parseFinite(pumpFlowM3HText, label: "Flow rate (m³/h)"), unit: .cubicMetersPerHour)
+            let dP = try PressureDelta(value: try parseFinite(pumpDeltaPBarText, label: "Pressure rise (bar)"), unit: .bar)
+            let etaP = try Percentage(percent: try parseFinite(pumpEffPctText, label: "Pump efficiency (%)"))
+            let etaM = try Percentage(percent: try parseFinite(pumpMotorEffPctText, label: "Motor efficiency (%)"))
+            return PumpHydraulicPowerInput(
+                mode: .detailed,
+                volumetricFlowRate: flow,
+                pressureRise: dP,
+                pumpEfficiency: etaP,
+                motorEfficiency: etaM
+            )
+        }
+        switch built {
+        case .success(let input):
+            pumpResult = PumpHydraulicPowerEstimator().estimate(input: input)
+        case .failure(let error):
+            pumpResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Subcooler / SLHX Effectiveness (ASHRAE)
+
+    @ViewBuilder
+    private func subcoolerSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Горячая жидкость, вход" : "Hot Liquid Inlet", unit: "°C", text: $scHotInCText)
+            NumericQuantityField(label: isRU ? "Горячая жидкость, выход" : "Hot Liquid Outlet", unit: "°C", text: $scHotOutCText)
+            NumericQuantityField(label: isRU ? "Холодный поток, вход" : "Cold Stream Inlet", unit: "°C", text: $scColdInCText)
+            NumericQuantityField(label: isRU ? "Массовый расход жидкости" : "Liquid Mass Flow", unit: isRU ? "кг/с" : "kg/s", text: $scMassFlowText)
+            NumericQuantityField(label: isRU ? "Теплоёмкость cp" : "Specific Heat cp", unit: isRU ? "кДж/(кг·К)" : "kJ/(kg·K)", text: $scCpText)
+
+            Button {
+                runSubcooler()
+            } label: {
+                Text(isRU ? "Рассчитать переохладитель" : "Calculate Subcooler")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = scResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Эффективность ε" : "Effectiveness ε",
+                    value: EngineeringFormatting.formatNumber(out.effectiveness.percent, decimals: 1, language: lang),
+                    unit: "%",
+                    status: res.status,
+                    subtitle: "ASHRAE SLHX",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Теплосъём переохлаждения" : "Subcooling Duty Q_sub",
+                        value: EngineeringFormatting.formatNumber(out.subcoolingDuty.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт (тепл.)" : "kW (th)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Снижение температуры жидкости" : "Liquid Temp Drop ΔT_h",
+                        value: EngineeringFormatting.formatNumber(out.hotTempDrop.value(in: .kelvinDelta), decimals: 1, language: lang),
+                        unit: isRU ? "К" : "ΔK"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Подход на холодном конце" : "Cold-End Approach",
+                        value: EngineeringFormatting.formatNumber(out.coldEndApproach.value(in: .kelvinDelta), decimals: 1, language: lang),
+                        unit: isRU ? "К" : "ΔK"
+                    )
+                }
+                .engineeringCard()
+            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runSubcooler() {
+        inputError = nil
+        let built = Result<SubcoolerEffectivenessInput, Error> {
+            let tHIn = try Temperature.celsius(try parseFinite(scHotInCText, label: "Hot liquid inlet (°C)"))
+            let tHOut = try Temperature.celsius(try parseFinite(scHotOutCText, label: "Hot liquid outlet (°C)"))
+            let tCIn = try Temperature.celsius(try parseFinite(scColdInCText, label: "Cold stream inlet (°C)"))
+            let mDot = try MassFlow.kgPerSecond(try parseFinite(scMassFlowText, label: "Mass flow (kg/s)"))
+            let cp = try SpecificHeatCapacity(value: try parseFinite(scCpText, label: "Specific heat (kJ/kg·K)"), unit: .kilojoulePerKgK)
+            return SubcoolerEffectivenessInput(
+                mode: .detailed,
+                hotLiquidInletTemp: tHIn,
+                hotLiquidOutletTemp: tHOut,
+                coldStreamInletTemp: tCIn,
+                hotLiquidMassFlow: mDot,
+                hotLiquidSpecificHeat: cp
+            )
+        }
+        switch built {
+        case .success(let input):
+            scResult = SubcoolerEffectivenessEstimator().estimate(input: input)
+        case .failure(let error):
+            scResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Thermal Expansion Vessel (EN 12828 / DIN 4807)
+
+    @ViewBuilder
+    private func expansionVesselSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Объём системы V_sys" : "System Volume V_sys", unit: isRU ? "л" : "L", text: $teSysVolLText)
+            NumericQuantityField(label: isRU ? "Плотность (холодная)" : "Density (Cold)", unit: isRU ? "кг/м³" : "kg/m³", text: $teRhoColdText)
+            NumericQuantityField(label: isRU ? "Плотность (горячая)" : "Density (Hot)", unit: isRU ? "кг/м³" : "kg/m³", text: $teRhoHotText)
+            NumericQuantityField(label: isRU ? "Мин. давление P_min" : "Min Pressure P_min", unit: isRU ? "бар (абс.)" : "bar(a)", text: $tePMinBarAText)
+            NumericQuantityField(label: isRU ? "Макс. давление P_max" : "Max Pressure P_max", unit: isRU ? "бар (абс.)" : "bar(a)", text: $tePMaxBarAText)
+
+            Button {
+                runExpansionVessel()
+            } label: {
+                Text(isRU ? "Рассчитать бак" : "Size Expansion Vessel")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = teResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Мин. объём бака V_min" : "Min. Vessel Volume V_min",
+                    value: EngineeringFormatting.formatNumber(out.minimumVesselVolume.value(in: .liter), decimals: 1, language: lang),
+                    unit: isRU ? "л" : "L",
+                    status: res.status,
+                    subtitle: "EN 12828 / DIN 4807",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Объём расширения V_exp" : "Expansion Volume V_exp",
+                        value: EngineeringFormatting.formatNumber(out.expansionVolume.value(in: .liter), decimals: 2, language: lang),
+                        unit: isRU ? "л" : "L"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Относит. расширение" : "Relative Expansion",
+                        value: EngineeringFormatting.formatNumber(out.relativeExpansionFraction.rawRatio, decimals: 4, language: lang)
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Коэфф. заполнения бака" : "Acceptance Factor",
+                        value: EngineeringFormatting.formatNumber(out.acceptanceFactor.rawRatio, decimals: 3, language: lang)
+                    )
+                }
+                .engineeringCard()
+            }
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runExpansionVessel() {
+        inputError = nil
+        let built = Result<ThermalExpansionInput, Error> {
+            let vSys = try Volume(value: try parseFinite(teSysVolLText, label: "System volume (L)"), unit: .liter)
+            let rhoCold = try Density(value: try parseFinite(teRhoColdText, label: "Cold density (kg/m³)"), unit: .kgPerCubicMeter)
+            let rhoHot = try Density(value: try parseFinite(teRhoHotText, label: "Hot density (kg/m³)"), unit: .kgPerCubicMeter)
+            let pMin = try AbsolutePressure.bar(try parseFinite(tePMinBarAText, label: "Min pressure (bar(a))"))
+            let pMax = try AbsolutePressure.bar(try parseFinite(tePMaxBarAText, label: "Max pressure (bar(a))"))
+            return ThermalExpansionInput(
+                mode: .detailed,
+                systemVolume: vSys,
+                densityAtColdTemp: rhoCold,
+                densityAtHotTemp: rhoHot,
+                minOperatingPressure: pMin,
+                maxOperatingPressure: pMax
+            )
+        }
+        switch built {
+        case .success(let input):
+            teResult = ThermalExpansionVolumeEstimator().estimate(input: input)
+        case .failure(let error):
+            teResult = nil
             inputError = error.localizedDescription
         }
     }

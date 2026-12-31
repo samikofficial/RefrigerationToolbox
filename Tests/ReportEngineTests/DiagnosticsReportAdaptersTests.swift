@@ -375,6 +375,7 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         )
         let sec = try DiagnosticsReportAdapters.adaptEvaporatorValveSizing(valid, runId: "r-txv")
         XCTAssertEqual(sec.status, .valid)
+        XCTAssertEqual(sec.moduleId, .m05)
         XCTAssertEqual(sec.typedResults.count, 3)
         XCTAssertTrue(sec.trace.sources.contains { $0.sourceId == "iec-60534-2-1-kv-liquid" })
 
@@ -391,5 +392,98 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         XCTAssertEqual(secBad.status, .blocked)
         XCTAssertTrue(secBad.typedResults.isEmpty)
         XCTAssertFalse(secBad.trace.blockers.isEmpty)
+    }
+
+    func testAdaptsPumpSubcoolerAndThermalExpansionAndBlocksWhenBlocked() throws {
+        let pump = PumpHydraulicPowerEstimator().estimate(
+            input: PumpHydraulicPowerInput(
+                mode: .detailed,
+                volumetricFlowRate: try VolumeFlow(value: 12.0, unit: .cubicMetersPerHour),
+                pressureRise: try PressureDelta(value: 2.5, unit: .bar),
+                pumpEfficiency: try Percentage(percent: 68.0),
+                motorEfficiency: try Percentage(percent: 90.0)
+            )
+        )
+        let secPump = try DiagnosticsReportAdapters.adaptPumpHydraulicPower(pump, runId: "r-pump")
+        XCTAssertEqual(secPump.status, .valid)
+        XCTAssertEqual(secPump.moduleId, .m09)
+        XCTAssertEqual(secPump.typedResults.count, 4)
+        XCTAssertTrue(secPump.trace.sources.contains { $0.sourceId == "iso-9906-pump-hydraulic-power" })
+
+        let badPump = PumpHydraulicPowerEstimator().estimate(
+            input: PumpHydraulicPowerInput(
+                mode: .detailed,
+                volumetricFlowRate: try VolumeFlow(value: 0.0, unit: .cubicMetersPerHour),
+                pressureRise: try PressureDelta(value: 2.5, unit: .bar),
+                pumpEfficiency: try Percentage(percent: 68.0),
+                motorEfficiency: try Percentage(percent: 90.0)
+            )
+        )
+        let secBadPump = try DiagnosticsReportAdapters.adaptPumpHydraulicPower(badPump, runId: "r-pump-bad")
+        XCTAssertEqual(secBadPump.status, .blocked)
+        XCTAssertTrue(secBadPump.typedResults.isEmpty)
+        XCTAssertFalse(secBadPump.trace.blockers.isEmpty)
+
+        let sc = SubcoolerEffectivenessEstimator().estimate(
+            input: SubcoolerEffectivenessInput(
+                mode: .detailed,
+                hotLiquidInletTemp: try Temperature.celsius(38.0),
+                hotLiquidOutletTemp: try Temperature.celsius(28.0),
+                coldStreamInletTemp: try Temperature.celsius(10.0),
+                hotLiquidMassFlow: try MassFlow(value: 0.12, unit: .kgPerSecond),
+                hotLiquidSpecificHeat: try SpecificHeatCapacity(value: 1.45, unit: .kilojoulePerKgK)
+            )
+        )
+        let secSC = try DiagnosticsReportAdapters.adaptSubcoolerEffectiveness(sc, runId: "r-sc")
+        XCTAssertEqual(secSC.status, .valid)
+        XCTAssertEqual(secSC.moduleId, .m04)
+        XCTAssertEqual(secSC.typedResults.count, 4)
+        XCTAssertTrue(secSC.trace.sources.contains { $0.sourceId == "ashrae-slhx-effectiveness" })
+
+        let badSC = SubcoolerEffectivenessEstimator().estimate(
+            input: SubcoolerEffectivenessInput(
+                mode: .detailed,
+                hotLiquidInletTemp: try Temperature.celsius(10.0),
+                hotLiquidOutletTemp: try Temperature.celsius(28.0),
+                coldStreamInletTemp: try Temperature.celsius(15.0),
+                hotLiquidMassFlow: try MassFlow(value: 0.12, unit: .kgPerSecond),
+                hotLiquidSpecificHeat: try SpecificHeatCapacity(value: 1.45, unit: .kilojoulePerKgK)
+            )
+        )
+        let secBadSC = try DiagnosticsReportAdapters.adaptSubcoolerEffectiveness(badSC, runId: "r-sc-bad")
+        XCTAssertEqual(secBadSC.status, .blocked)
+        XCTAssertTrue(secBadSC.typedResults.isEmpty)
+        XCTAssertFalse(secBadSC.trace.blockers.isEmpty)
+
+        let te = ThermalExpansionVolumeEstimator().estimate(
+            input: ThermalExpansionInput(
+                mode: .detailed,
+                systemVolume: try Volume(value: 500.0, unit: .liter),
+                densityAtColdTemp: try Density(value: 1045.0, unit: .kgPerCubicMeter),
+                densityAtHotTemp: try Density(value: 1015.0, unit: .kgPerCubicMeter),
+                minOperatingPressure: try AbsolutePressure(value: 2.0, unit: .bar),
+                maxOperatingPressure: try AbsolutePressure(value: 4.0, unit: .bar)
+            )
+        )
+        let secTE = try DiagnosticsReportAdapters.adaptThermalExpansionVolume(te, runId: "r-te")
+        XCTAssertEqual(secTE.status, .valid)
+        XCTAssertEqual(secTE.moduleId, .m06)
+        XCTAssertEqual(secTE.typedResults.count, 4)
+        XCTAssertTrue(secTE.trace.sources.contains { $0.sourceId == "en-12828-din-4807-expansion-vessel" })
+
+        let badTE = ThermalExpansionVolumeEstimator().estimate(
+            input: ThermalExpansionInput(
+                mode: .detailed,
+                systemVolume: try Volume(value: 500.0, unit: .liter),
+                densityAtColdTemp: try Density(value: 1000.0, unit: .kgPerCubicMeter),
+                densityAtHotTemp: try Density(value: 1020.0, unit: .kgPerCubicMeter),
+                minOperatingPressure: try AbsolutePressure(value: 2.0, unit: .bar),
+                maxOperatingPressure: try AbsolutePressure(value: 4.0, unit: .bar)
+            )
+        )
+        let secBadTE = try DiagnosticsReportAdapters.adaptThermalExpansionVolume(badTE, runId: "r-te-bad")
+        XCTAssertEqual(secBadTE.status, .blocked)
+        XCTAssertTrue(secBadTE.typedResults.isEmpty)
+        XCTAssertFalse(secBadTE.trace.blockers.isEmpty)
     }
 }
