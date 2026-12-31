@@ -73,25 +73,41 @@ targets:
     platform: iOS
     sources:
       - path: Sources/AppUI
+        excludes:
+          - "Resources/**"
       - path: Sources/StorageGRDB
       - path: Sources/CatalogUpdateApple
         optional: true
-    resources:
       - path: Sources/AppUI/Resources/Assets.xcassets
+        buildPhase: resources
       - path: Sources/AppUI/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: Sources/AppUI/Resources/Localizable.xcstrings
+        buildPhase: resources
       - path: ../data/verified/thermo_saturation_tables_v1.json
+        buildPhase: resources
       - path: ../data/verified/secondary_fluids_coolprop_v1.json
+        buildPhase: resources
       - path: ../data/verified/bitzer_ecoline_full_catalog.json
+        buildPhase: resources
       - path: ../data/verified/bitzer_screw_full_catalog.json
+        buildPhase: resources
       - path: ../data/verified/bitzer_r410a_rating_grid.json
+        buildPhase: resources
       - path: ../data/verified/bitzer_operating_rules.json
+        buildPhase: resources
       - path: ../data/verified/equipment_catalog_v1.sqlite
+        buildPhase: resources
       - path: ../data/verified/catalog_manifest_v1.json
+        buildPhase: resources
       - path: ../data/verified/rf_pue7_copper_cables_v1.json
+        buildPhase: resources
       - path: ../data/verified/rf_sp131_climate_stations_v1.json
+        buildPhase: resources
       - path: ../data/verified/food_thermal_properties_v1.json
+        buildPhase: resources
       - path: ../data/verified/rmrs_marine_limits_v1.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.refrigerationtoolbox.app

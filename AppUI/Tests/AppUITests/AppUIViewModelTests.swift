@@ -22,6 +22,55 @@ final class AppUIViewModelTests: XCTestCase {
         XCTAssertEqual(env.activeTier, .free)
     }
 
+    func testProductionAppEnvironmentLoadsAllBundledResourcesAndRunsCalculations() throws {
+        let env = AppEnvironment()
+        XCTAssertEqual(env.dataLoadErrors, [], "All bundled JSONs/SQLite must load with zero errors: \(env.dataLoadErrors)")
+        if case .unavailable(let reason) = env.thermoBackendKind {
+            XCTFail("Thermo backend unavailable in Bundle.main: \(reason)")
+        }
+        XCTAssertNotNil(env.bitzerCatalogBundle)
+        XCTAssertGreaterThanOrEqual(env.compressorQueryService?.records.count ?? 0, 200)
+        XCTAssertNotNil(env.secondaryFluidCatalog)
+        XCTAssertNotNil(env.rfClimateDataset)
+        XCTAssertNotNil(env.foodPropertiesDataset)
+        XCTAssertNotNil(env.pue7CablesDataset)
+        XCTAssertNotNil(env.rmrsMarineLimitsDataset)
+
+        let m01Input = M01CycleInput(
+            mode: .fast,
+            refrigerant: .R448A,
+            evaporationSpec: .temperature(try Temperature.celsius(-10.0), reference: .dewPoint),
+            condensationSpec: .temperature(try Temperature.celsius(40.0), reference: .dewPoint),
+            usefulSuperheat: try TemperatureDelta.kelvinDelta(7.0),
+            subcooling: try TemperatureDelta.kelvinDelta(3.0),
+            targetCoolingCapacity: try ThermalPower.kW(10.0),
+            isentropicEfficiency: try Percentage(percent: 70.0),
+            electromechanicalEfficiency: try Percentage(percent: 90.0)
+        )
+        let res = M01CycleCalculator.calculate(input: m01Input, thermo: env.thermo)
+        XCTAssertNotEqual(res.status, CalculationStatus.blocked)
+        XCTAssertNotNil(res.output?.copEffective)
+        let vSuc = try XCTUnwrap(res.output?.suctionVolumeFlow)
+        let matches = CompressorQuickSelectorView.matchCompressors(
+            env: env,
+            refrigerant: .R448A,
+            suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
+        )
+        XCTAssertFalse(matches.isEmpty, "CompressorQuickSelectorView must find verified-series candidates for 10 kW R448A duty")
+        let r32Matches = CompressorQuickSelectorView.matchCompressors(
+            env: env,
+            refrigerant: .R32,
+            suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
+        )
+        XCTAssertTrue(r32Matches.isEmpty, "R32 has no verified catalog series in v1 and must return zero candidates")
+        let r717Matches = CompressorQuickSelectorView.matchCompressors(
+            env: env,
+            refrigerant: .R717,
+            suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
+        )
+        XCTAssertTrue(r717Matches.allSatisfy { $0.record.series == "NH3_OPEN_WA" }, "R717 must NEVER recommend semi-hermetic compressors")
+    }
+
     func testFastModeRecordsAssumptionsAndDetailedModeBlocksMissingConductivity() throws {
         let env = AppEnvironment.makePreview()
         let vm = ModuleWorkspaceViewModel(activeModule: .m02)

@@ -5,15 +5,18 @@ import SwiftUI
 import ThermoEngine
 
 /// Danfoss Coolselector2-style end-to-end wizard:
-/// user enters cold room parameters (Short or Detailed) → M02 computes required cooling load `Q₀`
-/// → M01 computes cycle duty → verified BITZER compressors are ranked right below.
+/// user enters cold room parameters (Quick or Detailed) → M02 computes required cooling load `Q₀`
+/// using real `foodPropertiesDataset` (zero fabricated citations) → M01 computes cycle duty
+/// → refrigerant-compatible catalog candidates are screened strictly by `Vₕ ≥ V_suc`.
 public struct ColdRoomToCompressorWizardView: View {
     private struct WizardOutcome {
         let loadResult: CalculationResult<M02ColdRoomOutput>?
         let cycleResult: CalculationResult<M01CycleOutput>?
         let matches: [CompressorQuickSelectorView.MatchedCompressor]
+        let noSeriesForRefrigerant: Bool
         let t0C: Double?
         let tcC: Double?
+        let assumptionsList: [String]
         let errorMessage: String?
     }
 
@@ -26,6 +29,7 @@ public struct ColdRoomToCompressorWizardView: View {
     @State private var chamberTempText: String = "0"
     @State private var ambientTempText: String = "32"
     @State private var refrigerant: Refrigerant = .R448A
+    @State private var selectedProductId: String = "beef_lean"
 
     // Detailed mode fields
     @State private var insulationMMText: String = "100"
@@ -84,10 +88,25 @@ public struct ColdRoomToCompressorWizardView: View {
                         .pickerStyle(.menu)
                         .tint(AppTheme.accent)
                     }
+                    if let foods = env.foodPropertiesDataset, !foods.products.isEmpty {
+                        Divider()
+                        HStack {
+                            Text(isRU ? "Продукт" : "Product")
+                                .font(.subheadline)
+                            Spacer()
+                            Picker("", selection: $selectedProductId) {
+                                ForEach(foods.products, id: \.productId) { item in
+                                    Text(isRU ? item.nameRU : item.nameEN).tag(item.productId)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .tint(AppTheme.accent)
+                        }
+                    }
                 }
                 .engineeringCard()
 
-                // Detailed Card (only when user taps Подробно)
+                // Detailed Card
                 if isDetailed {
                     VStack(alignment: .leading, spacing: 14) {
                         Label(isRU ? "Изоляция, продукт и ΔT" : "Insulation, Product & ΔT", systemImage: "slider.horizontal.3")
@@ -118,6 +137,7 @@ public struct ColdRoomToCompressorWizardView: View {
                         chamberTempText: chamberTempText,
                         ambientTempText: ambientTempText,
                         refrigerant: refrigerant,
+                        selectedProductId: selectedProductId,
                         insulationMMText: insulationMMText,
                         dailyTurnoverText: dailyTurnoverText,
                         storedMassText: storedMassText,
@@ -129,7 +149,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "bolt.fill")
-                        Text(isRU ? "Рассчитать и подобрать компрессор" : "Calculate & Select Compressor")
+                        Text(isRU ? "Рассчитать и подобрать" : "Calculate & Screen")
                             .font(.headline)
                     }
                     .frame(maxWidth: .infinity)
@@ -195,9 +215,26 @@ public struct ColdRoomToCompressorWizardView: View {
             Label(err, systemImage: "xmark.octagon.fill")
                 .font(.subheadline)
                 .foregroundStyle(AppTheme.statusBlocked)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .engineeringCard()
-        } else if let loadRes = outcome.loadResult, loadRes.status != .blocked, let loadOut = loadRes.output {
-            // Hero Result Card
+        } else if let loadRes = outcome.loadResult, loadRes.status == .blocked || loadRes.output == nil {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(
+                    isRU ? "Расчёт камеры (M02) заблокирован" : "Cold room load (M02) blocked",
+                    systemImage: "xmark.octagon.fill"
+                )
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.statusBlocked)
+                ForEach(loadRes.blockers.indices, id: \.self) { idx in
+                    Text("• \(loadRes.blockers[idx].code): \(loadRes.blockers[idx].message)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .engineeringCard()
+        } else if let loadRes = outcome.loadResult, let loadOut = loadRes.output {
+            // Hero Result Card (M02 load)
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text(isRU ? "Требуемая холодопроизводительность" : "Required Cooling Capacity")
@@ -205,7 +242,7 @@ public struct ColdRoomToCompressorWizardView: View {
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
                     if let t0 = outcome.t0C, let tc = outcome.tcC {
-                        Text(String(format: "t₀=%.0f° / tc=%.0f°", t0, tc))
+                        Text(String(format: "t₀=%.0f° / tc=%.0f° (dew)", t0, tc))
                             .font(.caption.monospacedDigit().weight(.medium))
                             .foregroundStyle(.white.opacity(0.9))
                     }
@@ -225,71 +262,117 @@ public struct ColdRoomToCompressorWizardView: View {
             .background(AppTheme.heroGradient)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
 
-            // Matched BITZER Compressors
-            VStack(alignment: .leading, spacing: 10) {
-                Text(
-                    isRU
-                        ? "Рекомендуемые компрессоры BITZER (\(outcome.matches.count))"
-                        : "Recommended BITZER Compressors (\(outcome.matches.count))"
-                )
-                .font(.headline)
-
-                if outcome.matches.isEmpty {
-                    Text(
-                        isRU
-                            ? "Нет одиночной модели в каталоге под эту нагрузку."
-                            : "No single catalog model covers this cooling load."
+            // M01 Cycle Blockers OR Screened Candidates
+            if let cycRes = outcome.cycleResult, cycRes.status == .blocked || cycRes.output == nil {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(
+                        isRU ? "Расчёт цикла (M01) заблокирован — подбор не выполнен" : "Cycle calculation (M01) blocked — screening suppressed",
+                        systemImage: "xmark.octagon.fill"
                     )
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .engineeringCard()
-                } else {
-                    ForEach(outcome.matches) { item in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(item.record.manufacturer.rawValue) \(item.record.model)")
-                                        .font(.headline)
-                                    Text(item.record.series)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.statusBlocked)
+                    ForEach(cycRes.blockers.indices, id: \.self) { idx in
+                        Text("• \(cycRes.blockers[idx].code): \(cycRes.blockers[idx].message)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .engineeringCard()
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(
+                            isRU
+                                ? "Кандидаты Vₕ ≥ V_suc (\(outcome.matches.count))"
+                                : "Candidates Vₕ ≥ V_suc (\(outcome.matches.count))"
+                        )
+                        .font(.headline)
+                        Text(
+                            isRU
+                                ? "Необходимое условие Vₕ ≥ V_suc — реальное Q₀ и конверт не проверены (ηᵥ < 1)."
+                                : "Necessary condition Vₕ ≥ V_suc only — actual Q₀ & envelope not verified (ηᵥ < 1)."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    if outcome.noSeriesForRefrigerant {
+                        Text(
+                            isRU
+                                ? "В загруженном каталоге нет верифицированных серий для \(refrigerant.rawValue)."
+                                : "No verified catalog series are bundled for \(refrigerant.rawValue)."
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .engineeringCard()
+                    } else if outcome.matches.isEmpty {
+                        Text(
+                            isRU
+                                ? "Нет одиночной совместимой модели с Vₕ ≥ V_suc."
+                                : "No single compatible model satisfies Vₕ ≥ V_suc."
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .engineeringCard()
+                    } else {
+                        ForEach(outcome.matches) { item in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(item.record.manufacturer.rawValue) \(item.record.model)")
+                                            .font(.headline)
+                                        Text(item.record.series)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(String(format: "Vₕ/Vₛ %.2f×", item.ratio))
+                                        .font(.caption.monospacedDigit().weight(.semibold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(AppTheme.accentTeal.opacity(0.14))
+                                        .foregroundStyle(AppTheme.accentTeal)
+                                        .clipShape(Capsule())
                                 }
-                                Spacer()
-                                Text(String(format: "+%.0f%%", item.reservePercent))
-                                    .font(.caption.monospacedDigit().weight(.semibold))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(AppTheme.accentTeal.opacity(0.14))
-                                    .foregroundStyle(AppTheme.accentTeal)
-                                    .clipShape(Capsule())
-                            }
-                            HStack(spacing: 14) {
-                                Text(String(format: "Vₕ: %.1f m³/h", item.displacementM3H))
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                if let iMax = item.record.maxOperatingCurrent {
-                                    Text(String(format: "I_max: %.1f A", iMax.value(in: .ampere)))
+                                HStack(spacing: 14) {
+                                    Text(String(format: "Vₕ: %.1f m³/h", item.displacementM3H))
                                         .font(.caption.monospacedDigit())
                                         .foregroundStyle(.secondary)
+                                    if let iMax = item.record.maxOperatingCurrent {
+                                        Text(String(format: "I_max: %.1f A", iMax.value(in: .ampere)))
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    if let oil = item.record.oilType {
+                                        Text(oil)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
-                                if let oil = item.record.oilType {
-                                    Text(oil)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
+                                Text(isRU ? "Конверт: не верифицирован" : "Envelope: not verified")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
                             }
+                            .engineeringCard()
                         }
-                        .engineeringCard()
                     }
                 }
             }
 
-            // Calm Assumptions & Provenance
+            // Full Transparent Assumptions & Sources (AGENTS.md §2.2 & §2.6)
             DisclosureGroup(isRU ? "Допущения и источники" : "Assumptions & Sources") {
                 VStack(alignment: .leading, spacing: 5) {
+                    ForEach(outcome.assumptionsList.indices, id: \.self) { idx in
+                        Text("• \(outcome.assumptionsList[idx])")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                     ForEach(loadRes.trace.assumptions.indices, id: \.self) { idx in
                         let a = loadRes.trace.assumptions[idx]
-                        Text("• \(a.parameter): \(a.assumedValueDisplay)")
+                        Text("• M02 \(a.parameter): \(a.assumedValueDisplay)")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -332,6 +415,7 @@ public struct ColdRoomToCompressorWizardView: View {
         chamberTempText: String,
         ambientTempText: String,
         refrigerant: Refrigerant,
+        selectedProductId: String,
         insulationMMText: String,
         dailyTurnoverText: String,
         storedMassText: String,
@@ -340,6 +424,20 @@ public struct ColdRoomToCompressorWizardView: View {
         deltaTCondText: String,
         isRU: Bool
     ) -> WizardOutcome {
+        guard let foods = env.foodPropertiesDataset,
+              let food = foods.products.first(where: { $0.productId == selectedProductId }) ?? foods.products.first else {
+            return WizardOutcome(
+                loadResult: nil,
+                cycleResult: nil,
+                matches: [],
+                noSeriesForRefrigerant: false,
+                t0C: nil,
+                tcC: nil,
+                assumptionsList: [],
+                errorMessage: isRU ? "Справочник продуктов (food_thermal_properties_v1.json) не загружен." : "Food properties dataset (food_thermal_properties_v1.json) is not loaded."
+            )
+        }
+
         guard let lVal = parse(lengthText), lVal > 0,
               let wVal = parse(widthText), wVal > 0,
               let hVal = parse(heightText), hVal > 0,
@@ -355,21 +453,23 @@ public struct ColdRoomToCompressorWizardView: View {
                 loadResult: nil,
                 cycleResult: nil,
                 matches: [],
+                noSeriesForRefrigerant: false,
                 t0C: nil,
                 tcC: nil,
+                assumptionsList: [],
                 errorMessage: isRU ? "Проверьте введённые числа (размеры и ΔT должны быть > 0)." : "Check numeric inputs (dimensions & ΔT must be > 0)."
             )
         }
 
         do {
             let product = ProductThermalSpec(
-                name: isRU ? "Охлаждённый продукт (стандарт)" : "Chilled Product (standard)",
-                specificHeatAboveFreezing: try SpecificHeatCapacity(value: 3.18, unit: .kilojoulePerKgK),
-                specificHeatBelowFreezing: try SpecificHeatCapacity(value: 1.72, unit: .kilojoulePerKgK),
-                freezingPoint: try Temperature.celsius(-1.7),
-                latentHeatOfFreezing: try Enthalpy.kJPerKg(232.0),
+                name: isRU ? food.nameRU : food.nameEN,
+                specificHeatAboveFreezing: food.cpAboveFreezing,
+                specificHeatBelowFreezing: food.cpBelowFreezing,
+                freezingPoint: food.cryoscopicTemp,
+                latentHeatOfFreezing: food.latentHeat,
                 respirationHeatPerTonne: nil,
-                sourceId: "gost-product-meat-v1"
+                sourceId: foods.header.sourceId
             )
             let loadInput = M02ColdRoomInput(
                 mode: .fast,
@@ -393,7 +493,16 @@ public struct ColdRoomToCompressorWizardView: View {
             )
             let loadRes = M02ColdRoomLoadCalculator.calculate(input: loadInput)
             guard loadRes.status != .blocked, let loadOut = loadRes.output else {
-                return WizardOutcome(loadResult: loadRes, cycleResult: nil, matches: [], t0C: nil, tcC: nil, errorMessage: nil)
+                return WizardOutcome(
+                    loadResult: loadRes,
+                    cycleResult: nil,
+                    matches: [],
+                    noSeriesForRefrigerant: false,
+                    t0C: nil,
+                    tcC: nil,
+                    assumptionsList: [],
+                    errorMessage: nil
+                )
             }
 
             let t0C = tCh - dTEvap
@@ -411,23 +520,47 @@ public struct ColdRoomToCompressorWizardView: View {
                 atmosphericReference: env.unitPreferences.atmosphericReference
             )
             let cycRes = M01CycleCalculator.calculate(input: cycInput, thermo: env.thermo)
+            let allowedSeries = CompressorQuickSelectorView.compatibleSeries(for: refrigerant)
             var matches: [CompressorQuickSelectorView.MatchedCompressor] = []
             if cycRes.status != .blocked, let cycOut = cycRes.output, let vSuc = cycOut.suctionVolumeFlow {
                 matches = CompressorQuickSelectorView.matchCompressors(
                     env: env,
+                    refrigerant: refrigerant,
                     suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
                 )
             }
+            let assumptions = isRU ? [
+                "Продукт: \(food.nameRU) (источник: \(foods.header.sourceId); теплота дыхания не учтена).",
+                "Камера (быстрый режим): ППУ \(insMM) мм, оборот \(turnover) кг/сут, хранение \(stored) кг, T_пост \(tIn) °C, RH 85%/60%, свет 0.24 кВт, вентиляторы 0.50 кВт.",
+                "Цикл M01: ΔT_исп = \(dTEvap) ΔK, ΔT_конд = \(dTCond) ΔK, привязка dew point, SH = 7 ΔK, SC = 3 ΔK, η_is = 70 %, η_em = 90 %.",
+                "Отбор строго по Vₕ ≥ V_suc (50 Гц) — реальное Q₀ не проверено (ηᵥ < 1)."
+            ] : [
+                "Product: \(food.nameEN) (source: \(foods.header.sourceId); respiration heat not included).",
+                "Room (quick mode): insulation \(insMM) mm, turnover \(turnover) kg/d, stored \(stored) kg, T_in \(tIn) °C, RH 85%/60%, lighting 0.24 kW, fans 0.50 kW.",
+                "M01 cycle: ΔT_evap = \(dTEvap) ΔK, ΔT_cond = \(dTCond) ΔK, dew point ref, SH = 7 ΔK, SC = 3 ΔK, η_is = 70%, η_em = 90%.",
+                "Screened strictly by Vₕ ≥ V_suc (50 Hz) — actual Q₀ not verified (ηᵥ < 1)."
+            ]
             return WizardOutcome(
                 loadResult: loadRes,
                 cycleResult: cycRes,
                 matches: matches,
+                noSeriesForRefrigerant: allowedSeries.isEmpty,
                 t0C: t0C,
                 tcC: tcC,
+                assumptionsList: assumptions,
                 errorMessage: nil
             )
         } catch {
-            return WizardOutcome(loadResult: nil, cycleResult: nil, matches: [], t0C: nil, tcC: nil, errorMessage: error.localizedDescription)
+            return WizardOutcome(
+                loadResult: nil,
+                cycleResult: nil,
+                matches: [],
+                noSeriesForRefrigerant: false,
+                t0C: nil,
+                tcC: nil,
+                assumptionsList: [],
+                errorMessage: error.localizedDescription
+            )
         }
     }
 

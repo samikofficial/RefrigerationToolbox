@@ -4,9 +4,10 @@ import EquipmentDatabase
 import SwiftUI
 import ThermoEngine
 
-/// BITZER Software-style guided compressor selector:
-/// user enters cooling capacity `Q₀`, evaporating temp `t₀`, condensing temp `tc`, and refrigerant,
-/// and receives ranked verified catalog compressors covering the required swept volume `V_h`.
+/// Guided compressor screening view:
+/// user enters cooling capacity `Q₀`, evaporating temp `t₀` (dew), condensing temp `tc` (dew), and refrigerant.
+/// M01 computes real suction volume flow `V_suc`, COP, and condenser heat rejection `Q_k`,
+/// and screens only refrigerant-compatible catalog series where `V_h >= V_suc` (no unverified `ηᵥ` or fake envelope claim).
 public struct CompressorQuickSelectorView: View {
     public enum TypeFilter: Int, CaseIterable, Identifiable {
         case all = 0
@@ -27,23 +28,24 @@ public struct CompressorQuickSelectorView: View {
     public struct MatchedCompressor: Identifiable, Sendable {
         public let id: String
         public let record: CompressorRecord
-        public let requiredSweptM3H: Double
+        public let requiredFlowM3H: Double
         public let displacementM3H: Double
-        public let reservePercent: Double
-        public let assumedEtaV: Double
+        public let ratio: Double
     }
 
     private struct SelectionOutcome {
         let cycleResult: CalculationResult<M01CycleOutput>?
-        let requiredSweptM3H: Double?
+        let suctionFlowM3H: Double?
         let matches: [MatchedCompressor]
+        let noSeriesForRefrigerant: Bool
+        let assumptionsList: [String]
         let errorMessage: String?
     }
 
     @Environment(AppEnvironment.self) private var env
 
     @State private var isDetailed: Bool = false
-    @State private var refrigerant: Refrigerant = .R404A
+    @State private var refrigerant: Refrigerant = .R448A
     @State private var capacityText: String = "10.0"
     @State private var evapTempText: String = "-10"
     @State private var condTempText: String = "40"
@@ -89,9 +91,9 @@ public struct CompressorQuickSelectorView: View {
 
                     inputRow(title: isRU ? "Холодопроизводительность Q₀" : "Cooling Capacity Q₀", unit: isRU ? "кВт" : "kW", text: $capacityText)
                     Divider()
-                    inputRow(title: isRU ? "Температура кипения t₀" : "Evaporating Temp t₀", unit: "°C", text: $evapTempText)
+                    inputRow(title: isRU ? "Кипение t₀ (dew)" : "Evaporating t₀ (dew)", unit: "°C", text: $evapTempText)
                     Divider()
-                    inputRow(title: isRU ? "Температура конденсации tc" : "Condensing Temp tc", unit: "°C", text: $condTempText)
+                    inputRow(title: isRU ? "Конденсация tc (dew)" : "Condensing tc (dew)", unit: "°C", text: $condTempText)
 
                     if isDetailed {
                         Divider()
@@ -125,7 +127,7 @@ public struct CompressorQuickSelectorView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
-                        Text(isRU ? "Подобрать компрессоры" : "Find Compressors")
+                        Text(isRU ? "Подобрать варианты" : "Screen Compressors")
                             .font(.headline)
                     }
                     .frame(maxWidth: .infinity)
@@ -180,13 +182,13 @@ public struct CompressorQuickSelectorView: View {
         } else if let res = outcome.cycleResult, res.status == .blocked || res.output == nil {
             VStack(alignment: .leading, spacing: 6) {
                 Label(
-                    isRU ? "Подбор невозможен — проверьте режим" : "Selection blocked — check operating point",
+                    isRU ? "Расчёт заблокирован — проверьте режим" : "Calculation blocked — check operating point",
                     systemImage: "xmark.octagon.fill"
                 )
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AppTheme.statusBlocked)
                 ForEach(res.blockers.indices, id: \.self) { idx in
-                    Text(res.blockers[idx].message)
+                    Text("• \(res.blockers[idx].code): \(res.blockers[idx].message)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -194,17 +196,17 @@ public struct CompressorQuickSelectorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .engineeringCard()
         } else if let res = outcome.cycleResult, let out = res.output {
-            // 3-Column KPI Strip
+            // 3-Column KPI Strip (strictly M01 outputs — zero invented ηᵥ!)
             HStack(spacing: 10) {
                 kpiTile(
-                    title: isRU ? "Треб. Vₕ" : "Req. Vₕ",
-                    value: outcome.requiredSweptM3H.map { String(format: "%.1f", $0) } ?? "—",
+                    title: isRU ? "Подача V_suc" : "Suction V_suc",
+                    value: outcome.suctionFlowM3H.map { String(format: "%.1f", $0) } ?? "—",
                     unit: "m³/h"
                 )
                 kpiTile(
-                    title: "COP",
+                    title: "COP (eff)",
                     value: out.copEffective.map { String(format: "%.2f", $0.rawValue) } ?? "—",
-                    unit: "eff"
+                    unit: ""
                 )
                 kpiTile(
                     title: isRU ? "Конденс. Qk" : "Cond. Qk",
@@ -213,23 +215,43 @@ public struct CompressorQuickSelectorView: View {
                 )
             }
 
-            // Matched Models
+            // Screened Candidates
             VStack(alignment: .leading, spacing: 10) {
-                Text(
-                    isRU
-                        ? "Подходящие модели BITZER (\(outcome.matches.count))"
-                        : "Matching BITZER Models (\(outcome.matches.count))"
-                )
-                .font(.headline)
-
-                if outcome.matches.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(
                         isRU
-                            ? "В загруженном каталоге нет одиночных моделей под заданную производительность. Увеличьте число параллельных компрессоров или проверьте режим."
-                            : "No single catalog compressor covers this duty. Consider a parallel rack or adjust the duty."
+                            ? "Кандидаты Vₕ ≥ V_suc (\(outcome.matches.count))"
+                            : "Candidates Vₕ ≥ V_suc (\(outcome.matches.count))"
+                    )
+                    .font(.headline)
+                    Text(
+                        isRU
+                            ? "Необходимое условие Vₕ ≥ V_suc — реальное Q₀ и конверт не проверены (ηᵥ < 1)."
+                            : "Necessary condition Vₕ ≥ V_suc only — actual Q₀ & envelope not verified (ηᵥ < 1)."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+
+                if outcome.noSeriesForRefrigerant {
+                    Text(
+                        isRU
+                            ? "В загруженном каталоге нет верифицированных серий для \(refrigerant.rawValue)."
+                            : "No verified catalog series are bundled for \(refrigerant.rawValue)."
                     )
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .engineeringCard()
+                } else if outcome.matches.isEmpty {
+                    Text(
+                        isRU
+                            ? "Нет одиночной совместимой модели с Vₕ ≥ V_suc. Рассмотрите параллельную централь."
+                            : "No single compatible model satisfies Vₕ ≥ V_suc. Consider a parallel rack."
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .engineeringCard()
                 } else {
                     ForEach(outcome.matches) { item in
@@ -238,23 +260,14 @@ public struct CompressorQuickSelectorView: View {
                 }
             }
 
-            // Calm expandable assumptions & provenance (AGENTS.md §2.2 & §2.6)
+            // Transparent Assumptions & Sources (AGENTS.md §2.2 & §2.6)
             DisclosureGroup(isRU ? "Допущения и источники" : "Assumptions & Sources") {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(
-                        isRU
-                            ? "• Подбор выполнен по расчётной объёмной подаче M01 с оценочным ηᵥ = 0.78 (поршневые) / 0.85 (винтовые) на 50 Гц."
-                            : "• Ranked by M01 suction volume flow with ηᵥ = 0.78 (reciprocating) / 0.85 (screw) at 50 Hz."
-                    )
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    Text(
-                        isRU
-                            ? "• Финальную точку, рабочий конверт и перегрев обязательно подтверждайте полиномами производителя."
-                            : "• Always confirm final operating envelope and superheat with manufacturer polynomials."
-                    )
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(outcome.assumptionsList.indices, id: \.self) { idx in
+                        Text("• \(outcome.assumptionsList[idx])")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                     ForEach(res.trace.sources.indices, id: \.self) { idx in
                         let s = res.trace.sources[idx]
                         Text("• \(s.documentCode) (\(s.sourceId))")
@@ -281,9 +294,11 @@ public struct CompressorQuickSelectorView: View {
                     .font(.title3.monospacedDigit().bold())
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(unit)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -309,7 +324,7 @@ public struct CompressorQuickSelectorView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(String(format: "+%.0f%%", item.reservePercent))
+                Text(String(format: "Vₕ/Vₛ %.2f×", item.ratio))
                     .font(.caption.monospacedDigit().weight(.semibold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -318,8 +333,8 @@ public struct CompressorQuickSelectorView: View {
                     .clipShape(Capsule())
             }
 
-            HStack(spacing: 16) {
-                specPill(label: isRU ? "Подача" : "Swept", value: String(format: "%.1f m³/h", item.displacementM3H))
+            HStack(spacing: 14) {
+                specPill(label: isRU ? "Подача Vₕ" : "Swept Vₕ", value: String(format: "%.1f m³/h", item.displacementM3H))
                 if let iMax = rec.maxOperatingCurrent {
                     specPill(label: "I_max", value: String(format: "%.1f A", iMax.value(in: .ampere)))
                 }
@@ -330,6 +345,10 @@ public struct CompressorQuickSelectorView: View {
                     specPill(label: isRU ? "Масса" : "Mass", value: String(format: "%.0f kg", wt.value(in: .kilogram)))
                 }
             }
+
+            Text(isRU ? "Конверт: не верифицирован" : "Envelope: not verified")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
         .engineeringCard()
     }
@@ -346,7 +365,23 @@ public struct CompressorQuickSelectorView: View {
         }
     }
 
-    // MARK: - Calculation Helper (outside @ViewBuilder)
+    // MARK: - Calculation & Screening Helpers (outside @ViewBuilder)
+
+    /// Returns ONLY series backed by verified refrigerant data in the bundled catalogs (AGENTS.md §2.5 / §2.6).
+    static func compatibleSeries(for refrigerant: Refrigerant) -> Set<String> {
+        switch refrigerant {
+        case .R717:
+            return ["NH3_OPEN_WA"]
+        case .R290:
+            return ["ECOLINE_PRO_HYDROCARBONS"]
+        case .R410A:
+            return ["ECOLINE_R410A"] // Backed by bitzer_r410a_rating_grid.json
+        case .R448A, .R449A:
+            return ["ECOLINE_HFC_HFO", "TWO_STAGE_RECIPROCATING"]
+        case .R32, .R404A, .R134a, .R507:
+            return [] // No per-refrigerant verified rating series in bundled v1 JSONs
+        }
+    }
 
     private static func evaluate(
         env: AppEnvironment,
@@ -366,8 +401,10 @@ public struct CompressorQuickSelectorView: View {
               let scVal = parseDouble(subcoolingText), scVal >= 0 else {
             return SelectionOutcome(
                 cycleResult: nil,
-                requiredSweptM3H: nil,
+                suctionFlowM3H: nil,
                 matches: [],
+                noSeriesForRefrigerant: false,
+                assumptionsList: [],
                 errorMessage: isRU ? "Проверьте числовые значения (Q₀ > 0, SH/SC ≥ 0)." : "Check numeric inputs (Q₀ > 0, SH/SC ≥ 0)."
             )
         }
@@ -387,32 +424,66 @@ public struct CompressorQuickSelectorView: View {
             )
             let cycleRes = M01CycleCalculator.calculate(input: input, thermo: env.thermo)
             guard cycleRes.status != .blocked, let out = cycleRes.output, let vSuc = out.suctionVolumeFlow else {
-                return SelectionOutcome(cycleResult: cycleRes, requiredSweptM3H: nil, matches: [], errorMessage: nil)
+                return SelectionOutcome(
+                    cycleResult: cycleRes,
+                    suctionFlowM3H: nil,
+                    matches: [],
+                    noSeriesForRefrigerant: false,
+                    assumptionsList: [],
+                    errorMessage: nil
+                )
             }
             let vSucM3H = vSuc.value(in: .cubicMetersPerHour)
+            let allowedSeries = compatibleSeries(for: refrigerant)
             let matches = matchCompressors(
                 env: env,
+                refrigerant: refrigerant,
                 suctionVolumeM3H: vSucM3H,
                 typeFilter: typeFilter
             )
+            let assumptions = isRU ? [
+                "Точка привязки насыщения: dew point (для зеотропных смесей учитывается глайд).",
+                "Принято в быстром режиме M01: η_is = 70 %, η_em = 90 %, SH = \(shVal) ΔK, SC = \(scVal) ΔK.",
+                "Отбор выполнен строго по геометрической подаче Vₕ ≥ V_suc (50 Гц) без подстановки произвольного ηᵥ.",
+                "Финальную точку и рабочий конверт подтверждайте полиномами производителя."
+            ] : [
+                "Saturation reference: dew point (glide accounted for in zeotropic blends).",
+                "M01 fast-mode parameters: η_is = 70%, η_em = 90%, SH = \(shVal) ΔK, SC = \(scVal) ΔK.",
+                "Screened strictly by geometric displacement Vₕ ≥ V_suc (50 Hz) without invented ηᵥ.",
+                "Always confirm final duty and operating envelope with manufacturer polynomials."
+            ]
             return SelectionOutcome(
                 cycleResult: cycleRes,
-                requiredSweptM3H: vSucM3H / 0.78,
+                suctionFlowM3H: vSucM3H,
                 matches: matches,
+                noSeriesForRefrigerant: allowedSeries.isEmpty,
+                assumptionsList: assumptions,
                 errorMessage: nil
             )
         } catch {
-            return SelectionOutcome(cycleResult: nil, requiredSweptM3H: nil, matches: [], errorMessage: error.localizedDescription)
+            return SelectionOutcome(
+                cycleResult: nil,
+                suctionFlowM3H: nil,
+                matches: [],
+                noSeriesForRefrigerant: false,
+                assumptionsList: [],
+                errorMessage: error.localizedDescription
+            )
         }
     }
 
     static func matchCompressors(
         env: AppEnvironment,
+        refrigerant: Refrigerant,
         suctionVolumeM3H: Double,
         typeFilter: TypeFilter = .all
     ) -> [MatchedCompressor] {
         guard let queryService = env.compressorQueryService else { return [] }
+        let allowedSeries = compatibleSeries(for: refrigerant)
+        guard !allowedSeries.isEmpty else { return [] }
+
         let candidates = queryService.records.filter { rec in
+            guard allowedSeries.contains(rec.series) else { return false }
             switch typeFilter {
             case .all:
                 return true
@@ -427,24 +498,19 @@ public struct CompressorQuickSelectorView: View {
         for rec in candidates {
             guard let disp = rec.displacement50Hz else { continue }
             let dispM3H = disp.value(in: .cubicMetersPerHour)
-            let isScrew = rec.compressorType == .screwSemihermetic || rec.compressorType == .screwOpen
-            let etaV = isScrew ? 0.85 : 0.78
-            let reqVH = suctionVolumeM3H / etaV
-            guard dispM3H >= reqVH * 0.98 else { continue }
-            let reserve = ((dispM3H / reqVH) - 1.0) * 100.0
-            guard reserve <= 65.0 else { continue }
+            guard dispM3H >= suctionVolumeM3H else { continue }
+            let ratio = dispM3H / suctionVolumeM3H
             scored.append(
                 MatchedCompressor(
                     id: rec.compressorId,
                     record: rec,
-                    requiredSweptM3H: reqVH,
+                    requiredFlowM3H: suctionVolumeM3H,
                     displacementM3H: dispM3H,
-                    reservePercent: max(0.0, reserve),
-                    assumedEtaV: etaV
+                    ratio: ratio
                 )
             )
         }
-        return Array(scored.sorted { $0.reservePercent < $1.reservePercent }.prefix(8))
+        return Array(scored.sorted { $0.ratio < $1.ratio }.prefix(8))
     }
 
     private static func parseDouble(_ raw: String) -> Double? {

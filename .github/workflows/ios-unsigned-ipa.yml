@@ -44,6 +44,10 @@ jobs:
             exit 1
           fi
           plutil -p "$APP_PATH/Info.plist" | grep -q UILaunchScreen || { echo "ERROR: UILaunchScreen missing from Info.plist!"; exit 1; }
+          for f in thermo_saturation_tables_v1.json secondary_fluids_coolprop_v1.json bitzer_ecoline_full_catalog.json bitzer_screw_full_catalog.json bitzer_r410a_rating_grid.json bitzer_operating_rules.json equipment_catalog_v1.sqlite catalog_manifest_v1.json rf_pue7_copper_cables_v1.json rf_sp131_climate_stations_v1.json food_thermal_properties_v1.json rmrs_marine_limits_v1.json Assets.car; do
+            test -f "$APP_PATH/$f" || { echo "ERROR: Missing bundled file $f inside .app!"; exit 1; }
+          done
+          echo "OK: All 12 data/catalog files + Assets.car + UILaunchScreen verified inside .app"
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
           (cd dist && zip -qr ../RefrigerationToolbox-unsigned.ipa Payload)
