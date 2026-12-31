@@ -372,11 +372,26 @@ public struct ColdRoomToCompressorWizardView: View {
             .background(AppTheme.heroGradient)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
 
+            // DIN EN 328 Air Cooler / Fin-Pitch Guidance
+            if let t0 = outcome.t0C {
+                let guidance = Self.airCoolerGuidance(roomTempC: (Double(roomTempText.replacingOccurrences(of: ",", with: ".")) ?? 0), t0C: t0, isRU: isRU)
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(isRU ? "Ориентир по воздухоохладителю (DIN EN 328)" : "Air-Cooler Guidance (DIN EN 328)", systemImage: "wind")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.accent)
+                    Text(guidance)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .engineeringCard()
+            }
+
             // M01 Cycle Blockers OR Screened Candidates
             if let cycRes = outcome.cycleResult, cycRes.status == .blocked || cycRes.output == nil {
                 VStack(alignment: .leading, spacing: 6) {
                     Label(
-                        isRU ? "Расчёт цикла (M01) заблокирован — подбор не выполнен" : "Cycle calculation (M01) blocked — screening suppressed",
+                        isRU ? "Расчёт цикла заблокирован — подбор не выполнен" : "Cycle calculation blocked — screening suppressed",
                         systemImage: "xmark.octagon.fill"
                     )
                     .font(.subheadline.weight(.semibold))
@@ -461,6 +476,18 @@ public struct ColdRoomToCompressorWizardView: View {
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
+                                }
+                                if let rating = item.bitzerGridRating {
+                                    Text(
+                                        String(
+                                            format: "KP-101-2-RUS: Q₀ %.2f kW • P_el %.2f kW • COP %.2f",
+                                            rating.coolingCapacity.value(in: .kilowatt),
+                                            rating.powerInput.value(in: .kilowatt),
+                                            rating.cop.rawValue
+                                        )
+                                    )
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                                    .foregroundStyle(AppTheme.statusValid)
                                 }
                                 Text(
                                     item.envelopeVerified
@@ -701,6 +728,23 @@ public struct ColdRoomToCompressorWizardView: View {
                 assumptionsList: [],
                 errorMessage: error.localizedDescription
             )
+        }
+    }
+
+    private static func airCoolerGuidance(roomTempC: Double, t0C: Double, isRU: Bool) -> String {
+        let dt = max(0, roomTempC - t0C)
+        if roomTempC >= 0 {
+            return isRU
+                ? String(format: "Класс SC2 (охлаждение): ΔT₁ ≈ %.0f K, шаг ламелей 4–7 мм, оттайка воздухом/ТЭН.", dt)
+                : String(format: "SC2 class (chiller): ΔT₁ ≈ %.0f K, fin pitch 4–7 mm, off-cycle/electric defrost.", dt)
+        } else if roomTempC >= -25 {
+            return isRU
+                ? String(format: "Класс SC3 (заморозка): ΔT₁ ≈ %.0f K, шаг ламелей 7–10 мм, оттайка ТЭН/гор. газ.", dt)
+                : String(format: "SC3 class (freezer): ΔT₁ ≈ %.0f K, fin pitch 7–10 mm, electric/hot-gas defrost.", dt)
+        } else {
+            return isRU
+                ? String(format: "Класс SC4 (шоковая): ΔT₁ ≈ %.0f K, шаг ламелей 10–12 мм, оттайка гор. газом/ТЭН.", dt)
+                : String(format: "SC4 class (blast): ΔT₁ ≈ %.0f K, fin pitch 10–12 mm, hot-gas/electric defrost.", dt)
         }
     }
 
