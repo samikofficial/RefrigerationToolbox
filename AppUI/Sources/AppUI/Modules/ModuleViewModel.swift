@@ -132,6 +132,12 @@ public final class ModuleWorkspaceViewModel {
     public var m02SouthWallSolarXiText: String = "1.15"
     public var m02FloorUValueText: String = "0.25"
     public var m02FloorAmbientTempCText: String = "10.0"
+    public var m02SurfaceFilmCoeffText: String = "5.88"
+    public var m02ProductCoolingHoursText: String = "24.0"
+    public var m02AirChangesPerDayText: String = "8.0"
+    public var m02LightingHoursText: String = "2.0"
+    public var m02RuntimeHoursText: String = "18.0"
+    public var m02SafetyFactorPctText: String = "10.0"
     public var m02UseDoorInfiltration: Bool = false
     public var m02DoorHeightMText: String = "2.2"
     public var m02DoorWidthMText: String = "1.2"
@@ -336,6 +342,12 @@ public final class ModuleWorkspaceViewModel {
         let m02SouthWallSolarXiText: String
         let m02FloorUValueText: String
         let m02FloorAmbientTempCText: String
+        let m02SurfaceFilmCoeffText: String
+        let m02ProductCoolingHoursText: String
+        let m02AirChangesPerDayText: String
+        let m02LightingHoursText: String
+        let m02RuntimeHoursText: String
+        let m02SafetyFactorPctText: String
         let m02UseDoorInfiltration: Bool
         let m02DoorHeightMText: String
         let m02DoorWidthMText: String
@@ -463,6 +475,12 @@ public final class ModuleWorkspaceViewModel {
             m02SouthWallSolarXiText: m02SouthWallSolarXiText,
             m02FloorUValueText: m02FloorUValueText,
             m02FloorAmbientTempCText: m02FloorAmbientTempCText,
+            m02SurfaceFilmCoeffText: m02SurfaceFilmCoeffText,
+            m02ProductCoolingHoursText: m02ProductCoolingHoursText,
+            m02AirChangesPerDayText: m02AirChangesPerDayText,
+            m02LightingHoursText: m02LightingHoursText,
+            m02RuntimeHoursText: m02RuntimeHoursText,
+            m02SafetyFactorPctText: m02SafetyFactorPctText,
             m02UseDoorInfiltration: m02UseDoorInfiltration,
             m02DoorHeightMText: m02DoorHeightMText,
             m02DoorWidthMText: m02DoorWidthMText,
@@ -636,11 +654,34 @@ public final class ModuleWorkspaceViewModel {
             let solarFactor: DimensionlessRatio? = mode == .detailed
                 ? try DimensionlessRatio(rawRatio: try requireDouble(snapshot.m02SolarFactorText, name: "m02SolarFactorText"))
                 : nil
+            let detailedFloorTemp: Temperature? = mode == .detailed
+                ? try Temperature.celsius(try requireDouble(snapshot.m02FloorAmbientTempCText, name: "m02FloorAmbientTempCText"))
+                : nil
+            let detailedSurfaceFilmCoeff: HeatTransferCoeff? = mode == .detailed
+                ? try HeatTransferCoeff.wPerM2K(try requireDouble(snapshot.m02SurfaceFilmCoeffText, name: "m02SurfaceFilmCoeffText"))
+                : nil
+            let detailedCoolingTime: TimeDuration? = mode == .detailed
+                ? try TimeDuration.hours(try requireDouble(snapshot.m02ProductCoolingHoursText, name: "m02ProductCoolingHoursText"))
+                : nil
+            let detailedAirChanges: AirChangeRate? = (mode == .detailed && !snapshot.m02UseDoorInfiltration)
+                ? try AirChangeRate.perDay(try requireDouble(snapshot.m02AirChangesPerDayText, name: "m02AirChangesPerDayText"))
+                : nil
+            let detailedLightingHours: TimeDuration? = mode == .detailed
+                ? try TimeDuration.hours(try requireDouble(snapshot.m02LightingHoursText, name: "m02LightingHoursText"))
+                : nil
+            let detailedRuntimeHours: TimeDuration? = mode == .detailed
+                ? try TimeDuration.hours(try requireDouble(snapshot.m02RuntimeHoursText, name: "m02RuntimeHoursText"))
+                : nil
+            let detailedSafetyPct: Percentage? = mode == .detailed
+                ? try Percentage(percent: try requireDouble(snapshot.m02SafetyFactorPctText, name: "m02SafetyFactorPctText"))
+                : nil
             let customSurfaces: [M02EnvelopeSurfaceSpec]?
-            let detailedFloorTemp: Temperature?
             if mode == .detailed && snapshot.m02UseCustomSurfaces {
                 guard let lamVal = lambda?.value(in: .wPerMK), lamVal > 0.0 else {
                     throw UnitError.nonFiniteValue(quantity: "Укажите теплопроводность изоляции λ > 0 Вт/(м·К) для поэлементного расчёта.")
+                }
+                guard let surfVal = detailedSurfaceFilmCoeff?.value(in: .wPerM2K), surfVal > 0.0 else {
+                    throw UnitError.nonFiniteValue(quantity: "Коэффициент теплоотдачи поверхности α должен быть > 0 Вт/(м²·К).")
                 }
                 let lM = length.value(in: .meter)
                 let wM = width.value(in: .meter)
@@ -651,13 +692,13 @@ public final class ModuleWorkspaceViewModel {
                 guard rawSouthM2.isFinite && rawSouthM2 >= 0.0 && rawSouthM2 <= totalWallsM2 else {
                     throw UnitError.nonFiniteValue(quantity: "Площадь южной стены должна быть в диапазоне 0…\(String(format: "%.1f", totalWallsM2)) м².")
                 }
-                let wallUVal = 1.0 / (insul.value(in: .meter) / lamVal + 0.17)
+                let wallUVal = 1.0 / (insul.value(in: .meter) / lamVal + 1.0 / surfVal)
                 let wallU = try HeatTransferCoeff.wPerM2K(wallUVal)
                 let roofU = try HeatTransferCoeff.wPerM2K(try requireDouble(snapshot.m02RoofUValueText, name: "m02RoofUValueText"))
                 let floorU = try HeatTransferCoeff.wPerM2K(try requireDouble(snapshot.m02FloorUValueText, name: "m02FloorUValueText"))
                 let roofTemp = try Temperature.celsius(try requireDouble(snapshot.m02RoofAmbientTempCText, name: "m02RoofAmbientTempCText"))
                 let southTemp = try Temperature.celsius(try requireDouble(snapshot.m02SouthWallTempCText, name: "m02SouthWallTempCText"))
-                let floorTemp = try Temperature.celsius(try requireDouble(snapshot.m02FloorAmbientTempCText, name: "m02FloorAmbientTempCText"))
+                let floorTemp = detailedFloorTemp!
                 let roofXi = try DimensionlessRatio(rawRatio: try requireDouble(snapshot.m02RoofSolarXiText, name: "m02RoofSolarXiText"))
                 let southXi = try DimensionlessRatio(rawRatio: try requireDouble(snapshot.m02SouthWallSolarXiText, name: "m02SouthWallSolarXiText"))
                 let unityXi = try DimensionlessRatio(rawRatio: 1.0)
@@ -673,10 +714,8 @@ public final class ModuleWorkspaceViewModel {
                     list.append(M02EnvelopeSurfaceSpec(label: "Остальные стены", area: try Area.squareMeter(otherWallsM2), uValue: wallU, outsideTemp: tAmbient, solarFactor: unityXi))
                 }
                 customSurfaces = list
-                detailedFloorTemp = floorTemp
             } else {
                 customSurfaces = nil
-                detailedFloorTemp = nil
             }
             let doorSpec: M02DoorInfiltrationSpec? = (mode == .detailed && snapshot.m02UseDoorInfiltration)
                 ? M02DoorInfiltrationSpec(
@@ -718,17 +757,23 @@ public final class ModuleWorkspaceViewModel {
                 floorAmbientTemp: detailedFloorTemp,
                 insulationThickness: insul,
                 insulationThermalConductivity: lambda,
+                surfaceFilmResistanceCoeff: detailedSurfaceFilmCoeff,
                 solarRadiationFactor: solarFactor,
                 envelopeSurfaces: customSurfaces,
                 productDailyTurnover: turnover,
                 storedProductMass: stored,
                 productIncomingTemp: tIn,
                 productTargetTemp: tOut,
+                productCoolingTime: detailedCoolingTime,
                 productSpec: productSpec,
+                airChangesPerDay: detailedAirChanges,
                 doorInfiltration: doorSpec,
                 atmosphericReference: atm,
                 lightingPower: lightP,
-                evaporatorFanPower: fanP
+                lightingHoursPerDay: detailedLightingHours,
+                evaporatorFanPower: fanP,
+                compressorRuntimeHoursPerDay: detailedRuntimeHours,
+                safetyFactor: detailedSafetyPct
             )
             return .m02(M02ColdRoomLoadCalculator.calculate(input: input))
 

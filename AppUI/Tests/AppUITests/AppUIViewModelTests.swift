@@ -410,15 +410,30 @@ final class AppUIViewModelTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertNotNil(vm.inputValidationMessage, "Out-of-range south wall area must report validation error")
 
-        // 3. Valid custom surfaces produce an M02 payload cleanly (without silent fallback/clamp)
+        // 3. Valid custom surfaces produce a VALID M02 Detailed result end-to-end (zero blockers)
         vm.m02SouthWallAreaM2Text = "18.0"
         vm.runCalculation(env: env)
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertNil(vm.inputValidationMessage)
-        guard case .m02 = vm.payload else {
+        guard case .m02(let baseRes) = vm.payload else {
             XCTFail("Expected M02 payload for valid custom surfaces")
             return
         }
+        XCTAssertTrue(baseRes.isValid, "Expected zero blockers in M02 Detailed mode, got: \(baseRes.blockers)")
+        let q1Base = try XCTUnwrap(baseRes.output?.q1Transmission.value(in: .watt))
+
+        // 4. Raising roof & south wall temperatures strictly increases Q1
+        vm.m02RoofAmbientTempCText = "45.0"
+        vm.m02SouthWallTempCText = "42.0"
+        vm.runCalculation(env: env)
+        try await Task.sleep(for: .milliseconds(200))
+        guard case .m02(let hotRes) = vm.payload else {
+            XCTFail("Expected M02 payload for hot custom surfaces")
+            return
+        }
+        XCTAssertTrue(hotRes.isValid, "Unexpected blockers: \(hotRes.blockers)")
+        let q1Hot = try XCTUnwrap(hotRes.output?.q1Transmission.value(in: .watt))
+        XCTAssertGreaterThan(q1Hot, q1Base)
     }
 }
 #endif
