@@ -168,7 +168,7 @@ public struct CompressorQuickSelectorView: View {
                     )
                     Divider()
                     inputRow(
-                        title: isRU ? "Конденсация tc (dew)" : "Condensing tc (dew)",
+                        title: isRU ? "Конденс. tc (dew)" : "Cond. tc (dew)",
                         unit: "°C",
                         text: $condTempText,
                         helpTitle: isRU ? "Температура конденсации tc (dew)" : "Condensing temp tc (dew)",
