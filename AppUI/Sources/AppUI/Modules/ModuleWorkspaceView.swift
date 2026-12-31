@@ -138,7 +138,7 @@ public struct ModuleWorkspaceView: View {
             if let msg = vm.inputValidationMessage {
                 Section {
                     Label(msg, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.statusBlocked)
                         .font(.subheadline)
                 }
             }
@@ -190,14 +190,14 @@ public struct ModuleWorkspaceView: View {
                         systemImage: "xmark.octagon.fill"
                     )
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AppTheme.statusBlocked)
 
                     ForEach(trace.blockers.indices, id: \.self) { idx in
                         let b = trace.blockers[idx]
                         VStack(alignment: .leading, spacing: 2) {
                             Text(b.code)
                                 .font(.caption.monospaced().bold())
-                                .foregroundStyle(.red)
+                                .foregroundStyle(AppTheme.statusBlocked)
                             Text(b.message)
                                 .font(.caption)
                             if let param = b.affectedParameter {
@@ -219,13 +219,13 @@ public struct ModuleWorkspaceView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(w.code)
                                 .font(.caption.monospaced().bold())
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(AppTheme.statusWarning)
                             Text(w.message)
                                 .font(.caption)
                         }
                     }
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(AppTheme.statusWarning)
             }
         }
 
@@ -380,7 +380,7 @@ public struct ModuleWorkspaceView: View {
                                     Spacer()
                                     Text(String(format: "COP %.3f", cand.cop.rawValue))
                                         .font(.subheadline.monospacedDigit().weight(.bold))
-                                        .foregroundStyle(.green)
+                                        .foregroundStyle(AppTheme.statusValid)
                                 }
                                 Text(
                                     String(
@@ -409,7 +409,7 @@ public struct ModuleWorkspaceView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(rej.model) [\(rej.errorCode)]")
                                         .font(.caption.monospaced().bold())
-                                        .foregroundStyle(.orange)
+                                        .foregroundStyle(AppTheme.statusWarning)
                                     Text(rej.reason)
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
@@ -464,7 +464,7 @@ public struct ModuleWorkspaceView: View {
                                     : "No verified bundled series matches \(out.refrigerant.rawValue) (zero substitution)."
                             )
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(AppTheme.statusWarning)
                         } else {
                             ForEach(rating.matchingSeries) { series in
                                 VStack(alignment: .leading, spacing: 2) {
@@ -724,7 +724,7 @@ public struct ModuleWorkspaceView: View {
                 } else if let note = rec.mspNote {
                     Text(note)
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(AppTheme.statusWarning)
                 }
             }
 
@@ -749,7 +749,7 @@ public struct ModuleWorkspaceView: View {
                 } else if let note = rec.contactorNote {
                     Text(note)
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(AppTheme.statusWarning)
                 }
             }
 
@@ -762,7 +762,7 @@ public struct ModuleWorkspaceView: View {
                     if let note = rec.rcboNote {
                         Text(note)
                             .font(.caption2)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(AppTheme.statusWarning)
                     }
                 } else {
                     if let r1 = rec.rcbo1PN {
@@ -786,7 +786,7 @@ public struct ModuleWorkspaceView: View {
                     ForEach(rec.warnings, id: \.self) { warning in
                         Label(warning, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption2)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(AppTheme.statusWarning)
                     }
                 }
             }
@@ -852,15 +852,15 @@ public struct ModuleWorkspaceView: View {
         switch status {
         case .valid:
             Label(isRU ? "Валидно" : "Valid", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(AppTheme.statusValid)
                 .font(.subheadline.weight(.semibold))
         case .warning:
             Label(isRU ? "С предупреждениями" : "Warning", systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(AppTheme.statusWarning)
                 .font(.subheadline.weight(.semibold))
         case .blocked:
             Label(isRU ? "Заблокировано" : "Blocked", systemImage: "xmark.octagon.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.statusBlocked)
                 .font(.subheadline.weight(.bold))
         }
     }

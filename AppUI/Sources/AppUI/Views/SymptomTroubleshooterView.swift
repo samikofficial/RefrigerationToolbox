@@ -846,6 +846,33 @@ public struct SymptomDetailView: View {
         self.symptom = symptom
     }
 
+    public static func formatShareText(symptom: FaultSymptom, isRU: Bool) -> String {
+        let title = isRU ? symptom.titleRU : symptom.titleEN
+        let signature = isRU ? symptom.gaugeSignatureRU : symptom.gaugeSignatureEN
+        let checks = isRU ? symptom.checkFirstRU : symptom.checkFirstEN
+
+        var lines: [String] = [
+            "[\(symptom.severity.label(isRU: isRU))] \(title)",
+            (isRU ? "Признаки на приборах: " : "Gauge Signature: ") + signature,
+            "",
+            isRU ? "Что проверить в первую очередь:" : "Check First:"
+        ]
+        for (idx, step) in checks.enumerated() {
+            lines.append("\(idx + 1). \(step)")
+        }
+        lines.append("")
+        lines.append(isRU ? "Вероятные причины и действия:" : "Probable Causes & Actions:")
+        for (idx, item) in symptom.causesAndFixes.enumerated() {
+            let cause = isRU ? item.causeRU : item.causeEN
+            let action = isRU ? item.actionRU : item.actionEN
+            lines.append("\(idx + 1). \(cause) → \(action)")
+        }
+        lines.append("")
+        lines.append((isRU ? "Основа: " : "Basis: ") + symptom.normativeBasis)
+        lines.append("Refrigeration Toolbox")
+        return lines.joined(separator: "\n")
+    }
+
     public var body: some View {
         let isRU = env.unitPreferences.isRU
         let checks = isRU ? symptom.checkFirstRU : symptom.checkFirstEN
@@ -963,5 +990,13 @@ public struct SymptomDetailView: View {
         .background(AppTheme.pageBackground)
         .navigationTitle(isRU ? "Карточка неисправности" : "Fault Card")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: Self.formatShareText(symptom: symptom, isRU: isRU)) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .accessibilityLabel(isRU ? "Поделиться карточкой неисправности" : "Share Fault Card")
+            }
+        }
     }
 }

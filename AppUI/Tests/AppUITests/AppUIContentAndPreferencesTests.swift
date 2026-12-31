@@ -652,5 +652,54 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(transportRU.contains("R448A"))
         XCTAssertTrue(transportRU.contains("table gap"))
     }
+
+    func testSymptomDetailViewFormatShareTextIncludesSignatureChecksCausesAndBasis() throws {
+        let symptom = try XCTUnwrap(SymptomTroubleshooterView.symptoms.first)
+        let firstCheckRU = try XCTUnwrap(symptom.checkFirstRU.first)
+        let firstCause = try XCTUnwrap(symptom.causesAndFixes.first)
+
+        let ru = SymptomDetailView.formatShareText(symptom: symptom, isRU: true)
+        XCTAssertTrue(ru.contains("[\(symptom.severity.label(isRU: true))]"))
+        XCTAssertTrue(ru.contains(symptom.titleRU))
+        XCTAssertTrue(ru.contains(symptom.gaugeSignatureRU))
+        XCTAssertTrue(ru.contains("Что проверить в первую очередь:"))
+        XCTAssertTrue(ru.contains("1. \(firstCheckRU)"))
+        XCTAssertTrue(ru.contains("\(firstCause.causeRU) → \(firstCause.actionRU)"))
+        XCTAssertTrue(ru.contains(symptom.normativeBasis))
+        XCTAssertTrue(ru.contains("Refrigeration Toolbox"))
+
+        let en = SymptomDetailView.formatShareText(symptom: symptom, isRU: false)
+        XCTAssertTrue(en.contains("[\(symptom.severity.label(isRU: false))]"))
+        XCTAssertTrue(en.contains(symptom.titleEN))
+        XCTAssertTrue(en.contains(symptom.gaugeSignatureEN))
+        XCTAssertTrue(en.contains("Check First:"))
+        XCTAssertTrue(en.contains("\(firstCause.causeEN) → \(firstCause.actionEN)"))
+        XCTAssertTrue(en.contains(symptom.normativeBasis))
+        XCTAssertTrue(en.contains("Refrigeration Toolbox"))
+    }
+
+    func testHandbookArticleDetailViewFormatShareTextIncludesSectionsFormulaAndBasis() throws {
+        let article = try XCTUnwrap(EngineeringHandbookContent.articles.first { $0.sections.contains { $0.formula != nil } })
+        let firstSection = try XCTUnwrap(article.sections.first)
+        let formulaSection = try XCTUnwrap(article.sections.first { $0.formula != nil })
+        let formula = try XCTUnwrap(formulaSection.formula)
+
+        let ru = HandbookArticleDetailView.formatShareText(article: article, isRU: true)
+        XCTAssertTrue(ru.contains(article.title(isRU: true)))
+        XCTAssertTrue(ru.contains(article.subtitle(isRU: true)))
+        XCTAssertTrue(ru.contains(firstSection.heading(isRU: true)))
+        XCTAssertTrue(ru.contains(firstSection.body(isRU: true)))
+        XCTAssertTrue(ru.contains("Формула: \(formula)"))
+        XCTAssertTrue(ru.contains(article.normativeBasis))
+        XCTAssertTrue(ru.contains("Refrigeration Toolbox"))
+
+        let en = HandbookArticleDetailView.formatShareText(article: article, isRU: false)
+        XCTAssertTrue(en.contains(article.title(isRU: false)))
+        XCTAssertTrue(en.contains(article.subtitle(isRU: false)))
+        XCTAssertTrue(en.contains(firstSection.heading(isRU: false)))
+        XCTAssertTrue(en.contains("Formula: \(formula)"))
+        XCTAssertTrue(en.contains(article.normativeBasis))
+        XCTAssertTrue(en.contains("Refrigeration Toolbox"))
+    }
 }
 #endif

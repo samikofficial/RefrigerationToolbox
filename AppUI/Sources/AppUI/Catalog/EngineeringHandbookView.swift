@@ -9,6 +9,28 @@ public struct HandbookArticleDetailView: View {
         self.article = article
     }
 
+    public static func formatShareText(article: HandbookArticle, isRU: Bool) -> String {
+        var lines: [String] = [
+            article.title(isRU: isRU),
+            article.subtitle(isRU: isRU),
+            ""
+        ]
+        for section in article.sections {
+            lines.append(section.heading(isRU: isRU))
+            lines.append(section.body(isRU: isRU))
+            if let formula = section.formula {
+                lines.append((isRU ? "Формула: " : "Formula: ") + formula)
+            }
+            if let takeaway = section.keyTakeaway(isRU: isRU) {
+                lines.append((isRU ? "Важно: " : "Key Takeaway: ") + takeaway)
+            }
+            lines.append("")
+        }
+        lines.append((isRU ? "Нормативная основа: " : "Basis: ") + article.normativeBasis)
+        lines.append("Refrigeration Toolbox")
+        return lines.joined(separator: "\n")
+    }
+
     public var body: some View {
         let isRU = env.unitPreferences.isRU
 
@@ -72,7 +94,7 @@ public struct HandbookArticleDetailView: View {
                             HStack(alignment: .top, spacing: 8) {
                                 Image(systemName: "lightbulb.fill")
                                     .font(.subheadline)
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(AppTheme.statusWarning)
                                     .padding(.top, 1)
                                 Text(takeaway)
                                     .font(.subheadline)
@@ -80,7 +102,7 @@ public struct HandbookArticleDetailView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
-                            .background(Color.orange.opacity(0.09))
+                            .background(AppTheme.statusWarning.opacity(0.09))
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                     }
@@ -104,6 +126,14 @@ public struct HandbookArticleDetailView: View {
         .background(AppTheme.pageBackground)
         .navigationTitle(article.category(isRU: isRU))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: Self.formatShareText(article: article, isRU: isRU)) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .accessibilityLabel(isRU ? "Поделиться статьёй" : "Share Guide")
+            }
+        }
     }
 }
 
