@@ -156,8 +156,8 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         XCTAssertGreaterThan(reqKW, s.expectedMinKW, "\(s.id) required capacity \(reqKW) kW below expected min \(s.expectedMinKW)")
         XCTAssertLessThan(reqKW, s.expectedMaxKW, "\(s.id) required capacity \(reqKW) kW above expected max \(s.expectedMaxKW)")
 
-        // Analytical check on runtime multiplier (24 / tau_run)
-        XCTAssertEqual(out.runtimeRatioKrv.rawRatio, 24.0 / s.runtimeH, accuracy: 1e-4, "\(s.id) runtime ratio mismatch")
+        // Analytical check on working-time coefficient Krv (tau_run / 24)
+        XCTAssertEqual(out.runtimeRatioKrv.rawRatio, s.runtimeH / 24.0, accuracy: 1e-4, "\(s.id) runtime ratio mismatch")
         return out
     }
 
@@ -188,6 +188,7 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
             ),
             cleanOverallU: try .wPerM2K(cleanU),
             foulingFactor: try .init(value: fouling, unit: .squareMeterKelvinPerWatt),
+            lmtdCorrectionFactor: try .init(rawRatio: 1.0),
             siteAltitude: try .meter(altitudeM)
         )
         let res = M04HeatExchangerCalculator.calculate(input: input, thermo: thermo)
