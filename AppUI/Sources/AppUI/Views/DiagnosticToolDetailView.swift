@@ -3093,8 +3093,12 @@ public struct DiagnosticReportExportSheet: View {
                 if requestedKind == .final && isBlocked {
                     Label(
                         isRU
-                            ? "Расчёт заблокирован — отчёт будет помечен как ЧЕРНОВИК (RV-05/RV-07)."
-                            : "Calculation is blocked — report will be downgraded to DRAFT (RV-05/RV-07).",
+                            ? (sections.count > 1
+                                ? "Один или несколько разделов заблокированы — отчёт будет помечен как ЧЕРНОВИК (RV-05/RV-07)."
+                                : "Расчёт заблокирован — отчёт будет помечен как ЧЕРНОВИК (RV-05/RV-07).")
+                            : (sections.count > 1
+                                ? "One or more sections are blocked — report will be downgraded to DRAFT (RV-05/RV-07)."
+                                : "Calculation is blocked — report will be downgraded to DRAFT (RV-05/RV-07)."),
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.caption)

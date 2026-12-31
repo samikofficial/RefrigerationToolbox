@@ -297,6 +297,16 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         ]
         XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: contiguous, isRU: true), "Камера 4")
         XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: contiguous, isRU: false), "Room 4")
+
+        XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: [], isRU: true), "Камера 1")
+        XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: [], isRU: false), "Room 1")
+
+        let crossLang = [
+            DiversityRoomRow(name: "  камера 1  ", peakLoadKWText: "5.0"),
+            DiversityRoomRow(name: "Room 2", peakLoadKWText: "6.0")
+        ]
+        XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: crossLang, isRU: true), "Камера 3")
+        XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: crossLang, isRU: false), "Room 3")
     }
 
     func testMultiSectionDiagnosticReportBundleBuilderPreservesAllSectionsAndBlockedDowngrade() throws {

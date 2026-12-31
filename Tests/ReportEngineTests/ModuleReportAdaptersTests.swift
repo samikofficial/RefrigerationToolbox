@@ -324,6 +324,8 @@ final class ModuleReportAdaptersTests: XCTestCase {
             ),
             thermo: thermo
         )
+        XCTAssertEqual(m01Res.status, .warning)
+        XCTAssertNotNil(m01Res.output)
         let sec = try ReportSectionAdapter.adaptM01(
             m01Res,
             sectionId: "sec-quick-selector-m01",
@@ -347,8 +349,10 @@ final class ModuleReportAdaptersTests: XCTestCase {
         )
         let doc = try ReportDocumentBuilder.build(from: bundle)
         XCTAssertEqual(doc.reportKind, .final)
+        XCTAssertNil(doc.header.draftWatermark)
         let html = try XCTUnwrap(String(data: HTMLReportExporter.export(doc), encoding: .utf8))
         XCTAssertTrue(html.contains("Compressor Screening"))
+        XCTAssertTrue(html.contains("R448A"))
         let jsonData = try CanonicalJSONReportExporter.export(doc, pretty: true)
         XCTAssertFalse(jsonData.isEmpty)
         _ = try JSONSerialization.jsonObject(with: jsonData)
