@@ -880,7 +880,8 @@ public struct ReportExportSheet: View {
                     .buttonStyle(.borderedProminent)
                 }
 
-                if let doc = try? vm.buildReportDocument(kind: canFinal ? requestedKind : .draft, env: env) {
+                switch buildReportResult(kind: canFinal ? requestedKind : .draft) {
+                case .success(let doc):
                     let pdfData = PDFReportRenderer.renderPDFData(
                         doc,
                         organizationHeader: env.unitPreferences.formattedReportHeader
@@ -923,6 +924,20 @@ public struct ReportExportSheet: View {
                         }
                     }
                     .padding(.bottom)
+
+                case .failure(let error):
+                    Spacer()
+                    Label(
+                        isRU
+                            ? "Не удалось сформировать отчёт: \(error.localizedDescription)"
+                            : "Unable to build report: \(error.localizedDescription)",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.statusBlocked)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    Spacer()
                 }
             }
             .navigationTitle(isRU ? "Экспорт отчёта" : "Report Export")
@@ -935,6 +950,14 @@ public struct ReportExportSheet: View {
             .sheet(isPresented: $showPaywall) {
                 ProPaywallSheet()
             }
+        }
+    }
+
+    private func buildReportResult(kind: ReportDocumentKind) -> Result<ReportDocument, Error> {
+        do {
+            return .success(try vm.buildReportDocument(kind: kind, env: env))
+        } catch {
+            return .failure(error)
         }
     }
 

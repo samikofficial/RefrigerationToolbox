@@ -942,6 +942,8 @@ public struct ModuleReportShareSheet: View {
     public let payload: ModuleCalculatedPayload
     public let env: AppEnvironment
     @Environment(\.dismiss) private var dismiss
+    @State private var requestedKind: ReportDocumentKind = .draft
+    @State private var showPaywall: Bool = false
 
     public init(payload: ModuleCalculatedPayload, env: AppEnvironment) {
         self.payload = payload
@@ -950,75 +952,154 @@ public struct ModuleReportShareSheet: View {
 
     public var body: some View {
         let isRU = env.unitPreferences.isRU
+        let canProFinal = FeatureGate.canExportBrandedFinalPDF(tier: env.activeTier)
+        let buildResult = buildReportResult(effectiveKind: canProFinal ? requestedKind : .draft)
 
         NavigationStack {
-            List {
-                if let section = try? ModuleReportAdapterBridge.makeSection(
-                    from: payload,
-                    atmosphericReference: env.unitPreferences.atmosphericReference
-                ),
-                   let doc = try? ReportDocumentBuilder.build(
-                       from: ReportSourceBundle(
-                           projectId: nil,
-                           projectName: section.title,
-                           generatedAtISO: CanonicalTimestamp.format(Date()),
-                           appVersion: env.appVersion,
-                           coreVersion: env.coreVersion.stringValue,
-                           catalog: ReportCatalogIdentity(
-                               catalogVersion: env.activeCatalogPointer.catalogVersion,
-                               catalogSHA256: env.activeCatalogPointer.sha256,
-                               channel: env.activeCatalogPointer.channel
-                           ),
-                           requestedKind: .draft,
-                           language: env.unitPreferences.language,
-                           sections: [section],
-                           embeddedPHDiagramSVG: ModuleReportAdapterBridge.makeEmbeddedPHSVG(from: [payload], env: env)
-                       )
-                   ) {
-                    Section(isRU ? "Отчёт модуля (ReportEngine)" : "Module Report (ReportEngine)") {
-                        LabeledContent("Section", value: section.sectionId)
-                        LabeledContent("SHA-256", value: String(doc.integrity.documentSHA256.prefix(16)) + "...")
-                            .font(.caption.monospaced())
-                        LabeledContent(isRU ? "Допущения (.fast)" : "Assumptions", value: "\(doc.assumptionsRegister.count)")
-                        LabeledContent(isRU ? "Источники" : "Sources", value: "\(doc.sourcesRegister.count)")
+            VStack(spacing: 12) {
+                Picker(isRU ? "Тип отчёта" : "Report Kind", selection: $requestedKind) {
+                    Text(isRU ? "Черновик (Draft)" : "Draft").tag(ReportDocumentKind.draft)
+                    Text(isRU ? "Финальный (Final)" : "Final").tag(ReportDocumentKind.final)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                if requestedKind == .final && !canProFinal {
+                    Button(isRU ? "Открыть Pro для финального бланка" : "Unlock Pro for Branded Final PDF") {
+                        showPaywall = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+
+                switch buildResult {
+                case .success(let built):
+                    let section = built.section
+                    let doc = built.doc
+                    let safeBase = Self.sanitizedFilename("\(section.sectionId)_\(doc.reportKind.rawValue)")
+
+                    if requestedKind == .final && section.status == .blocked {
+                        Label(
+                            isRU
+                                ? "Расчёт заблокирован — отчёт будет помечен как ЧЕРНОВИК."
+                                : "Calculation blocked — report will be downgraded to DRAFT.",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal)
                     }
 
-                    Section(isRU ? "Поделиться" : "Share") {
-                        let pdfData = PDFReportRenderer.renderPDFData(
-                            doc,
-                            organizationHeader: env.unitPreferences.formattedReportHeader
-                        )
-                        if let pdfURL = writeTempFile(data: pdfData, filename: "\(section.sectionId).pdf") {
+                    HStack(spacing: 12) {
+                        Label(section.sectionId, systemImage: "doc.text")
+                        Text("•")
+                        Text(String(doc.integrity.documentSHA256.prefix(10)))
+                            .monospaced()
+                        Spacer()
+                        Text(isRU ? "Доп.: \(doc.assumptionsRegister.count)" : "Assump.: \(doc.assumptionsRegister.count)")
+                        Text(isRU ? "Ист.: \(doc.sourcesRegister.count)" : "Src.: \(doc.sourcesRegister.count)")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal)
+
+                    let pdfData = PDFReportRenderer.renderPDFData(
+                        doc,
+                        organizationHeader: env.unitPreferences.formattedReportHeader
+                    )
+                    PDFKitPreviewView(pdfData: pdfData)
+                        .frame(maxHeight: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .padding(.horizontal)
+
+                    HStack(spacing: 12) {
+                        if let pdfURL = writeTempFile(data: pdfData, filename: "\(safeBase).pdf") {
                             ShareLink(item: pdfURL) {
-                                Label(isRU ? "PDF-отчёт (черновик)" : "PDF Report (Draft)", systemImage: "doc.richtext")
+                                Label("PDF", systemImage: "square.and.arrow.up")
                             }
+                            .buttonStyle(.borderedProminent)
                         }
                         if let jsonData = try? CanonicalJSONReportExporter.export(doc, pretty: true),
-                           let jsonURL = writeTempFile(data: jsonData, filename: "\(section.sectionId).json") {
+                           let jsonURL = writeTempFile(data: jsonData, filename: "\(safeBase).json") {
                             ShareLink(item: jsonURL) {
-                                Label("Canonical JSON", systemImage: "curlybraces")
+                                Label("JSON", systemImage: "curlybraces")
                             }
+                            .buttonStyle(.bordered)
                         }
                         let htmlData = HTMLReportExporter.export(doc)
-                        if let htmlURL = writeTempFile(data: htmlData, filename: "\(section.sectionId).html") {
+                        if let htmlURL = writeTempFile(data: htmlData, filename: "\(safeBase).html") {
                             ShareLink(item: htmlURL) {
-                                Label("HTML Report", systemImage: "globe")
+                                Label("HTML", systemImage: "globe")
                             }
+                            .buttonStyle(.bordered)
                         }
                     }
-                } else {
-                    Text(isRU ? "Не удалось сформировать отчёт." : "Unable to build module report.")
-                        .foregroundStyle(.red)
+                    .padding(.bottom)
+
+                case .failure(let error):
+                    Spacer()
+                    Label(
+                        isRU
+                            ? "Не удалось сформировать отчёт: \(error.localizedDescription)"
+                            : "Unable to build report: \(error.localizedDescription)",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.statusBlocked)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    Spacer()
                 }
             }
-            .navigationTitle(isRU ? "Поделиться отчётом модуля" : "Share Module Report")
+            .navigationTitle(isRU ? "Отчёт модуля" : "Module Report")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isRU ? "Закрыть" : "Close") { dismiss() }
                 }
             }
+            .sheet(isPresented: $showPaywall) {
+                ProPaywallSheet()
+            }
         }
+    }
+
+    private func buildReportResult(
+        effectiveKind: ReportDocumentKind
+    ) -> Result<(section: ReportSourceSection, doc: ReportDocument), Error> {
+        do {
+            let section = try ModuleReportAdapterBridge.makeSection(
+                from: payload,
+                atmosphericReference: env.unitPreferences.atmosphericReference
+            )
+            let doc = try ReportDocumentBuilder.build(
+                from: ReportSourceBundle(
+                    projectId: nil,
+                    projectName: section.title,
+                    generatedAtISO: CanonicalTimestamp.format(Date()),
+                    appVersion: env.appVersion,
+                    coreVersion: env.coreVersion.stringValue,
+                    catalog: ReportCatalogIdentity(
+                        catalogVersion: env.activeCatalogPointer.catalogVersion,
+                        catalogSHA256: env.activeCatalogPointer.sha256,
+                        channel: env.activeCatalogPointer.channel
+                    ),
+                    requestedKind: effectiveKind,
+                    language: env.unitPreferences.language,
+                    sections: [section],
+                    embeddedPHDiagramSVG: ModuleReportAdapterBridge.makeEmbeddedPHSVG(from: [payload], env: env)
+                )
+            )
+            return .success((section: section, doc: doc))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private static func sanitizedFilename(_ raw: String) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        let scalars = raw.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" }
+        let cleaned = String(scalars)
+        return cleaned.isEmpty ? "module_report" : cleaned
     }
 
     private func writeTempFile(data: Data, filename: String) -> URL? {
