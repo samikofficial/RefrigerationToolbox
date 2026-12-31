@@ -112,7 +112,7 @@ public enum PDFReportRenderer {
             beginNewPage()
 
             // Header Block
-            if let org = organizationHeader, !org.isEmpty, document.reportKind == .final {
+            if let org = organizationHeader, !org.isEmpty {
                 drawLine(org, font: .systemFont(ofSize: 10, weight: .semibold), color: .secondaryLabel, spacingAfter: 4)
             }
 

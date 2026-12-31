@@ -33,6 +33,8 @@ public struct UnitDisplayPreferences: Sendable, Hashable {
     public var language: ReportLanguage
     public var wifiOnlyOTA: Bool
     public var favoriteRefrigerants: [Refrigerant]
+    public var organizationName: String
+    public var engineerName: String
 
     public init(
         pressureScale: PressureDisplayScale = .gaugeBar,
@@ -41,7 +43,9 @@ public struct UnitDisplayPreferences: Sendable, Hashable {
         atmosphericStationLabel: String = "ISO 2533 / Sea Level (1.01325 bar(a))",
         language: ReportLanguage = .ru,
         wifiOnlyOTA: Bool = true,
-        favoriteRefrigerants: [Refrigerant] = [.R404A, .R448A, .R134a]
+        favoriteRefrigerants: [Refrigerant] = [.R404A, .R448A, .R134a],
+        organizationName: String = "",
+        engineerName: String = ""
     ) {
         self.pressureScale = pressureScale
         self.temperatureUnit = temperatureUnit
@@ -50,9 +54,22 @@ public struct UnitDisplayPreferences: Sendable, Hashable {
         self.language = language
         self.wifiOnlyOTA = wifiOnlyOTA
         self.favoriteRefrigerants = favoriteRefrigerants
+        self.organizationName = organizationName
+        self.engineerName = engineerName
     }
 
     public var isRU: Bool { language == .ru }
+
+    public var formattedReportHeader: String? {
+        let org = organizationName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let eng = engineerName.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch (org.isEmpty, eng.isEmpty) {
+        case (true, true): return nil
+        case (false, true): return org
+        case (true, false): return eng
+        case (false, false): return "\(org) • \(eng)"
+        }
+    }
 }
 
 /// Root `@MainActor @Observable` dependency container for `AppUI` (`04-ios-appui-architecture.md` §6).
@@ -92,6 +109,8 @@ public final class AppEnvironment {
     public let appBuild: String = "1"
 
     private static let favoritesDefaultsKey = "rt.favoriteRefrigerants.v1"
+    private static let organizationDefaultsKey = "rt.profile.organization.v1"
+    private static let engineerDefaultsKey = "rt.profile.engineer.v1"
 
     public func isFavoriteRefrigerant(_ refrigerant: Refrigerant) -> Bool {
         unitPreferences.favoriteRefrigerants.contains(refrigerant)
@@ -108,6 +127,13 @@ public final class AppEnvironment {
         }
         unitPreferences.favoriteRefrigerants = current
         UserDefaults.standard.set(current.map(\.rawValue), forKey: Self.favoritesDefaultsKey)
+    }
+
+    public func saveEngineerProfile(organization: String, engineer: String) {
+        unitPreferences.organizationName = organization
+        unitPreferences.engineerName = engineer
+        UserDefaults.standard.set(organization, forKey: Self.organizationDefaultsKey)
+        UserDefaults.standard.set(engineer, forKey: Self.engineerDefaultsKey)
     }
 
     private var tierObservationTask: Task<Void, Never>?
@@ -129,6 +155,14 @@ public final class AppEnvironment {
             if !parsed.isEmpty {
                 resolvedPrefs.favoriteRefrigerants = parsed
             }
+        }
+        if resolvedPrefs.organizationName.isEmpty,
+           let savedOrg = UserDefaults.standard.string(forKey: Self.organizationDefaultsKey) {
+            resolvedPrefs.organizationName = savedOrg
+        }
+        if resolvedPrefs.engineerName.isEmpty,
+           let savedEng = UserDefaults.standard.string(forKey: Self.engineerDefaultsKey) {
+            resolvedPrefs.engineerName = savedEng
         }
         self.unitPreferences = resolvedPrefs
 

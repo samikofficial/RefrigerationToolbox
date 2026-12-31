@@ -38,6 +38,59 @@ public struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
+                Section(isRU ? "Профиль инженера (шапка PDF)" : "Engineer Profile (PDF Header)") {
+                    TextField(
+                        isRU ? "Организация / компания" : "Company / Organization",
+                        text: Binding(
+                            get: { env.unitPreferences.organizationName },
+                            set: { newValue in
+                                env.saveEngineerProfile(
+                                    organization: newValue,
+                                    engineer: env.unitPreferences.engineerName
+                                )
+                            }
+                        )
+                    )
+                    .textContentType(.organizationName)
+                    .autocorrectionDisabled()
+
+                    TextField(
+                        isRU ? "ФИО инженера" : "Engineer Name",
+                        text: Binding(
+                            get: { env.unitPreferences.engineerName },
+                            set: { newValue in
+                                env.saveEngineerProfile(
+                                    organization: env.unitPreferences.organizationName,
+                                    engineer: newValue
+                                )
+                            }
+                        )
+                    )
+                    .textContentType(.name)
+                    .autocorrectionDisabled()
+
+                    if let header = env.unitPreferences.formattedReportHeader {
+                        LabeledContent {
+                            Text(header)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.trailing)
+                        } label: {
+                            Text(isRU ? "Шапка PDF" : "PDF Header")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text(
+                            isRU
+                                ? "Указанные данные будут отображаться в шапке экспортируемых PDF-отчётов."
+                                : "These details will appear in the header of exported PDF reports."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {

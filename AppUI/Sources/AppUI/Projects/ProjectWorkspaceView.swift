@@ -514,6 +514,32 @@ public struct ProjectWorkspaceView: View {
                         Text(ref.rawValue).tag(ref)
                     }
                 }
+                if !env.unitPreferences.favoriteRefrigerants.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(env.unitPreferences.favoriteRefrigerants, id: \.self) { ref in
+                                let isSelected = (vm.plantRefrigerant == ref)
+                                Button {
+                                    AppHaptics.selection()
+                                    vm.plantRefrigerant = ref
+                                } label: {
+                                    Text(ref.rawValue)
+                                        .font(.caption.weight(.semibold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(isSelected ? AppTheme.accent : AppTheme.pageBackground)
+                                        .foregroundStyle(isSelected ? .white : .primary)
+                                        .clipShape(Capsule())
+                                        .overlay(
+                                            Capsule()
+                                                .strokeBorder(isSelected ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
                 NumericQuantityField(
                     label: isRU ? "Кипение t₀" : "Evap t₀",
                     unit: "°C",
@@ -552,6 +578,7 @@ public struct ProjectWorkspaceView: View {
             }
 
             Button {
+                AppHaptics.impactMedium()
                 Task { await vm.runEntirePlant(env: env) }
             } label: {
                 HStack {
@@ -562,23 +589,7 @@ public struct ProjectWorkspaceView: View {
             .disabled(vm.isRunningPlant)
 
             if let plant = vm.lastPlantResult {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(
-                        plant.isValid
-                            ? (isRU ? "Цепочка проекта рассчитана" : "Plant workflow valid")
-                            : (isRU ? "Остановлено на \(plant.blockedStage?.rawValue ?? "?")" : "Blocked at \(plant.blockedStage?.rawValue ?? "?")"),
-                        systemImage: plant.isValid ? "checkmark.circle.fill" : "xmark.octagon.fill"
-                    )
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(plant.isValid ? .green : .red)
-
-                    ForEach(plant.blockers.indices, id: \.self) { idx in
-                        Text("• [\(plant.blockers[idx].code)] \(plant.blockers[idx].message)")
-                            .font(.caption2)
-                            .foregroundStyle(.red)
-                    }
-                }
-                .padding(.vertical, 2)
+                plantPipelineSummaryCard(plant: plant, isRU: isRU)
             }
 
             Button {
@@ -622,6 +633,150 @@ public struct ProjectWorkspaceView: View {
                     .font(.caption)
                     .foregroundStyle(.teal)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func plantPipelineSummaryCard(plant: PlantWorkflowResult, isRU: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: plant.isValid ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                    .foregroundStyle(plant.isValid ? AppTheme.statusValid : AppTheme.statusBlocked)
+                Text(
+                    plant.isValid
+                        ? (isRU ? "Цепочка проекта рассчитана" : "Plant Pipeline Summary")
+                        : (isRU ? "Остановлено на \(plant.blockedStage?.rawValue ?? "?")" : "Blocked at \(plant.blockedStage?.rawValue ?? "?")")
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(plant.isValid ? AppTheme.statusValid : AppTheme.statusBlocked)
+                Spacer()
+            }
+
+            if plant.isValid {
+                VStack(spacing: 6) {
+                    if let m01 = plant.m01Cycle?.output {
+                        let q0KW: Double? = plant.m02ColdRoom?.output?.requiredEquipmentCapacity.value(in: .kilowatt)
+                            ?? m01.massFlow.map { $0.value(in: .kgPerSecond) * m01.specificCoolingCapacity.value(in: .kilojoulePerKg) }
+                        let copValue = m01.copEffective?.rawValue ?? m01.copTheoretical.rawValue
+                        let copLabel = m01.copEffective != nil ? "COP" : "COPₜₕ"
+                        let pElKW = m01.electricalPowerInput?.value(in: .kilowatt)
+                        HStack(spacing: 8) {
+                            pipelineStageBadge("M01", color: AppTheme.lowPressure)
+                            if let q0KW {
+                                pipelineMetric(isRU ? "Q₀" : "Q₀", value: String(format: "%.2f %@", q0KW, isRU ? "кВт" : "kW"))
+                            }
+                            pipelineMetric(copLabel, value: String(format: "%.2f", copValue))
+                            if let pElKW {
+                                pipelineMetric(isRU ? "P_эл" : "Pₑₗ", value: String(format: "%.2f %@", pElKW, isRU ? "кВт" : "kW"))
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
+
+                    if let m04 = plant.m04Condenser?.output {
+                        HStack(spacing: 8) {
+                            pipelineStageBadge("M04", color: AppTheme.highPressure)
+                            if let area = m04.requiredArea {
+                                pipelineMetric(isRU ? "F конд." : "Area", value: String(format: "%.2f m²", area.value(in: .squareMeter)))
+                            }
+                            pipelineMetric("LMTD", value: String(format: "%.1f K", m04.lmtd.value(in: .kelvinDelta)))
+                            Spacer(minLength: 0)
+                        }
+                    }
+
+                    if let m05 = plant.m05Piping?.output {
+                        let hasOilIssue = m05.lines.contains { $0.oilReturnStatus == .insufficientVelocity }
+                        HStack(spacing: 8) {
+                            pipelineStageBadge("M05", color: hasOilIssue ? AppTheme.statusWarning : AppTheme.statusValid)
+                            Text(
+                                isRU
+                                    ? "Линий: \(m05.lines.count) • \(hasOilIssue ? "риск возврата масла" : "норма")"
+                                    : "Lines: \(m05.lines.count) • \(hasOilIssue ? "oil return warning" : "OK")"
+                            )
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(hasOilIssue ? AppTheme.statusWarning : .primary)
+                            Spacer(minLength: 0)
+                        }
+                    }
+
+                    if let m06 = plant.m06Vessels?.output {
+                        HStack(spacing: 8) {
+                            pipelineStageBadge("M06", color: AppTheme.highPressure)
+                            pipelineMetric(
+                                isRU ? "Ресивер" : "Receiver",
+                                value: String(format: "%.1f %@", m06.requiredReceiverVolume.value(in: .liter), isRU ? "л" : "L")
+                            )
+                            Spacer(minLength: 0)
+                        }
+                    }
+
+                    if let m08 = plant.m08Charge?.output?.charge {
+                        HStack(spacing: 8) {
+                            pipelineStageBadge("M08", color: AppTheme.accentTeal)
+                            pipelineMetric(
+                                isRU ? "Заправка" : "Charge",
+                                value: String(format: "%.2f %@", m08.totalCharge.value(in: .kilogram), isRU ? "кг" : "kg")
+                            )
+                            Spacer(minLength: 0)
+                        }
+                    }
+
+                    if let m13 = plant.m13Electrical?.output {
+                        HStack(spacing: 8) {
+                            pipelineStageBadge("M13", color: AppTheme.accent)
+                            pipelineMetric(
+                                "I",
+                                value: String(format: "%.1f A", m13.totalRunningCurrent.value(in: .ampere))
+                            )
+                            if let cable = m13.cableResult {
+                                pipelineMetric(
+                                    isRU ? "Кабель" : "Cable",
+                                    value: String(format: "%.1f %@", cable.selectedCrossSection.value(in: .squareMillimeter), isRU ? "мм²" : "mm²")
+                                )
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+            } else {
+                ForEach(plant.blockers.indices, id: \.self) { idx in
+                    Text("• [\(plant.blockers[idx].code)] \(plant.blockers[idx].message)")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.statusBlocked)
+                }
+            }
+        }
+        .padding(10)
+        .background(AppTheme.pageBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(
+                    (plant.isValid ? AppTheme.statusValid : AppTheme.statusBlocked).opacity(0.35),
+                    lineWidth: 1
+                )
+        )
+        .padding(.vertical, 2)
+    }
+
+    private func pipelineStageBadge(_ code: String, color: Color) -> some View {
+        Text(code)
+            .font(.caption2.weight(.bold).monospacedDigit())
+            .foregroundStyle(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.14))
+            .clipShape(Capsule())
+    }
+
+    private func pipelineMetric(_ label: String, value: String) -> some View {
+        HStack(spacing: 3) {
+            Text("\(label):")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.caption2.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.primary)
         }
     }
 }
@@ -670,7 +825,10 @@ public struct ReportExportSheet: View {
                 }
 
                 if let doc = try? vm.buildReportDocument(kind: canFinal ? requestedKind : .draft, env: env) {
-                    let pdfData = PDFReportRenderer.renderPDFData(doc)
+                    let pdfData = PDFReportRenderer.renderPDFData(
+                        doc,
+                        organizationHeader: env.unitPreferences.formattedReportHeader
+                    )
                     PDFKitPreviewView(pdfData: pdfData)
                         .frame(maxHeight: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: 10))

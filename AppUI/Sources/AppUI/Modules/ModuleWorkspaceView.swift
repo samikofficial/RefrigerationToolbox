@@ -773,7 +773,10 @@ public struct ModuleReportShareSheet: View {
                     }
 
                     Section(isRU ? "Поделиться" : "Share") {
-                        let pdfData = PDFReportRenderer.renderPDFData(doc)
+                        let pdfData = PDFReportRenderer.renderPDFData(
+                            doc,
+                            organizationHeader: env.unitPreferences.formattedReportHeader
+                        )
                         if let pdfURL = writeTempFile(data: pdfData, filename: "\(section.sectionId).pdf") {
                             ShareLink(item: pdfURL) {
                                 Label(isRU ? "PDF-отчёт (черновик)" : "PDF Report (Draft)", systemImage: "doc.richtext")
