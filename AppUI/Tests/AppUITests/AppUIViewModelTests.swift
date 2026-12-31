@@ -47,8 +47,9 @@ final class AppUIViewModelTests: XCTestCase {
                 name: "Chilled Meat",
                 specificHeatAboveFreezing: try SpecificHeatCapacity(value: 3.18, unit: .kilojoulePerKgK),
                 specificHeatBelowFreezing: try SpecificHeatCapacity(value: 1.72, unit: .kilojoulePerKgK),
-                latentHeatOfFusion: try Enthalpy.kJPerKg(232.0),
                 freezingPoint: try Temperature.celsius(-1.7),
+                latentHeatOfFreezing: try Enthalpy.kJPerKg(232.0),
+                respirationHeatPerTonne: nil,
                 sourceId: "gost-product-meat-v1"
             ),
             lightingPower: try ElectricalPower.kW(0.24),
@@ -78,7 +79,7 @@ final class AppUIViewModelTests: XCTestCase {
             evaporatorFanPower: fastInput.evaporatorFanPower
         )
         let detailedResult = M02ColdRoomLoadCalculator.calculate(input: detailedInput)
-        XCTAssertEqual(detailedResult.status, .blocked)
+        XCTAssertEqual(detailedResult.status, CalculationStatus.blocked)
         XCTAssertNil(detailedResult.output, "Blocked result must suppress output numbers")
         XCTAssertFalse(detailedResult.trace.blockers.isEmpty)
 
