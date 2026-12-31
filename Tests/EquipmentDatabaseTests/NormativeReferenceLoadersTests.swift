@@ -40,7 +40,8 @@ final class NormativeReferenceLoadersTests: XCTestCase {
         let ds = try NormativeReferenceLoaders.loadFoodThermalProperties(
             from: verifiedDirURL.appendingPathComponent("food_thermal_properties_v1.json")
         )
-        XCTAssertEqual(ds.products.count, 8)
+        XCTAssertEqual(ds.products.count, 7)
+        XCTAssertNil(ds.products.first { $0.productId.localizedCaseInsensitiveContains("pork") })
         XCTAssertEqual(ds.header.verificationStatus, "pending_pdf_verification")
         let beef = try XCTUnwrap(ds.products.first { $0.productId == "beef_lean" })
         XCTAssertEqual(beef.cryoscopicTemp.value(in: .celsius), -1.7, accuracy: 1e-6)

@@ -151,13 +151,28 @@ public struct TenModulesDashboardView: View {
                             .frame(width: 7, height: 7)
                         Text(
                             isRU
-                                ? "Офлайн • \(env.unitPreferences.pressureScale.rawValue)"
-                                : "Offline • \(env.unitPreferences.pressureScale.rawValue)"
+                                ? "Офлайн • Давление: \(env.unitPreferences.pressureScale == .gaugeBar ? "изб. bar(g)" : "абс. bar(a)")"
+                                : "Offline • Pressure: \(env.unitPreferences.pressureScale.rawValue)"
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 2)
+
+                    QuickGuideBanner(
+                        title: isRU ? "Как начать работу" : "Quick start guide",
+                        steps: isRU
+                            ? [
+                                "Выберите «Камера → Компрессор», чтобы посчитать холод для камеры и сразу увидеть подходящие компрессоры.",
+                                "Или откройте «Подбор компрессора», если уже знаете мощность Q₀, кипение t₀ и конденсацию tc.",
+                                "Нажимайте значок «?» рядом с любым параметром — там простое объяснение и типичные значения."
+                            ]
+                            : [
+                                "Open Room → Compressor to estimate room cooling load and screen matching compressors.",
+                                "Or use Compressor Selector if you already know Q₀, t₀, and tc.",
+                                "Tap the '?' icon next to any parameter for plain-language guidance and typical ranges."
+                            ]
+                    )
 
                     // 2 Prominent Hero Workflow Cards
                     VStack(spacing: 12) {

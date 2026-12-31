@@ -29,6 +29,7 @@ public struct ColdRoomToCompressorWizardView: View {
     @State private var chamberTempText: String = "0"
     @State private var ambientTempText: String = "32"
     @State private var refrigerant: Refrigerant = .R448A
+    @State private var includeProductLoad: Bool = true
     @State private var selectedProductId: String = "beef_lean"
 
     // Detailed mode fields
@@ -40,14 +41,42 @@ public struct ColdRoomToCompressorWizardView: View {
     @State private var deltaTCondText: String = "12"
 
     @State private var outcome: WizardOutcome?
+    private let autoEvaluate: Bool
 
-    public init() {}
+    public init(autoEvaluate: Bool = false) {
+        self.autoEvaluate = autoEvaluate
+    }
 
     public var body: some View {
         let isRU = env.unitPreferences.isRU
 
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                QuickGuideBanner(
+                    title: isRU ? "Как рассчитать камеру" : "How to size a cold room",
+                    steps: isRU
+                        ? [
+                            "Выберите тип камеры (охлаждение, морозильная, шоковая или овощи).",
+                            "Укажите внутренние габариты и хладагент; загрузку продукта можно отключить.",
+                            "Нажмите «Рассчитать и подобрать» — получите теплопритоки и список подходящих компрессоров."
+                        ]
+                        : [
+                            "Select a chamber preset (chilled, freezer, blast, or produce).",
+                            "Enter internal dimensions and refrigerant; product load is optional.",
+                            "Tap Calculate & Screen to get the heat load breakdown and matching compressors."
+                        ]
+                )
+
+                // Danfoss Coolselector-style chamber presets
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        chamberPresetChip(title: isRU ? "Охлаждение 0°C" : "Chilled 0°C", temp: "0", insMM: "80", dT: "7")
+                        chamberPresetChip(title: isRU ? "Морозильная -18°C" : "Freezer -18°C", temp: "-18", insMM: "120", dT: "8")
+                        chamberPresetChip(title: isRU ? "Шоковая -35°C" : "Blast -35°C", temp: "-35", insMM: "150", dT: "8")
+                        chamberPresetChip(title: isRU ? "Овощи +4°C" : "Produce +4°C", temp: "4", insMM: "80", dT: "6")
+                    }
+                }
+
                 Picker("", selection: $isDetailed) {
                     Text(isRU ? "Кратко" : "Quick").tag(false)
                     Text(isRU ? "Подробно" : "Detailed").tag(true)
@@ -90,17 +119,23 @@ public struct ColdRoomToCompressorWizardView: View {
                     }
                     if let foods = env.foodPropertiesDataset, !foods.products.isEmpty {
                         Divider()
-                        HStack {
-                            Text(isRU ? "Продукт" : "Product")
-                                .font(.subheadline)
-                            Spacer()
-                            Picker("", selection: $selectedProductId) {
-                                ForEach(foods.products, id: \.productId) { item in
-                                    Text(isRU ? item.nameRU : item.nameEN).tag(item.productId)
-                                }
-                            }
-                            .pickerStyle(.menu)
+                        Toggle(isRU ? "Учитывать загрузку продукта" : "Include product load", isOn: $includeProductLoad)
+                            .font(.subheadline)
                             .tint(AppTheme.accent)
+
+                        if includeProductLoad {
+                            HStack {
+                                Text(isRU ? "Продукт" : "Product")
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: $selectedProductId) {
+                                    ForEach(foods.products, id: \.productId) { item in
+                                        Text(isRU ? item.nameRU : item.nameEN).tag(item.productId)
+                                    }
+                                }
+                                .pickerStyle(.menu)
+                                .tint(AppTheme.accent)
+                            }
                         }
                     }
                 }
@@ -112,13 +147,43 @@ public struct ColdRoomToCompressorWizardView: View {
                         Label(isRU ? "Изоляция, продукт и ΔT" : "Insulation, Product & ΔT", systemImage: "slider.horizontal.3")
                             .font(.headline)
 
-                        inputRow(title: isRU ? "Толщина ППУ" : "Insulation", unit: isRU ? "мм" : "mm", text: $insulationMMText)
-                        Divider()
-                        inputRow(title: isRU ? "Суточный оборот" : "Daily Turnover", unit: isRU ? "кг" : "kg", text: $dailyTurnoverText)
-                        Divider()
-                        inputRow(title: isRU ? "Масса хранения" : "Stored Mass", unit: isRU ? "кг" : "kg", text: $storedMassText)
-                        Divider()
-                        inputRow(title: isRU ? "Т поступления продукта" : "Product In Temp", unit: "°C", text: $incomingTempText)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Text(isRU ? "Толщина ППУ (мм)" : "Insulation (mm)")
+                                    .font(.subheadline)
+                                HelpInfoButton(
+                                    title: isRU ? "Толщина теплоизоляции" : "Insulation thickness",
+                                    summary: isRU
+                                        ? "Сэндвич-панели ППУ (пенополиуретан) снижают приток тепла через стены, пол и потолок."
+                                        : "Polyurethane panel thickness reduces heat transmission across walls, floor, and ceiling.",
+                                    typicalRange: isRU ? "0 °C: 80 мм • -18 °C: 100–120 мм • -35 °C: 150 мм" : "0 °C: 80 mm • -18 °C: 100–120 mm"
+                                )
+                            }
+                            HStack(spacing: 6) {
+                                ForEach(["60", "80", "100", "120", "150"], id: \.self) { mm in
+                                    Button {
+                                        insulationMMText = mm
+                                    } label: {
+                                        Text(mm)
+                                            .font(.caption.monospacedDigit().weight(.semibold))
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 7)
+                                            .background(insulationMMText == mm ? AppTheme.accent : AppTheme.pageBackground)
+                                            .foregroundStyle(insulationMMText == mm ? .white : .primary)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        if includeProductLoad {
+                            Divider()
+                            inputRow(title: isRU ? "Суточный оборот" : "Daily Turnover", unit: isRU ? "кг" : "kg", text: $dailyTurnoverText)
+                            Divider()
+                            inputRow(title: isRU ? "Масса хранения" : "Stored Mass", unit: isRU ? "кг" : "kg", text: $storedMassText)
+                            Divider()
+                            inputRow(title: isRU ? "Т поступления продукта" : "Product In Temp", unit: "°C", text: $incomingTempText)
+                        }
                         Divider()
                         inputRow(title: isRU ? "ΔT испарителя" : "Evap ΔT", unit: "ΔK", text: $deltaTEvapText)
                         Divider()
@@ -137,6 +202,7 @@ public struct ColdRoomToCompressorWizardView: View {
                         chamberTempText: chamberTempText,
                         ambientTempText: ambientTempText,
                         refrigerant: refrigerant,
+                        includeProductLoad: includeProductLoad,
                         selectedProductId: selectedProductId,
                         insulationMMText: insulationMMText,
                         dailyTurnoverText: dailyTurnoverText,
@@ -168,6 +234,50 @@ public struct ColdRoomToCompressorWizardView: View {
         .background(AppTheme.pageBackground)
         .navigationTitle(isRU ? "Камера → Компрессор" : "Room → Compressor")
         .navigationBarTitleDisplayMode(.large)
+        .onAppear {
+            if autoEvaluate && outcome == nil {
+                outcome = Self.evaluate(
+                    env: env,
+                    lengthText: lengthText,
+                    widthText: widthText,
+                    heightText: heightText,
+                    chamberTempText: chamberTempText,
+                    ambientTempText: ambientTempText,
+                    refrigerant: refrigerant,
+                    includeProductLoad: includeProductLoad,
+                    selectedProductId: selectedProductId,
+                    insulationMMText: insulationMMText,
+                    dailyTurnoverText: dailyTurnoverText,
+                    storedMassText: storedMassText,
+                    incomingTempText: incomingTempText,
+                    deltaTEvapText: deltaTEvapText,
+                    deltaTCondText: deltaTCondText,
+                    isRU: isRU
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func chamberPresetChip(title: String, temp: String, insMM: String, dT: String) -> some View {
+        let isActive = chamberTempText == temp
+        Button {
+            chamberTempText = temp
+            insulationMMText = insMM
+            deltaTEvapText = dT
+        } label: {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(isActive ? AppTheme.accent : AppTheme.cardBackground)
+                .foregroundStyle(isActive ? .white : .primary)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().strokeBorder(isActive ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -220,7 +330,7 @@ public struct ColdRoomToCompressorWizardView: View {
         } else if let loadRes = outcome.loadResult, loadRes.status == .blocked || loadRes.output == nil {
             VStack(alignment: .leading, spacing: 6) {
                 Label(
-                    isRU ? "Расчёт камеры (M02) заблокирован" : "Cold room load (M02) blocked",
+                    isRU ? "Расчёт камеры заблокирован" : "Cold room load blocked",
                     systemImage: "xmark.octagon.fill"
                 )
                 .font(.subheadline.weight(.semibold))
@@ -419,6 +529,7 @@ public struct ColdRoomToCompressorWizardView: View {
         chamberTempText: String,
         ambientTempText: String,
         refrigerant: Refrigerant,
+        includeProductLoad: Bool,
         selectedProductId: String,
         insulationMMText: String,
         dailyTurnoverText: String,
@@ -442,17 +553,17 @@ public struct ColdRoomToCompressorWizardView: View {
             )
         }
 
-        guard let lVal = parse(lengthText), lVal > 0,
-              let wVal = parse(widthText), wVal > 0,
-              let hVal = parse(heightText), hVal > 0,
-              let tCh = parse(chamberTempText),
-              let tAmb = parse(ambientTempText),
-              let insMM = parse(insulationMMText), insMM > 0,
-              let turnover = parse(dailyTurnoverText), turnover >= 0,
-              let stored = parse(storedMassText), stored >= 0,
-              let tIn = parse(incomingTempText),
-              let dTEvap = parse(deltaTEvapText), dTEvap > 0,
-              let dTCond = parse(deltaTCondText), dTCond > 0 else {
+        guard let lVal = parse(lengthText), lVal > 0, lVal.isFinite,
+              let wVal = parse(widthText), wVal > 0, wVal.isFinite,
+              let hVal = parse(heightText), hVal > 0, hVal.isFinite,
+              let tCh = parse(chamberTempText), tCh.isFinite,
+              let tAmb = parse(ambientTempText), tAmb.isFinite,
+              let insMM = parse(insulationMMText), insMM > 0, insMM.isFinite,
+              let turnover = parse(dailyTurnoverText), turnover >= 0, turnover.isFinite,
+              let stored = parse(storedMassText), stored >= 0, stored.isFinite,
+              let tIn = parse(incomingTempText), tIn.isFinite,
+              let dTEvap = parse(deltaTEvapText), dTEvap > 0, dTEvap.isFinite,
+              let dTCond = parse(deltaTCondText), dTCond > 0, dTCond.isFinite else {
             return WizardOutcome(
                 loadResult: nil,
                 cycleResult: nil,
@@ -464,6 +575,9 @@ public struct ColdRoomToCompressorWizardView: View {
                 errorMessage: isRU ? "Проверьте введённые числа (размеры и ΔT должны быть > 0)." : "Check numeric inputs (dimensions & ΔT must be > 0)."
             )
         }
+
+        let effTurnover = includeProductLoad ? turnover : 0.0
+        let effStored = includeProductLoad ? stored : 0.0
 
         do {
             let product = ProductThermalSpec(
@@ -486,8 +600,8 @@ public struct ColdRoomToCompressorWizardView: View {
                 ambientRelativeHumidity: try Percentage(percent: 60.0),
                 insulationThickness: try Length.millimeter(insMM),
                 insulationThermalConductivity: nil,
-                productDailyTurnover: try Mass.kg(turnover),
-                storedProductMass: try Mass.kg(stored),
+                productDailyTurnover: try Mass.kg(effTurnover),
+                storedProductMass: try Mass.kg(effStored),
                 productIncomingTemp: try Temperature.celsius(tIn),
                 productTargetTemp: try Temperature.celsius(tCh),
                 productSpec: product,

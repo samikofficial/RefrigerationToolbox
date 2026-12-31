@@ -28,9 +28,15 @@ public struct PressureInputField: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
+            HStack(spacing: 6) {
                 Text(title)
                     .font(.subheadline.weight(.medium))
+                HelpInfoButton(
+                    title: "bar(a) / bar(g)",
+                    summary: "bar(g) — избыточное давление, которое показывает обычный манометр (на улице = 0). bar(a) — абсолютное давление с учётом атмосферы (на уровне моря = bar(g) + 1.01325).",
+                    typicalRange: "P_atm ≈ 1.01325 bar(a) на уровне моря",
+                    engineeringNote: "Все термодинамические таблицы и CoolProp всегда считают в абсолютном давлении bar(a)."
+                )
                 Spacer()
                 Picker("", selection: Binding(
                     get: { scale },

@@ -36,7 +36,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Run iOS AppUI XCTest suite
+      - name: Run iOS AppUI XCTest suite and capture simulator screenshots
         run: |
           SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ids=[dev['udid'] for r,devs in sorted(d.items(), reverse=True) if 'iOS' in r for dev in devs if dev.get('isAvailable') and 'iPhone' in dev.get('name','')]; print(ids[0] if ids else '')")
           echo "Selected Simulator UDID: $SIM_ID"
@@ -45,8 +45,32 @@ jobs:
             xcrun simctl list devices
             exit 1
           fi
+          rm -rf "$RUNNER_TEMP/TestResults.xcresult" "$RUNNER_TEMP/screenshots"
+          mkdir -p "$RUNNER_TEMP/screenshots"
           xcodebuild test \
             -project AppUI/RefrigerationToolbox.xcodeproj \
             -scheme RefrigerationToolbox \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Export XCTest screenshot attachments
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/TestResults.xcresult" ]; then
+            xcrun xcresulttool export attachments \
+              --path "$RUNNER_TEMP/TestResults.xcresult" \
+              --output-path "$RUNNER_TEMP/screenshots" || true
+            ls -la "$RUNNER_TEMP/screenshots" || true
+          else
+            echo "No TestResults.xcresult found"
+          fi
+
+      - name: Upload iOS app screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-app-screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 7
+          if-no-files-found: warn

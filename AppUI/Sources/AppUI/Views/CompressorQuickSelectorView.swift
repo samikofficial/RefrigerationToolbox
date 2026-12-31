@@ -57,14 +57,41 @@ public struct CompressorQuickSelectorView: View {
     @State private var typeFilter: TypeFilter = .all
 
     @State private var outcome: SelectionOutcome?
+    private let autoEvaluate: Bool
 
-    public init() {}
+    public init(autoEvaluate: Bool = false) {
+        self.autoEvaluate = autoEvaluate
+    }
 
     public var body: some View {
         let isRU = env.unitPreferences.isRU
 
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                QuickGuideBanner(
+                    title: isRU ? "Как подобрать компрессор" : "How to select a compressor",
+                    steps: isRU
+                        ? [
+                            "Выберите готовый режим или введите свою холодопроизводительность Q₀.",
+                            "Проверьте температуры кипения t₀ и конденсации tc (по точке росы dew).",
+                            "Нажмите «Подобрать варианты» — приложение проверит совместимость серии и подачу Vₕ ≥ V_suc."
+                        ]
+                        : [
+                            "Pick a regime preset or enter your target cooling capacity Q₀.",
+                            "Verify evaporating t₀ and condensing tc (dew point).",
+                            "Tap Screen Compressors — only approved series with Vₕ ≥ V_suc are shown."
+                        ]
+                )
+
+                // BITZER-style one-tap regime presets
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        presetChip(title: isRU ? "Охлаждение -10/+45°" : "MT -10/+45°", t0: "-10", tc: "45")
+                        presetChip(title: isRU ? "Заморозка -35/+40°" : "LT -35/+40°", t0: "-35", tc: "40")
+                        presetChip(title: isRU ? "Кондиц. +5/+50°" : "AC +5/+50°", t0: "5", tc: "50")
+                    }
+                }
+
                 Picker("", selection: $isDetailed) {
                     Text(isRU ? "Быстрый" : "Quick").tag(false)
                     Text(isRU ? "Подробный" : "Detailed").tag(true)
@@ -92,17 +119,62 @@ public struct CompressorQuickSelectorView: View {
 
                     Divider()
 
-                    inputRow(title: isRU ? "Холодопроизводительность Q₀" : "Cooling Capacity Q₀", unit: isRU ? "кВт" : "kW", text: $capacityText)
+                    inputRow(
+                        title: isRU ? "Холодопроизводительность Q₀" : "Cooling Capacity Q₀",
+                        unit: isRU ? "кВт" : "kW",
+                        text: $capacityText,
+                        helpTitle: isRU ? "Холодопроизводительность Q₀" : "Cooling Capacity Q₀",
+                        helpSummary: isRU
+                            ? "Сколько теплоты система должна отводить из камеры или объекта за секунду."
+                            : "Heat removal rate required at the evaporator.",
+                        helpRange: isRU ? "Магазинная камера: 2–15 кВт; склад: 20–150 кВт" : "Cold room: 2–15 kW; warehouse: 20–150 kW"
+                    )
                     Divider()
-                    inputRow(title: isRU ? "Кипение t₀ (dew)" : "Evaporating t₀ (dew)", unit: "°C", text: $evapTempText)
+                    inputRow(
+                        title: isRU ? "Кипение t₀ (dew)" : "Evaporating t₀ (dew)",
+                        unit: "°C",
+                        text: $evapTempText,
+                        helpTitle: isRU ? "Температура кипения t₀ (dew)" : "Evaporating temp t₀ (dew)",
+                        helpSummary: isRU
+                            ? "Температура насыщенного пара в испарителе. Для смесевых хладагентов (R448A, R449A) привязана к точке росы (dew point) по EN 12900."
+                            : "Saturated vapor temperature in the evaporator, referenced to dew point per EN 12900.",
+                        helpRange: isRU ? "Охлаждение: -12…-6 °C; заморозка: -35…-25 °C" : "MT: -12…-6 °C; LT: -35…-25 °C"
+                    )
                     Divider()
-                    inputRow(title: isRU ? "Конденсация tc (dew)" : "Condensing tc (dew)", unit: "°C", text: $condTempText)
+                    inputRow(
+                        title: isRU ? "Конденсация tc (dew)" : "Condensing tc (dew)",
+                        unit: "°C",
+                        text: $condTempText,
+                        helpTitle: isRU ? "Температура конденсации tc (dew)" : "Condensing temp tc (dew)",
+                        helpSummary: isRU
+                            ? "Температура насыщенного пара в конденсаторе (обычно на 10–15 °C выше уличного воздуха)."
+                            : "Saturated vapor temperature in the condenser (typically 10–15 K above ambient air).",
+                        helpRange: isRU ? "Лето РФ: +40…+50 °C; зима/водоохл.: +30…+38 °C" : "Air-cooled: +40…+50 °C"
+                    )
 
                     if isDetailed {
                         Divider()
-                        inputRow(title: isRU ? "Перегрев SH" : "Superheat SH", unit: "ΔK", text: $superheatText)
+                        inputRow(
+                            title: isRU ? "Перегрев SH" : "Superheat SH",
+                            unit: "ΔK",
+                            text: $superheatText,
+                            helpTitle: isRU ? "Перегрев газа SH" : "Suction Superheat SH",
+                            helpSummary: isRU
+                                ? "На сколько градусов пар на всасывании теплее температуры кипения (защищает компрессор от гидроудара)."
+                                : "Degrees above dew point entering the compressor (protects against liquid floodback).",
+                            helpRange: isRU ? "Обычно 5–10 K (стандарт EN 12900: 10 K)" : "Typically 5–10 K (EN 12900: 10 K)"
+                        )
                         Divider()
-                        inputRow(title: isRU ? "Переохлаждение SC" : "Subcooling SC", unit: "ΔK", text: $subcoolingText)
+                        inputRow(
+                            title: isRU ? "Переохлаждение SC" : "Subcooling SC",
+                            unit: "ΔK",
+                            text: $subcoolingText,
+                            helpTitle: isRU ? "Переохлаждение жидкости SC" : "Liquid Subcooling SC",
+                            helpSummary: isRU
+                                ? "На сколько градусов жидкость после конденсатора холоднее точки пузырька. Увеличивает холодопроизводительность."
+                                : "Degrees below bubble point leaving the condenser. Increases net refrigeration effect.",
+                            helpRange: isRU ? "Обычно 0–5 K (стандарт EN 12900: 0 K)" : "Typically 0–5 K (EN 12900: 0 K)"
+                        )
                         Divider()
                         Picker(isRU ? "Тип" : "Type", selection: $typeFilter) {
                             ForEach(TypeFilter.allCases) { f in
@@ -150,13 +222,59 @@ public struct CompressorQuickSelectorView: View {
         .background(AppTheme.pageBackground)
         .navigationTitle(isRU ? "Подбор компрессора" : "Compressor Selector")
         .navigationBarTitleDisplayMode(.large)
+        .onAppear {
+            if autoEvaluate && outcome == nil {
+                outcome = Self.evaluate(
+                    env: env,
+                    refrigerant: refrigerant,
+                    capacityText: capacityText,
+                    evapTempText: evapTempText,
+                    condTempText: condTempText,
+                    superheatText: superheatText,
+                    subcoolingText: subcoolingText,
+                    typeFilter: typeFilter,
+                    isRU: isRU
+                )
+            }
+        }
     }
 
     @ViewBuilder
-    private func inputRow(title: String, unit: String, text: Binding<String>) -> some View {
-        HStack(spacing: 12) {
+    private func presetChip(title: String, t0: String, tc: String) -> some View {
+        let isActive = evapTempText == t0 && condTempText == tc
+        Button {
+            evapTempText = t0
+            condTempText = tc
+        } label: {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(isActive ? AppTheme.accent : AppTheme.cardBackground)
+                .foregroundStyle(isActive ? .white : .primary)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().strokeBorder(isActive ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func inputRow(
+        title: String,
+        unit: String,
+        text: Binding<String>,
+        helpTitle: String? = nil,
+        helpSummary: String? = nil,
+        helpRange: String? = nil
+    ) -> some View {
+        HStack(spacing: 8) {
             Text(title)
                 .font(.subheadline)
+            if let helpTitle, let helpSummary {
+                HelpInfoButton(title: helpTitle, summary: helpSummary, typicalRange: helpRange)
+            }
             Spacer()
             TextField("0", text: text)
                 .keyboardType(.numbersAndPunctuation)
@@ -385,18 +503,19 @@ public struct CompressorQuickSelectorView: View {
         typeFilter: TypeFilter,
         isRU: Bool
     ) -> SelectionOutcome {
-        guard let qVal = parseDouble(capacityText), qVal > 0,
-              let t0Val = parseDouble(evapTempText),
-              let tcVal = parseDouble(condTempText),
-              let shVal = parseDouble(superheatText), shVal >= 0,
-              let scVal = parseDouble(subcoolingText), scVal >= 0 else {
+        guard let qVal = parseDouble(capacityText), qVal > 0, qVal.isFinite,
+              let t0Val = parseDouble(evapTempText), t0Val.isFinite,
+              let tcVal = parseDouble(condTempText), tcVal.isFinite,
+              tcVal > t0Val,
+              let shVal = parseDouble(superheatText), shVal >= 0, shVal.isFinite,
+              let scVal = parseDouble(subcoolingText), scVal >= 0, scVal.isFinite else {
             return SelectionOutcome(
                 cycleResult: nil,
                 suctionFlowM3H: nil,
                 matches: [],
                 noSeriesForRefrigerant: false,
                 assumptionsList: [],
-                errorMessage: isRU ? "Проверьте числовые значения (Q₀ > 0, SH/SC ≥ 0)." : "Check numeric inputs (Q₀ > 0, SH/SC ≥ 0)."
+                errorMessage: isRU ? "Проверьте значения: Q₀ > 0, tc должно быть выше t₀, SH и SC ≥ 0." : "Check numeric inputs: Q₀ > 0, tc must be above t₀, SH/SC ≥ 0."
             )
         }
 

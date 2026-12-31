@@ -32,17 +32,6 @@
       "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
     },
     {
-      "product_id": "pork_lean",
-      "name_en": "Pork (lean)",
-      "name_ru": "Свинина (постная)",
-      "water_fraction": 0.720,
-      "cryoscopic_temp_C": -1.7,
-      "cp_above_freezing_kJ_kgK": 3.25,
-      "cp_below_freezing_kJ_kgK": 1.75,
-      "latent_heat_kJ_kg": 240.0,
-      "source": "ASHRAE Handbook — Refrigeration, Thermal Properties of Foods, Table 3"
-    },
-    {
       "product_id": "poultry_chicken",
       "name_en": "Chicken (whole)",
       "name_ru": "Курица (тушка)",

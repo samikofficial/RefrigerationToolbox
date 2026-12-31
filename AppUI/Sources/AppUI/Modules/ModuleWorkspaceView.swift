@@ -30,10 +30,10 @@ public struct ModuleWorkspaceView: View {
 
         Form {
             if section.subModules.count > 1 {
-                Section(isRU ? "Подмодуль" : "Sub-module") {
+                Section(isRU ? "Раздел" : "Sub-module") {
                     Picker("", selection: $vm.activeModule) {
                         ForEach(section.subModules, id: \.self) { mod in
-                            Text(mod.rawValue).tag(mod)
+                            Text(mod.humanTitle(isRU: isRU)).tag(mod)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -42,11 +42,21 @@ public struct ModuleWorkspaceView: View {
 
             // 1. Calculation Mode Picker + Non-dismissible .fast Assumptions Banner
             Section {
-                Picker(isRU ? "Режим расчёта" : "Calculation Mode", selection: $vm.mode) {
-                    Text(isRU ? "Быстрый (.fast)" : "Fast (.fast)").tag(CalculationMode.fast)
-                    Text(isRU ? "Подробный (.detailed)" : "Detailed (.detailed)").tag(CalculationMode.detailed)
+                HStack(spacing: 8) {
+                    Picker(isRU ? "Режим расчёта" : "Calculation Mode", selection: $vm.mode) {
+                        Text(isRU ? "Быстрый" : "Fast").tag(CalculationMode.fast)
+                        Text(isRU ? "Подробный" : "Detailed").tag(CalculationMode.detailed)
+                    }
+                    .pickerStyle(.segmented)
+                    HelpInfoButton(
+                        title: isRU ? "Режим расчёта" : "Calculation Mode",
+                        summary: isRU
+                            ? "«Быстрый» подставляет стандартные инженерные параметры методики (все допущения записываются в отчёт). «Подробный» требует ручного ввода всех исходных величин."
+                            : "Fast mode uses standard normative defaults (logged transparently in the report). Detailed mode requires explicit entry of all inputs.",
+                        typicalRange: isRU ? "Начните с «Быстрого», затем уточните в «Подробном»" : "Start with Fast, refine in Detailed",
+                        engineeringNote: isRU ? "Оба режима используют одно и то же расчётное ядро." : "Both modes run the exact same core solver."
+                    )
                 }
-                .pickerStyle(.segmented)
 
                 if vm.mode == .fast {
                     VStack(alignment: .leading, spacing: 4) {
@@ -116,7 +126,7 @@ public struct ModuleWorkspaceView: View {
                             ProgressView()
                                 .padding(.trailing, 6)
                         }
-                        Text(isRU ? "Рассчитать (\(vm.activeModule.rawValue))" : "Calculate (\(vm.activeModule.rawValue))")
+                        Text(isRU ? "Рассчитать" : "Calculate")
                             .font(.headline)
                         Spacer()
                     }
