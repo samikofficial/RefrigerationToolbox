@@ -150,6 +150,7 @@ public struct PTTableView: View {
                                 ForEach(env.unitPreferences.favoriteRefrigerants, id: \.self) { ref in
                                     let isSelected = (vm.refrigerant == ref)
                                     Button {
+                                        AppHaptics.selection()
                                         vm.refrigerant = ref
                                         vm.loadTable(env: env)
                                     } label: {
@@ -218,6 +219,11 @@ public struct PTTableView: View {
 
                     Slider(value: $vm.sliderTempC, in: -45...65, step: 0.5)
                         .tint(AppTheme.accent)
+                        .onChange(of: vm.sliderTempC) { oldValue, newValue in
+                            if (oldValue < 0 && newValue >= 0) || (oldValue > 0 && newValue <= 0) {
+                                AppHaptics.impactLight()
+                            }
+                        }
 
                     if let live = vm.livePoint(env: env) {
                         Divider()

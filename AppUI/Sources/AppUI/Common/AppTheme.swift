@@ -1,5 +1,8 @@
 import CalculationCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Clean iOS 18 industrial design tokens for Refrigeration Toolbox.
 /// Pure presentation styling — never alters engineering calculations or status semantics.
@@ -38,6 +41,10 @@ public enum AppTheme {
     public static let statusWarning = Color.orange
     public static let statusBlocked = Color.red
 
+    // MARK: - Instrument LP / HP Semantic Colors
+    public static let lowPressure = Color(red: 0.08, green: 0.45, blue: 0.78)
+    public static let highPressure = Color(red: 0.85, green: 0.36, blue: 0.16)
+
     public static func color(for status: CalculationStatus) -> Color {
         switch status {
         case .valid:
@@ -73,5 +80,40 @@ public extension View {
         self
             .font(AppTheme.metricFont)
             .monospacedDigit()
+    }
+}
+
+/// Centralized tactile feedback helper for field controls.
+/// Compiles cleanly on non-UIKit platforms as safe no-ops.
+@MainActor
+public enum AppHaptics {
+    public static func selection() {
+        #if canImport(UIKit)
+        UISelectionFeedbackGenerator().selectionChanged()
+        #endif
+    }
+
+    public static func impactLight() {
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+
+    public static func impactMedium() {
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        #endif
+    }
+
+    public static func notifySuccess() {
+        #if canImport(UIKit)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+    }
+
+    public static func notifyWarning() {
+        #if canImport(UIKit)
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        #endif
     }
 }

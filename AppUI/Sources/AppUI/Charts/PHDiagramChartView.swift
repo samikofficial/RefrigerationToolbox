@@ -13,7 +13,7 @@ public struct PHDiagramChartView: View {
     public let atmosphericReference: AtmosphericReference
     public let isRU: Bool
 
-    @State private var selectedPointId: String?
+    @State private var selectedPointId: String = "1"
 
     public init(
         cycleOutput: M01CycleOutput,
@@ -31,7 +31,8 @@ public struct PHDiagramChartView: View {
 
     private struct CyclePointItem: Identifiable {
         let id: String
-        let label: String
+        let shortLabel: String
+        let fullTitle: String
         let state: ThermodynamicState
         var h: Double { state.enthalpy.value(in: .kilojoulePerKg) }
         var pAbsBar: Double { state.pressure.value(in: .bar) }
@@ -39,33 +40,66 @@ public struct PHDiagramChartView: View {
 
     private var cyclePoints: [CyclePointItem] {
         [
-            CyclePointItem(id: "1", label: "1 (Suction)", state: cycleOutput.compressorSuctionState),
-            CyclePointItem(id: "2", label: "2 (Discharge)", state: cycleOutput.actualDischargeState),
-            CyclePointItem(id: "3", label: "3 (Cond. Out)", state: cycleOutput.condenserOutletState),
-            CyclePointItem(id: "4", label: "4 (Evap. In)", state: cycleOutput.evaporatorInletState),
-            CyclePointItem(id: "1'", label: "1 (Close)", state: cycleOutput.compressorSuctionState)
+            CyclePointItem(
+                id: "1",
+                shortLabel: isRU ? "1 Всас." : "1 Suct",
+                fullTitle: isRU ? "1 — Всасывание компрессора" : "1 — Compressor Suction",
+                state: cycleOutput.compressorSuctionState
+            ),
+            CyclePointItem(
+                id: "2",
+                shortLabel: isRU ? "2 Нагн." : "2 Disch",
+                fullTitle: isRU ? "2 — Нагнетание компрессора" : "2 — Compressor Discharge",
+                state: cycleOutput.actualDischargeState
+            ),
+            CyclePointItem(
+                id: "3",
+                shortLabel: isRU ? "3 Конд." : "3 Cond",
+                fullTitle: isRU ? "3 — Выход конденсатора" : "3 — Condenser Outlet",
+                state: cycleOutput.condenserOutletState
+            ),
+            CyclePointItem(
+                id: "4",
+                shortLabel: isRU ? "4 Исп." : "4 Evap",
+                fullTitle: isRU ? "4 — Вход испарителя" : "4 — Evaporator Inlet",
+                state: cycleOutput.evaporatorInletState
+            ),
+            CyclePointItem(
+                id: "1'",
+                shortLabel: "1'",
+                fullTitle: isRU ? "1 — Всасывание компрессора" : "1 — Compressor Suction",
+                state: cycleOutput.compressorSuctionState
+            )
         ]
     }
 
+    private var selectablePoints: [CyclePointItem] {
+        cyclePoints.filter { $0.id != "1'" }
+    }
+
+    private var selectedPoint: CyclePointItem {
+        selectablePoints.first(where: { $0.id == selectedPointId }) ?? selectablePoints[0]
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Chart {
                 if let dome = domeCurve {
                     ForEach(dome.liquidLine.indices, id: \.self) { idx in
                         let pt = dome.liquidLine[idx]
                         LineMark(
-                            x: .value("h (kJ/kg)", pt.enthalpy.value(in: .kilojoulePerKg)),
-                            y: .value("P bar(a)", pt.pressure.value(in: .bar)),
-                            series: .value("Curve", "Saturated Liquid (Q=0)")
+                            x: .value("h", pt.enthalpy.value(in: .kilojoulePerKg)),
+                            y: .value("P", pt.pressure.value(in: .bar)),
+                            series: .value("Curve", isRU ? "Насыщенная жидкость (Q=0)" : "Saturated Liquid (Q=0)")
                         )
                         .foregroundStyle(.blue.opacity(0.6))
                     }
                     ForEach(dome.vaporLine.indices, id: \.self) { idx in
                         let pt = dome.vaporLine[idx]
                         LineMark(
-                            x: .value("h (kJ/kg)", pt.enthalpy.value(in: .kilojoulePerKg)),
-                            y: .value("P bar(a)", pt.pressure.value(in: .bar)),
-                            series: .value("Curve", "Saturated Vapor (Q=1)")
+                            x: .value("h", pt.enthalpy.value(in: .kilojoulePerKg)),
+                            y: .value("P", pt.pressure.value(in: .bar)),
+                            series: .value("Curve", isRU ? "Насыщенный пар (Q=1)" : "Saturated Vapor (Q=1)")
                         )
                         .foregroundStyle(.red.opacity(0.6))
                     }
@@ -73,16 +107,16 @@ public struct PHDiagramChartView: View {
                     ForEach(saturationDomePoints.indices, id: \.self) { idx in
                         let pt = saturationDomePoints[idx]
                         LineMark(
-                            x: .value("h (kJ/kg)", pt.hLiquid),
-                            y: .value("P bar(a)", pt.pAbsBar),
-                            series: .value("Curve", "Saturated Liquid (Q=0)")
+                            x: .value("h", pt.hLiquid),
+                            y: .value("P", pt.pAbsBar),
+                            series: .value("Curve", isRU ? "Насыщенная жидкость (Q=0)" : "Saturated Liquid (Q=0)")
                         )
                         .foregroundStyle(.blue.opacity(0.6))
 
                         LineMark(
-                            x: .value("h (kJ/kg)", pt.hVapor),
-                            y: .value("P bar(a)", pt.pAbsBar),
-                            series: .value("Curve", "Saturated Vapor (Q=1)")
+                            x: .value("h", pt.hVapor),
+                            y: .value("P", pt.pAbsBar),
+                            series: .value("Curve", isRU ? "Насыщенный пар (Q=1)" : "Saturated Vapor (Q=1)")
                         )
                         .foregroundStyle(.red.opacity(0.6))
                     }
@@ -90,35 +124,38 @@ public struct PHDiagramChartView: View {
 
                 ForEach(cyclePoints) { item in
                     LineMark(
-                        x: .value("h (kJ/kg)", item.h),
-                        y: .value("P bar(a)", item.pAbsBar),
-                        series: .value("Curve", "Cycle")
+                        x: .value("h", item.h),
+                        y: .value("P", item.pAbsBar),
+                        series: .value("Curve", isRU ? "Цикл" : "Cycle")
                     )
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(AppTheme.accent)
                     .lineStyle(StrokeStyle(lineWidth: 2.5))
 
                     if item.id != "1'" {
+                        let isSelected = selectedPointId == item.id
                         PointMark(
-                            x: .value("h (kJ/kg)", item.h),
-                            y: .value("P bar(a)", item.pAbsBar)
+                            x: .value("h", item.h),
+                            y: .value("P", item.pAbsBar)
                         )
-                        .foregroundStyle(selectedPointId == item.id ? .orange : Color.accentColor)
+                        .symbolSize(isSelected ? 110 : 55)
+                        .foregroundStyle(isSelected ? .orange : AppTheme.accent)
                         .annotation(position: .top) {
                             Text(item.id)
                                 .font(.caption2.bold())
+                                .foregroundStyle(isSelected ? .orange : AppTheme.accent)
                         }
                     }
                 }
             }
             .chartYScale(type: .log)
-            .chartXAxisLabel(isRU ? "Энтальпия h, kJ/kg" : "Enthalpy h, kJ/kg")
+            .chartXAxisLabel(isRU ? "Энтальпия h, кДж/кг" : "Enthalpy h, kJ/kg")
             .chartYAxis {
                 AxisMarks(position: .leading) { value in
                     AxisGridLine()
                     AxisTick()
                     AxisValueLabel {
                         if let pAbs = value.as(Double.self) {
-                            Text(String(format: "%.1f bar(a)", pAbs))
+                            Text(String(format: isRU ? "%.1f бар (абс.)" : "%.1f bar(a)", pAbs))
                                 .font(.caption2.monospacedDigit())
                         }
                     }
@@ -129,7 +166,7 @@ public struct PHDiagramChartView: View {
                         if let pAbs = value.as(Double.self),
                            let absPressure = try? AbsolutePressure.bar(pAbs) {
                             let pGauge = absPressure.gauge(relativeTo: atmosphericReference).value(in: .bar)
-                            Text(String(format: "%.1f bar(g)", pGauge))
+                            Text(String(format: isRU ? "%.1f бар (изб.)" : "%.1f bar(g)", pGauge))
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(.teal)
                         }
@@ -138,16 +175,126 @@ public struct PHDiagramChartView: View {
             }
             .accessibilityLabel(isRU ? "Диаграмма lg p - h холодильного цикла" : "Refrigeration cycle lg p - h diagram")
 
+            selectorPillsBar
+
+            selectedStateReadoutCard(for: selectedPoint)
+
             Text(
                 String(
                     format: isRU
-                        ? "Ось bar(g) привязана к активному P_атм = %.5f bar(a)"
+                        ? "Ось бар (изб.) привязана к активному P_атм = %.5f бар (абс.)"
                         : "bar(g) axis bound to active P_atm = %.5f bar(a)",
                     atmosphericReference.pressure.value(in: .bar)
                 )
             )
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.secondary)
+        }
+    }
+
+    private var selectorPillsBar: some View {
+        HStack(spacing: 6) {
+            ForEach(selectablePoints) { item in
+                let isSelected = selectedPointId == item.id
+                Button {
+                    selectedPointId = item.id
+                } label: {
+                    Text(item.shortLabel)
+                        .font(.caption.weight(isSelected ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 6)
+                        .foregroundStyle(isSelected ? Color.white : Color.primary)
+                        .background(isSelected ? Color.orange : AppTheme.cardBackground)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(isSelected ? Color.orange : AppTheme.subtleBorder, lineWidth: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.fullTitle)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+    }
+
+    private func selectedStateReadoutCard(for item: CyclePointItem) -> some View {
+        let state = item.state
+        let tempC = state.temperature.value(in: .celsius)
+        let pAbsBar = state.pressure.value(in: .bar)
+        let pGaugeBar = state.pressure.gauge(relativeTo: atmosphericReference).value(in: .bar)
+        let hKJ = state.enthalpy.value(in: .kilojoulePerKg)
+        let sKJ = state.entropy.value(in: .kilojoulePerKgK)
+        let rho = state.density.value(in: .kgPerCubicMeter)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(Color.orange)
+                    .frame(width: 8, height: 8)
+                Text(item.fullTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 0)
+            }
+
+            Divider()
+
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: 12, alignment: .leading),
+                    GridItem(.flexible(), spacing: 12, alignment: .leading)
+                ],
+                alignment: .leading,
+                spacing: 8
+            ) {
+                readoutMetric(
+                    label: isRU ? "Температура" : "Temperature",
+                    value: String(format: "%.2f °C", tempC)
+                )
+                readoutMetric(
+                    label: isRU ? "Давление (изб.)" : "Pressure (g)",
+                    value: String(format: isRU ? "%.2f бар (изб.)" : "%.2f bar(g)", pGaugeBar)
+                )
+                readoutMetric(
+                    label: isRU ? "Давление (абс.)" : "Pressure (abs)",
+                    value: String(format: isRU ? "%.2f бар (абс.)" : "%.2f bar(a)", pAbsBar)
+                )
+                readoutMetric(
+                    label: isRU ? "Энтальпия h" : "Enthalpy h",
+                    value: String(format: isRU ? "%.2f кДж/кг" : "%.2f kJ/kg", hKJ)
+                )
+                readoutMetric(
+                    label: isRU ? "Энтропия s" : "Entropy s",
+                    value: String(format: isRU ? "%.4f кДж/(кг·К)" : "%.4f kJ/(kg·K)", sKJ)
+                )
+                readoutMetric(
+                    label: isRU ? "Плотность ρ" : "Density ρ",
+                    value: String(format: isRU ? "%.2f кг/м³" : "%.2f kg/m³", rho)
+                )
+            }
+        }
+        .padding(12)
+        .background(AppTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
+        )
+    }
+
+    private func readoutMetric(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(AppTheme.metricCompactFont)
+                .monospacedDigit()
+                .foregroundStyle(.primary)
         }
     }
 }

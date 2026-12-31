@@ -118,6 +118,7 @@ public struct ModuleWorkspaceView: View {
             // Action Button
             Section {
                 Button {
+                    AppHaptics.impactMedium()
                     vm.runCalculation(env: env)
                 } label: {
                     HStack {
@@ -240,6 +241,38 @@ public struct ModuleWorkspaceView: View {
         case .m01(let res):
             if let out = res.output {
                 let lang = env.unitPreferences.language
+                let atm = env.unitPreferences.atmosphericReference
+                let lpGaugeBar = out.compressorSuctionState.pressure.gauge(relativeTo: atm).value(in: .bar)
+                let lpTempC = out.compressorSuctionState.temperature.value(in: .celsius)
+                let hpGaugeBar = out.actualDischargeState.pressure.gauge(relativeTo: atm).value(in: .bar)
+                let hpTempC = out.actualDischargeState.temperature.value(in: .celsius)
+
+                Section {
+                    HStack(spacing: 8) {
+                        instrumentSummaryTile(
+                            title: isRU ? "Низкое (LP)" : "Low Side (LP)",
+                            primaryValue: "\(EngineeringFormatting.formatNumber(lpGaugeBar, decimals: 2, language: lang)) \(isRU ? "бар (изб.)" : "bar(g)")",
+                            secondaryValue: "\(EngineeringFormatting.formatNumber(lpTempC, decimals: 1, language: lang)) °C",
+                            color: AppTheme.lowPressure
+                        )
+                        instrumentSummaryTile(
+                            title: isRU ? "Высокое (HP)" : "High Side (HP)",
+                            primaryValue: "\(EngineeringFormatting.formatNumber(hpGaugeBar, decimals: 2, language: lang)) \(isRU ? "бар (изб.)" : "bar(g)")",
+                            secondaryValue: "\(EngineeringFormatting.formatNumber(hpTempC, decimals: 1, language: lang)) °C",
+                            color: AppTheme.highPressure
+                        )
+                        if let copEff = out.copEffective {
+                            instrumentSummaryTile(
+                                title: "COP",
+                                primaryValue: EngineeringFormatting.cop(copEff, language: lang),
+                                secondaryValue: isRU ? "эфф." : "eff.",
+                                color: AppTheme.statusValid
+                            )
+                        }
+                    }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                }
+
                 Section(isRU ? "Энергетический баланс" : "Energy Balance") {
                     powerCard(
                         title: isRU ? "Холод и тепло" : "Thermal Capacity",
@@ -548,6 +581,40 @@ public struct ModuleWorkspaceView: View {
         default:
             EmptyView()
         }
+    }
+
+    @ViewBuilder
+    private func instrumentSummaryTile(
+        title: String,
+        primaryValue: String,
+        secondaryValue: String,
+        color: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(primaryValue)
+                .font(.subheadline.monospacedDigit().weight(.bold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(secondaryValue)
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(color.opacity(0.09))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(color.opacity(0.22), lineWidth: 1)
+        )
     }
 
     @ViewBuilder
