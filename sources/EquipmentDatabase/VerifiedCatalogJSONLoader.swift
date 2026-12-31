@@ -163,6 +163,31 @@ private struct RawR410APointDTO: Decodable {
     let table: String?
 }
 
+private struct RawVerifiedBrandCatalogFile: Decodable {
+    let schema_version: String
+    let manufacturer: String
+    let verification_status: String
+    let compressors: [RawBrandCompressorDTO]
+}
+
+private struct RawBrandCompressorDTO: Decodable {
+    let compressor_id: String
+    let manufacturer: String
+    let series: String
+    let model: String
+    let compressor_type: String
+    let motor_version: String?
+    let displacement_m3_h_50hz: Double?
+    let displacement_m3_h_60hz: Double?
+    let max_lp_bar_g: Double?
+    let max_hp_bar_g: Double?
+    let oil_charge_dm3: Double?
+    let weight_kg: Double?
+    let nominal_voltage_v: Double?
+    let max_operating_current_a: Double?
+    let source_id: String
+}
+
 // MARK: - Loader
 
 /// Deterministic cross-platform (Linux + iOS) loader for verified BITZER catalog JSON files.
@@ -253,6 +278,58 @@ public struct VerifiedCatalogJSONLoader: Sendable {
         }
 
         return result
+    }
+
+    public func loadVerifiedBrandCatalog(from jsonData: Data) throws -> [CompressorRecord] {
+        let decoded = try JSONDecoder().decode(RawVerifiedBrandCatalogFile.self, from: jsonData)
+        var records: [CompressorRecord] = []
+        records.reserveCapacity(decoded.compressors.count)
+
+        for raw in decoded.compressors {
+            guard let manufacturer = Manufacturer(rawValue: raw.manufacturer) else {
+                throw EquipmentDatabaseError.invalidRecord("Unsupported manufacturer '\(raw.manufacturer)' for model '\(raw.model)'.")
+            }
+            guard let compType = CompressorType(rawValue: raw.compressor_type) else {
+                throw EquipmentDatabaseError.invalidRecord("Unsupported compressor_type '\(raw.compressor_type)' for model '\(raw.model)'.")
+            }
+            let motorVer: MotorVersion
+            switch raw.motor_version?.uppercased() {
+            case "M1": motorVer = .m1
+            case "M2": motorVer = .m2
+            case "M3": motorVer = .m3
+            default: motorVer = .standard
+            }
+
+            let disp50 = try raw.displacement_m3_h_50hz.flatMap { $0 > 0 ? try VolumeFlow.m3PerHour($0) : nil }
+            let disp60 = try raw.displacement_m3_h_60hz.flatMap { $0 > 0 ? try VolumeFlow.m3PerHour($0) : nil }
+            let maxLP = try raw.max_lp_bar_g.map { try GaugePressure.bar($0, reference: .standardSeaLevel) }
+            let maxHP = try raw.max_hp_bar_g.map { try GaugePressure.bar($0, reference: .standardSeaLevel) }
+            let oilCharge = try raw.oil_charge_dm3.flatMap { $0 > 0 ? try Volume(value: $0, unit: .cubicDecimeter) : nil }
+            let weight = try raw.weight_kg.flatMap { $0 > 0 ? try Mass.kg($0) : nil }
+            let voltage = try raw.nominal_voltage_v.flatMap { $0 > 0 ? try Voltage.volts($0) : nil }
+            let maxCurrent = try raw.max_operating_current_a.flatMap { $0 > 0 ? try ElectricCurrent.amperes($0) : nil }
+
+            let record = try CompressorRecord(
+                compressorId: raw.compressor_id,
+                manufacturer: manufacturer,
+                series: raw.series,
+                model: raw.model,
+                compressorType: compType,
+                motorVersion: motorVer,
+                displacement50Hz: disp50,
+                displacement60Hz: disp60,
+                maxLP: maxLP,
+                maxHP: maxHP,
+                oilCharge: oilCharge,
+                weight: weight,
+                nominalVoltage: voltage,
+                maxOperatingCurrent: maxCurrent,
+                sourceId: raw.source_id
+            )
+            records.append(record)
+        }
+
+        return records
     }
 
     public func loadBundle(fromVerifiedDirectory directory: URL) throws -> VerifiedBitzerCatalogBundle {
