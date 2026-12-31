@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && canImport(XCTest)
 import CalculationCore
 import CoreUnits
+import EquipmentDatabase
 import Foundation
 import ReportEngine
 import XCTest
@@ -519,6 +520,82 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(ru.contains("кДж/кг с.в."))
         XCTAssertTrue(ru.contains("Риск конденсации: ДА (риск)"))
         XCTAssertTrue(ru.contains("Риск инея / обмерзания: Нет"))
+    }
+
+    func testFieldChecklistDetailViewFormatShareTextIncludesProgressCheckmarksAndBasis() {
+        let checklist = FieldChecklistCatalog.commissioning
+        let completedIDs: Set<String> = ["comm-1", "comm-3"]
+        let engineerHeader = "ХолодСтрой • Иванов И.И."
+
+        let ru = FieldChecklistDetailView.formatShareText(
+            checklist: checklist,
+            completedIDs: completedIDs,
+            engineerHeader: engineerHeader,
+            isRU: true
+        )
+        XCTAssertTrue(ru.contains(checklist.title(isRU: true)))
+        XCTAssertTrue(ru.contains("Прогресс: 2 из 8"))
+        XCTAssertTrue(ru.contains("Исполнитель: \(engineerHeader)"))
+        XCTAssertTrue(ru.contains("[x] 1."))
+        XCTAssertTrue(ru.contains("[ ] 2."))
+        XCTAssertTrue(ru.contains("[x] 3."))
+        XCTAssertTrue(ru.contains("Основа: \(checklist.normativeBasis)"))
+        XCTAssertTrue(ru.contains("Refrigeration Toolbox"))
+
+        let en = FieldChecklistDetailView.formatShareText(
+            checklist: checklist,
+            completedIDs: completedIDs,
+            engineerHeader: nil,
+            isRU: false
+        )
+        XCTAssertTrue(en.contains(checklist.title(isRU: false)))
+        XCTAssertTrue(en.contains("Progress: 2 of 8"))
+        XCTAssertFalse(en.contains("Engineer:"))
+        XCTAssertTrue(en.contains("[x] 1."))
+        XCTAssertTrue(en.contains("[ ] 2."))
+        XCTAssertTrue(en.contains("[x] 3."))
+        XCTAssertTrue(en.contains("Basis: \(checklist.normativeBasis)"))
+        XCTAssertTrue(en.contains("Refrigeration Toolbox"))
+    }
+
+    func testCatalogBrowserViewFormatCompressorShareTextIncludesVerifiedFieldsAndSource() throws {
+        let comp = try CompressorRecord(
+            compressorId: "bitzer-4ees-6y",
+            manufacturer: .bitzer,
+            series: "ECOLINE",
+            model: "4EES-6Y",
+            compressorType: .reciprocatingSemihermetic,
+            motorVersion: .m2,
+            displacement50Hz: try VolumeFlow(value: 22.7, unit: .cubicMetersPerHour),
+            maxLP: try GaugePressure.bar(19.0),
+            maxHP: try GaugePressure.bar(28.0),
+            oilType: "BSE32",
+            oilCharge: try Volume.liter(2.0),
+            maxOperatingCurrent: try ElectricCurrent.amperes(14.5),
+            sourceId: "bitzer_kp_104_3"
+        )
+
+        let en = CatalogBrowserView.formatCompressorShareText(comp, isRU: false)
+        XCTAssertTrue(en.contains("BITZER 4EES-6Y (ECOLINE)"))
+        XCTAssertTrue(en.contains("22.7 m³/h"))
+        XCTAssertTrue(en.contains("14.5 A"))
+        XCTAssertTrue(en.contains("BSE32"))
+        XCTAssertTrue(en.contains("2.00 L"))
+        XCTAssertTrue(en.contains("19 bar(g)"))
+        XCTAssertTrue(en.contains("28 bar(g)"))
+        XCTAssertTrue(en.contains("bitzer_kp_104_3"))
+        XCTAssertFalse(en.contains("60 Hz"))
+        XCTAssertFalse(en.contains("Weight:"))
+
+        let ru = CatalogBrowserView.formatCompressorShareText(comp, isRU: true)
+        XCTAssertTrue(ru.contains("BITZER 4EES-6Y (ECOLINE)"))
+        XCTAssertTrue(ru.contains("22.7 м³/ч"))
+        XCTAssertTrue(ru.contains("14.5 А"))
+        XCTAssertTrue(ru.contains("BSE32"))
+        XCTAssertTrue(ru.contains("2.00 л"))
+        XCTAssertTrue(ru.contains("19 бар(и)"))
+        XCTAssertTrue(ru.contains("28 бар(и)"))
+        XCTAssertTrue(ru.contains("Источник: bitzer_kp_104_3"))
     }
 }
 #endif

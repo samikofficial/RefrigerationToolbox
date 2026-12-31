@@ -59,7 +59,7 @@ public struct CatalogBrowserView: View {
                         ForEach(env.dataLoadErrors, id: \.self) { err in
                             Label(err, systemImage: "exclamationmark.triangle.fill")
                                 .font(.caption)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(AppTheme.statusBlocked)
                         }
                     }
                 }
@@ -315,7 +315,7 @@ public struct CatalogBrowserView: View {
                     : "\(selectedManufacturerFilter?.rawValue ?? "All Brands") (\(results.count) of \(queryService.records.count))"
             ) {
                 ForEach(results, id: \.compressorId) { comp in
-                    compressorRow(comp)
+                    compressorRow(comp, isRU: isRU)
                 }
             }
         } else {
@@ -327,8 +327,76 @@ public struct CatalogBrowserView: View {
         }
     }
 
+    public static func formatCompressorShareText(_ comp: CompressorRecord, isRU: Bool) -> String {
+        var lines: [String] = [
+            "\(comp.manufacturer.rawValue) \(comp.model) (\(comp.series))"
+        ]
+        if let disp = comp.displacement50Hz {
+            lines.append(
+                String(
+                    format: isRU ? "Объёмная произв. (50 Гц): %.1f м³/ч" : "Displacement (50 Hz): %.1f m³/h",
+                    disp.value(in: .cubicMetersPerHour)
+                )
+            )
+        }
+        if let disp60 = comp.displacement60Hz {
+            lines.append(
+                String(
+                    format: isRU ? "Объёмная произв. (60 Гц): %.1f м³/ч" : "Displacement (60 Hz): %.1f m³/h",
+                    disp60.value(in: .cubicMetersPerHour)
+                )
+            )
+        }
+        if let mra = comp.maxOperatingCurrent {
+            lines.append(
+                String(
+                    format: isRU ? "Макс. рабочий ток (MRA): %.1f А" : "Max Operating Current (MRA): %.1f A",
+                    mra.value(in: .ampere)
+                )
+            )
+        }
+        if let oilType = comp.oilType?.trimmingCharacters(in: .whitespacesAndNewlines), !oilType.isEmpty {
+            lines.append(isRU ? "Тип масла: \(oilType)" : "Oil Type: \(oilType)")
+        }
+        if let oil = comp.oilCharge {
+            lines.append(
+                String(
+                    format: isRU ? "Заправка масла: %.2f л" : "Oil Charge: %.2f L",
+                    oil.value(in: .liter)
+                )
+            )
+        }
+        if let lp = comp.maxLP {
+            lines.append(
+                String(
+                    format: isRU ? "Макс. LP: %.0f бар(и)" : "Max LP: %.0f bar(g)",
+                    lp.value(in: .bar)
+                )
+            )
+        }
+        if let hp = comp.maxHP {
+            lines.append(
+                String(
+                    format: isRU ? "Макс. HP: %.0f бар(и)" : "Max HP: %.0f bar(g)",
+                    hp.value(in: .bar)
+                )
+            )
+        }
+        if let weight = comp.weight {
+            lines.append(
+                String(
+                    format: isRU ? "Масса: %.1f кг" : "Weight: %.1f kg",
+                    weight.value(in: .kilogram)
+                )
+            )
+        }
+        lines.append(isRU ? "Источник: \(comp.sourceId)" : "Source: \(comp.sourceId)")
+        lines.append("Refrigeration Toolbox")
+        return lines.joined(separator: "\n")
+    }
+
     @ViewBuilder
-    private func compressorRow(_ comp: CompressorRecord) -> some View {
+    private func compressorRow(_ comp: CompressorRecord, isRU: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text("\(comp.model)")
@@ -347,6 +415,12 @@ public struct CatalogBrowserView: View {
                     .padding(.vertical, 2)
                     .background(Color.accentColor.opacity(0.12))
                     .clipShape(Capsule())
+                ShareLink(item: Self.formatCompressorShareText(comp, isRU: isRU)) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(isRU ? "Поделиться карточкой \(comp.model)" : "Share \(comp.model) spec")
             }
 
             HStack(spacing: 12) {
@@ -414,7 +488,7 @@ public struct CatalogBrowserView: View {
                 if let err = lookupError {
                     Label(err, systemImage: "xmark.octagon.fill")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.statusBlocked)
                 }
 
                 if let res = lookupResult {
@@ -505,7 +579,7 @@ public struct CatalogBrowserView: View {
                 if let err = rulesError {
                     Label(err, systemImage: "xmark.octagon.fill")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.statusBlocked)
                 }
 
                 if let vfd = rulesVFDResult {
@@ -514,13 +588,13 @@ public struct CatalogBrowserView: View {
                             vfd.isPermitted ? (isRU ? "ЧРП разрешён" : "VFD permitted") : (isRU ? "ЧРП заблокирован" : "VFD blocked"),
                             systemImage: vfd.isPermitted ? "checkmark.circle.fill" : "xmark.octagon.fill"
                         )
-                        .foregroundStyle(vfd.isPermitted ? .green : .red)
+                        .foregroundStyle(vfd.isPermitted ? AppTheme.statusValid : AppTheme.statusBlocked)
                         .font(.subheadline.weight(.semibold))
                         ForEach(vfd.blockers, id: \.self) { b in
-                            Text("• \(b)").font(.caption2).foregroundStyle(.red)
+                            Text("• \(b)").font(.caption2).foregroundStyle(AppTheme.statusBlocked)
                         }
                         ForEach(vfd.warnings, id: \.self) { w in
-                            Text("• \(w)").font(.caption2).foregroundStyle(.orange)
+                            Text("• \(w)").font(.caption2).foregroundStyle(AppTheme.statusWarning)
                         }
                     }
                 }

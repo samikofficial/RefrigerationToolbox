@@ -431,6 +431,32 @@ public struct FieldChecklistDetailView: View {
         self._completedIDs = completedIDs
     }
 
+    public static func formatShareText(
+        checklist: FieldChecklist,
+        completedIDs: Set<String>,
+        engineerHeader: String?,
+        isRU: Bool
+    ) -> String {
+        let stepCount = checklist.steps.count
+        let doneCount = checklist.steps.filter { completedIDs.contains($0.id) }.count
+        var lines: [String] = [
+            checklist.title(isRU: isRU),
+            isRU ? "Прогресс: \(doneCount) из \(stepCount)" : "Progress: \(doneCount) of \(stepCount)"
+        ]
+        if let header = engineerHeader?.trimmingCharacters(in: .whitespacesAndNewlines), !header.isEmpty {
+            lines.append(isRU ? "Исполнитель: \(header)" : "Engineer: \(header)")
+        }
+        lines.append("")
+        for (index, step) in checklist.steps.enumerated() {
+            let mark = completedIDs.contains(step.id) ? "[x]" : "[ ]"
+            lines.append("\(mark) \(index + 1). \(step.title(isRU: isRU))")
+        }
+        lines.append("")
+        lines.append(isRU ? "Основа: \(checklist.normativeBasis)" : "Basis: \(checklist.normativeBasis)")
+        lines.append("Refrigeration Toolbox")
+        return lines.joined(separator: "\n")
+    }
+
     public var body: some View {
         let isRU = env.unitPreferences.isRU
         let stepCount = checklist.steps.count
@@ -528,7 +554,19 @@ public struct FieldChecklistDetailView: View {
         .navigationTitle(checklist.title(isRU: isRU))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                ShareLink(
+                    item: Self.formatShareText(
+                        checklist: checklist,
+                        completedIDs: completedIDs,
+                        engineerHeader: env.unitPreferences.formattedReportHeader,
+                        isRU: isRU
+                    )
+                ) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .accessibilityLabel(isRU ? "Поделиться чек-листом" : "Share Checklist")
+
                 Button(isRU ? "Сбросить" : "Reset") {
                     resetChecklist()
                 }
@@ -543,6 +581,7 @@ public struct FieldChecklistDetailView: View {
         } else {
             completedIDs.insert(id)
         }
+        AppHaptics.selection()
         FieldChecklistStore.saveCompletedIDs(completedIDs)
     }
 
@@ -550,6 +589,7 @@ public struct FieldChecklistDetailView: View {
         for step in checklist.steps {
             completedIDs.remove(step.id)
         }
+        AppHaptics.impactLight()
         FieldChecklistStore.saveCompletedIDs(completedIDs)
     }
 }

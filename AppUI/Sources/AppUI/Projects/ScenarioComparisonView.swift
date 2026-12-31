@@ -423,7 +423,7 @@ public struct ScenarioComparisonView: View {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.statusBlocked)
                 }
             }
 
@@ -433,7 +433,7 @@ public struct ScenarioComparisonView: View {
                         let b = vm.scenarioBlockers[idx]
                         Text("[\(b.code)] \(b.message)")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.statusBlocked)
                     }
                 }
             }
