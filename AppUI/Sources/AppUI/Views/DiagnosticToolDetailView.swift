@@ -55,6 +55,49 @@ public struct DiagnosticToolDetailView: View {
     @State private var tariffNightRateText: String = "3.10"
     @State private var tariffResult: CalculationResult<EnergyTariffOutput>?
 
+    // Oil Return Velocity Checker inputs
+    @State private var oilOrientation: SuctionLineOrientation = .verticalRiser
+    @State private var oilMassFlowText: String = "0.08"
+    @State private var oilVaporDensityText: String = "12.5"
+    @State private var oilInnerDiaMMText: String = "26.0"
+    @State private var oilMinVelText: String = "8.0"
+    @State private var oilMaxVelText: String = "15.0"
+    @State private var oilResult: CalculationResult<OilReturnVelocityOutput>?
+
+    // Liquid-Line Flash Gas Checker inputs
+    @State private var fgRefrigerant: Refrigerant = .R448A
+    @State private var fgCondPressureBarAText: String = "17.5"
+    @State private var fgLiquidTempCText: String = "34.0"
+    @State private var fgLiquidDensityText: String = "1020.0"
+    @State private var fgFrictionKPaText: String = "35.0"
+    @State private var fgVerticalRiseMText: String = "6.0"
+    @State private var fgResult: CalculationResult<LiquidLineFlashGasOutput>?
+
+    // Anti-Condensation Insulation Thickness Estimator inputs
+    @State private var insAmbTempCText: String = "25.0"
+    @State private var insRHText: String = "70.0"
+    @State private var insColdTempCText: String = "-20.0"
+    @State private var insLambdaText: String = "0.036"
+    @State private var insHOutText: String = "9.0"
+    @State private var insResult: CalculationResult<InsulationThicknessOutput>?
+
+    // Cold-Room Pull-Down Time Estimator inputs
+    @State private var pdMassKgText: String = "2000.0"
+    @State private var pdCpKJkgKText: String = "3.4"
+    @State private var pdInitTempCText: String = "15.0"
+    @State private var pdTargetTempCText: String = "2.0"
+    @State private var pdEvapKWText: String = "12.0"
+    @State private var pdBaseKWText: String = "3.5"
+    @State private var pdResult: CalculationResult<ColdRoomPullDownOutput>?
+
+    // Condenser Fouling Impact Estimator inputs
+    @State private var foulCleanUText: String = "850.0"
+    @State private var foulRfText: String = "0.00025"
+    @State private var foulCleanLMTDText: String = "10.0"
+    @State private var foulSensText: String = "3.0"
+    @State private var foulCleanPowerKWText: String = "15.0"
+    @State private var foulResult: CalculationResult<CondenserFoulingImpactOutput>?
+
     @State private var inputError: String?
 
     public init(tool: EngineeringDiagnosticsHubView.DiagnosticToolItem) {
@@ -69,7 +112,7 @@ public struct DiagnosticToolDetailView: View {
             VStack(alignment: .leading, spacing: AppTheme.cardPadding) {
                 EngineeringSectionHeader(
                     title: isRU ? tool.titleRU : tool.titleEN,
-                    subtitle: "\(tool.estimatorType) • \(tool.standardRef)",
+                    subtitle: tool.standardRef,
                     systemImage: tool.systemImage,
                     verificationLevel: tool.verificationLevel
                 )
@@ -86,6 +129,16 @@ public struct DiagnosticToolDetailView: View {
                     heatRecoverySection(isRU: isRU, lang: lang)
                 case "energy-tariff-estimator":
                     tariffSection(isRU: isRU, lang: lang)
+                case "oil-return-checker":
+                    oilReturnSection(isRU: isRU, lang: lang)
+                case "flash-gas-checker":
+                    flashGasSection(isRU: isRU, lang: lang)
+                case "insulation-thickness":
+                    insulationSection(isRU: isRU, lang: lang)
+                case "pulldown-time":
+                    pullDownSection(isRU: isRU, lang: lang)
+                case "condenser-fouling":
+                    foulingSection(isRU: isRU, lang: lang)
                 default:
                     EngineeringBannerView(
                         status: .warning,
@@ -529,6 +582,397 @@ public struct DiagnosticToolDetailView: View {
         }
     }
 
+    // MARK: - Oil Return Velocity Checker
+
+    @ViewBuilder
+    private func oilReturnSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(isRU ? "Участок линии" : "Line Orientation", selection: $oilOrientation) {
+                Text(isRU ? "Горизонт." : "Horizontal").tag(SuctionLineOrientation.horizontal)
+                Text(isRU ? "Вертик. подъём" : "Vertical Riser").tag(SuctionLineOrientation.verticalRiser)
+            }
+            .pickerStyle(.segmented)
+
+            NumericQuantityField(label: isRU ? "Расход хладагента" : "Ref. Mass Flow", unit: "kg/s", text: $oilMassFlowText)
+            NumericQuantityField(label: isRU ? "Плотность пара" : "Vapor Density", unit: "kg/m³", text: $oilVaporDensityText)
+            NumericQuantityField(label: isRU ? "Внутр. диаметр" : "Inner Diameter", unit: "mm", text: $oilInnerDiaMMText)
+            NumericQuantityField(label: isRU ? "Мин. скорость масла" : "Min Oil-Return v", unit: "m/s", text: $oilMinVelText)
+            NumericQuantityField(label: isRU ? "Макс. скорость (опц.)" : "Max Velocity (opt.)", unit: "m/s", text: $oilMaxVelText)
+
+            Button {
+                runOilReturn()
+            } label: {
+                Text(isRU ? "Проверить возврат масла" : "Check Oil Return")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = oilResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Скорость пара" : "Vapor Velocity",
+                    value: EngineeringFormatting.formatNumber(out.vaporVelocity.value(in: .metersPerSecond), decimals: 2, language: lang),
+                    unit: isRU ? "м/с" : "m/s",
+                    status: res.status,
+                    isRU: isRU
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Возврат масла" : "Oil Return OK",
+                        value: out.meetsOilReturnCriterion ? (isRU ? "ДА" : "YES") : (isRU ? "НЕТ" : "NO"),
+                        status: out.meetsOilReturnCriterion ? .valid : .warning
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Мин. требуемая" : "Min Required",
+                        value: EngineeringFormatting.formatNumber(out.minRequiredVelocity.value(in: .metersPerSecond), decimals: 2, language: lang),
+                        unit: isRU ? "м/с" : "m/s"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Площадь сечения" : "Cross-Section Area",
+                        value: EngineeringFormatting.formatNumber(out.crossSectionArea.value(in: .squareMillimeter), decimals: 1, language: lang),
+                        unit: "mm²"
+                    )
+                    if let exceeds = out.exceedsMaxVelocity {
+                        EngineeringKeyValueRow(
+                            label: isRU ? "Превышение макс." : "Exceeds Max v",
+                            value: exceeds ? (isRU ? "ДА" : "YES") : (isRU ? "НЕТ" : "NO"),
+                            status: exceeds ? .warning : .valid
+                        )
+                    }
+                }
+                .engineeringCard()
+            }
+
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    // MARK: - Liquid-Line Flash Gas Checker
+
+    @ViewBuilder
+    private func flashGasSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(isRU ? "Хладагент" : "Refrigerant", selection: $fgRefrigerant) {
+                ForEach(Refrigerant.allCases, id: \.self) { ref in
+                    Text(ref.rawValue).tag(ref)
+                }
+            }
+            .pickerStyle(.menu)
+
+            NumericQuantityField(label: isRU ? "P выхода конд." : "Cond. Outlet P", unit: "bar(a)", text: $fgCondPressureBarAText)
+            NumericQuantityField(label: isRU ? "T жидкости у ТРВ" : "Liquid Temp at TXV", unit: "°C", text: $fgLiquidTempCText)
+            NumericQuantityField(label: isRU ? "Плотность жидк." : "Liquid Density", unit: "kg/m³", text: $fgLiquidDensityText)
+            NumericQuantityField(label: isRU ? "Потери на трение" : "Friction ΔP", unit: "kPa", text: $fgFrictionKPaText)
+            NumericQuantityField(label: isRU ? "Вертик. подъём" : "Vertical Rise", unit: "m", text: $fgVerticalRiseMText)
+
+            Button {
+                runFlashGas()
+            } label: {
+                Text(isRU ? "Проверить вскипание" : "Check Flash Gas")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = fgResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Запас переохлаждения у ТРВ" : "Subcooling Margin at TXV",
+                    value: EngineeringFormatting.formatNumber(out.subcoolingMarginAtValve.value(in: .kelvinDelta), decimals: 2, language: lang),
+                    unit: "ΔK",
+                    status: res.status,
+                    isRU: isRU
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Вскипание (flash gas)" : "Flash Gas",
+                        value: out.hasFlashGas ? (isRU ? "ДА" : "YES") : (isRU ? "НЕТ" : "NO"),
+                        status: out.hasFlashGas ? .warning : .valid
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "P на входе ТРВ" : "Valve Inlet P",
+                        value: EngineeringFormatting.formatNumber(out.valveInletPressure.value(in: .bar), decimals: 2, language: lang),
+                        unit: "bar(a)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "T пузырька у ТРВ" : "Bubble T at Valve",
+                        value: EngineeringFormatting.formatNumber(out.bubbleTempAtValve.value(in: .celsius), decimals: 2, language: lang),
+                        unit: "°C"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Потери на подъём" : "Static Head ΔP",
+                        value: EngineeringFormatting.formatNumber(out.staticHeadPressureDrop.value(in: .kilopascal), decimals: 2, language: lang),
+                        unit: "kPa"
+                    )
+                }
+                .engineeringCard()
+            }
+
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    // MARK: - Anti-Condensation Insulation Thickness Estimator
+
+    @ViewBuilder
+    private func insulationSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "T наружного воздуха" : "Ambient Temp", unit: "°C", text: $insAmbTempCText)
+            NumericQuantityField(label: isRU ? "Отн. влажность (RH)" : "Relative Humidity", unit: "%", text: $insRHText)
+            NumericQuantityField(label: isRU ? "T холодной пов." : "Cold Surface Temp", unit: "°C", text: $insColdTempCText)
+            NumericQuantityField(label: isRU ? "Теплопроводность λ" : "Thermal Cond. λ", unit: "W/(m·K)", text: $insLambdaText)
+            NumericQuantityField(label: isRU ? "Коэфф. теплоотдачи h_out" : "External h_out", unit: "W/(m²·K)", text: $insHOutText)
+
+            Button {
+                runInsulation()
+            } label: {
+                Text(isRU ? "Рассчитать толщину изоляции" : "Estimate Insulation Thickness")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = insResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Мин. толщина изоляции" : "Minimum Thickness",
+                    value: EngineeringFormatting.formatNumber(out.minimumThickness.value(in: .millimeter), decimals: 1, language: lang),
+                    unit: isRU ? "мм" : "mm",
+                    status: res.status,
+                    isRU: isRU
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Точка росы (T_dew)" : "Dew Point (T_dew)",
+                        value: EngineeringFormatting.formatNumber(out.dewPointTemp.value(in: .celsius), decimals: 2, language: lang),
+                        unit: "°C"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Термическое сопр. R" : "Required R",
+                        value: EngineeringFormatting.formatNumber(out.requiredThermalResistance.value(in: .squareMeterKelvinPerWatt), decimals: 3, language: lang),
+                        unit: "m²·K/W"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Коэфф. теплопер. U" : "Overall U at L_min",
+                        value: EngineeringFormatting.formatNumber(out.overallHeatTransferCoeffAtMinThickness.value(in: .wPerM2K), decimals: 3, language: lang),
+                        unit: "W/(m²·K)"
+                    )
+                }
+                .engineeringCard()
+            }
+
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    // MARK: - Cold-Room Pull-Down Time Estimator
+
+    @ViewBuilder
+    private func pullDownSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Масса продукта" : "Product Mass", unit: "kg", text: $pdMassKgText)
+            NumericQuantityField(label: isRU ? "Теплоёмкость cp" : "Specific Heat cp", unit: "kJ/(kg·K)", text: $pdCpKJkgKText)
+            NumericQuantityField(label: isRU ? "Нач. температура" : "Initial Temp", unit: "°C", text: $pdInitTempCText)
+            NumericQuantityField(label: isRU ? "Конеч. температура" : "Target Temp", unit: "°C", text: $pdTargetTempCText)
+            NumericQuantityField(label: isRU ? "Мощность испар." : "Evap. Capacity", unit: "kW", text: $pdEvapKWText)
+            NumericQuantityField(label: isRU ? "Фон. теплоприток" : "Base Heat Load", unit: "kW", text: $pdBaseKWText)
+
+            Button {
+                runPullDown()
+            } label: {
+                Text(isRU ? "Оценить время охлаждения" : "Estimate Pull-Down Time")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = pdResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Время выхода на режим" : "Pull-Down Duration",
+                    value: EngineeringFormatting.formatNumber(out.pullDownDuration.value(in: .hour), decimals: 2, language: lang),
+                    unit: isRU ? "ч" : "h",
+                    status: res.status,
+                    isRU: isRU
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Чистый запас холода" : "Net Cooling Power",
+                        value: EngineeringFormatting.formatNumber(out.netCoolingPower.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт" : "kW"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Перепад температур" : "Temp Drop (ΔT)",
+                        value: EngineeringFormatting.formatNumber(out.temperatureDrop.value(in: .kelvinDelta), decimals: 1, language: lang),
+                        unit: "ΔK"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Удельное тепло" : "Specific Energy",
+                        value: EngineeringFormatting.formatNumber(out.specificSensibleEnergy.value(in: .kilojoulePerKg), decimals: 1, language: lang),
+                        unit: "kJ/kg"
+                    )
+                }
+                .engineeringCard()
+            }
+
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    // MARK: - Condenser Fouling Impact Estimator
+
+    @ViewBuilder
+    private func foulingSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Чистый U" : "Clean Overall U", unit: "W/(m²·K)", text: $foulCleanUText)
+            NumericQuantityField(label: isRU ? "Сопр. загрязнения Rf" : "Fouling Rf", unit: "m²·K/W", text: $foulRfText)
+            NumericQuantityField(label: isRU ? "Чистый LMTD" : "Clean LMTD", unit: "ΔK", text: $foulCleanLMTDText)
+            NumericQuantityField(label: isRU ? "Чувств. мощности" : "Power Sensitivity", unit: "%/ΔK", text: $foulSensText)
+            NumericQuantityField(label: isRU ? "Чистая мощность компр." : "Clean Comp. Power", unit: "kW", text: $foulCleanPowerKWText)
+
+            Button {
+                runFouling()
+            } label: {
+                Text(isRU ? "Оценить потери" : "Estimate Fouling Impact")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = foulResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Рост T конденсации" : "Condensing Temp Rise",
+                    value: EngineeringFormatting.formatNumber(out.condensingTempRise.value(in: .kelvinDelta), decimals: 2, language: lang),
+                    unit: "ΔK",
+                    status: res.status,
+                    isRU: isRU
+                )
+
+                VStack(alignment: .leading, spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Загрязнённый U" : "Fouled Overall U",
+                        value: EngineeringFormatting.formatNumber(out.fouledOverallU.value(in: .wPerM2K), decimals: 1, language: lang),
+                        unit: "W/(m²·K)"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Перерасход мощности" : "Power Penalty",
+                        value: EngineeringFormatting.formatNumber(out.powerPenaltyPercent.percent, decimals: 1, language: lang),
+                        unit: "%"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Доп. мощность" : "Additional Power",
+                        value: EngineeringFormatting.formatNumber(out.additionalCompressorPower.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт" : "kW"
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Новая мощность" : "Fouled Power",
+                        value: EngineeringFormatting.formatNumber(out.fouledCompressorPower.value(in: .kilowatt), decimals: 2, language: lang),
+                        unit: isRU ? "кВт" : "kW"
+                    )
+                }
+                .engineeringCard()
+            }
+
+            traceAndSources(res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
     @ViewBuilder
     private func traceAndSources(_ trace: CalculationTrace, status: CalculationStatus, isRU: Bool) -> some View {
         EngineeringTraceSection(trace: trace, status: status, isRU: isRU)
@@ -678,6 +1122,145 @@ public struct DiagnosticToolDetailView: View {
             condensationResult = MoistureCondensationChecker().check(input: input)
         case .failure(let error):
             condensationResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    private func runOilReturn() {
+        inputError = nil
+        let built = Result<OilReturnVelocityInput, Error> {
+            let mDot = try MassFlow.kgPerSecond(try parseFinite(oilMassFlowText, label: "Mass flow (kg/s)"))
+            let rho = try Density(value: try parseFinite(oilVaporDensityText, label: "Vapor density (kg/m³)"), unit: .kgPerCubicMeter)
+            let dia = try Length.millimeter(try parseFinite(oilInnerDiaMMText, label: "Inner diameter (mm)"))
+            let vMin = try Velocity(value: try parseFinite(oilMinVelText, label: "Min velocity (m/s)"), unit: .metersPerSecond)
+            let maxTrimmed = oilMaxVelText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let vMax: Velocity? = maxTrimmed.isEmpty ? nil : try Velocity(value: try parseFinite(maxTrimmed, label: "Max velocity (m/s)"), unit: .metersPerSecond)
+            return OilReturnVelocityInput(
+                mode: .detailed,
+                orientation: oilOrientation,
+                massFlow: mDot,
+                vaporDensity: rho,
+                innerDiameter: dia,
+                minRequiredVelocity: vMin,
+                maxRecommendedVelocity: vMax
+            )
+        }
+        switch built {
+        case .success(let input):
+            oilResult = OilReturnVelocityChecker().check(input: input)
+        case .failure(let error):
+            oilResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    private func runFlashGas() {
+        inputError = nil
+        let atm = env.unitPreferences.atmosphericReference
+        let built = Result<LiquidLineFlashGasInput, Error> {
+            let pCond = try AbsolutePressure.bar(try parseFinite(fgCondPressureBarAText, label: "Cond. outlet P (bar(a))"))
+            let tLiq = try Temperature.celsius(try parseFinite(fgLiquidTempCText, label: "Liquid temp (°C)"))
+            let rhoLiq = try Density(value: try parseFinite(fgLiquidDensityText, label: "Liquid density (kg/m³)"), unit: .kgPerCubicMeter)
+            let dpFric = try PressureDelta(value: try parseFinite(fgFrictionKPaText, label: "Friction ΔP (kPa)"), unit: .kilopascal)
+            let rise = try Length.meter(try parseFinite(fgVerticalRiseMText, label: "Vertical rise (m)"))
+            return LiquidLineFlashGasInput(
+                mode: .detailed,
+                refrigerant: fgRefrigerant,
+                condenserOutletPressure: pCond,
+                liquidTempAtValve: tLiq,
+                liquidDensity: rhoLiq,
+                frictionPressureDrop: dpFric,
+                verticalRise: rise,
+                atmosphericReference: atm
+            )
+        }
+        switch built {
+        case .success(let input):
+            fgResult = LiquidLineFlashGasChecker().check(input: input, thermo: env.thermo)
+        case .failure(let error):
+            fgResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    private func runInsulation() {
+        inputError = nil
+        let atm = env.unitPreferences.atmosphericReference
+        let built = Result<InsulationThicknessInput, Error> {
+            let tAmb = try Temperature.celsius(try parseFinite(insAmbTempCText, label: "Ambient temp (°C)"))
+            let rh = try Percentage(percent: try parseFinite(insRHText, label: "RH (%)"))
+            let tCold = try Temperature.celsius(try parseFinite(insColdTempCText, label: "Cold surface temp (°C)"))
+            let k = try ThermalConductivity(value: try parseFinite(insLambdaText, label: "Thermal conductivity λ"), unit: .wPerMK)
+            let hOut = try HeatTransferCoeff.wPerM2K(try parseFinite(insHOutText, label: "External h_out"))
+            return InsulationThicknessInput(
+                mode: .detailed,
+                ambientTemp: tAmb,
+                ambientRelativeHumidity: rh,
+                coldSurfaceTemp: tCold,
+                thermalConductivity: k,
+                externalHeatTransferCoeff: hOut,
+                atmosphericReference: atm
+            )
+        }
+        switch built {
+        case .success(let input):
+            insResult = InsulationThicknessEstimator().estimate(input: input)
+        case .failure(let error):
+            insResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    private func runPullDown() {
+        inputError = nil
+        let built = Result<ColdRoomPullDownInput, Error> {
+            let mass = try Mass(value: try parseFinite(pdMassKgText, label: "Product mass (kg)"), unit: .kilogram)
+            let cp = try SpecificHeatCapacity(value: try parseFinite(pdCpKJkgKText, label: "cp (kJ/(kg·K))"), unit: .kilojoulePerKgK)
+            let tInit = try Temperature.celsius(try parseFinite(pdInitTempCText, label: "Initial temp (°C)"))
+            let tTarget = try Temperature.celsius(try parseFinite(pdTargetTempCText, label: "Target temp (°C)"))
+            let qEvap = try ThermalPower.kW(try parseFinite(pdEvapKWText, label: "Evap. capacity (kW)"))
+            let qBase = try ThermalPower.kW(try parseFinite(pdBaseKWText, label: "Base heat load (kW)"))
+            return ColdRoomPullDownInput(
+                mode: .detailed,
+                productMass: mass,
+                productSpecificHeat: cp,
+                initialTemp: tInit,
+                targetTemp: tTarget,
+                evaporatorCapacity: qEvap,
+                baseHeatLoad: qBase
+            )
+        }
+        switch built {
+        case .success(let input):
+            pdResult = ColdRoomPullDownTimeEstimator().estimate(input: input)
+        case .failure(let error):
+            pdResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    private func runFouling() {
+        inputError = nil
+        let built = Result<CondenserFoulingImpactInput, Error> {
+            let uClean = try HeatTransferCoeff.wPerM2K(try parseFinite(foulCleanUText, label: "Clean U"))
+            let rFoul = try ThermalResistance(value: try parseFinite(foulRfText, label: "Fouling Rf"), unit: .squareMeterKelvinPerWatt)
+            let lmtd = try TemperatureDelta.kelvinDelta(try parseFinite(foulCleanLMTDText, label: "Clean LMTD"))
+            let sens = try PowerPenaltySensitivity(percentPerKelvinDelta: try parseFinite(foulSensText, label: "Power sensitivity"))
+            let pClean = try ElectricalPower.kW(try parseFinite(foulCleanPowerKWText, label: "Clean power (kW)"))
+            return CondenserFoulingImpactInput(
+                mode: .detailed,
+                cleanOverallU: uClean,
+                foulingResistance: rFoul,
+                cleanLMTD: lmtd,
+                powerPenaltySensitivity: sens,
+                cleanCompressorPower: pClean
+            )
+        }
+        switch built {
+        case .success(let input):
+            foulResult = CondenserFoulingImpactEstimator().estimate(input: input)
+        case .failure(let error):
+            foulResult = nil
             inputError = error.localizedDescription
         }
     }

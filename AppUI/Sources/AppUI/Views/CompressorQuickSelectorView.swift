@@ -34,6 +34,29 @@ public struct CompressorQuickSelectorView: View {
         public let envelopeVerified: Bool
         public let sourceId: String
         public let sourcePage: Int
+        public let bitzerGridRating: BitzerRatingGridEvaluationResult?
+
+        public init(
+            id: String,
+            record: CompressorRecord,
+            requiredFlowM3H: Double,
+            displacementM3H: Double,
+            ratio: Double,
+            envelopeVerified: Bool,
+            sourceId: String,
+            sourcePage: Int,
+            bitzerGridRating: BitzerRatingGridEvaluationResult? = nil
+        ) {
+            self.id = id
+            self.record = record
+            self.requiredFlowM3H = requiredFlowM3H
+            self.displacementM3H = displacementM3H
+            self.ratio = ratio
+            self.envelopeVerified = envelopeVerified
+            self.sourceId = sourceId
+            self.sourcePage = sourcePage
+            self.bitzerGridRating = bitzerGridRating
+        }
     }
 
     private struct SelectionOutcome {
@@ -534,6 +557,21 @@ public struct CompressorQuickSelectorView: View {
                 }
             }
 
+            if let rating = item.bitzerGridRating {
+                HStack(spacing: 14) {
+                    specPill(label: "Q₀", value: String(format: "%.2f kW", rating.coolingCapacity.value(in: .kilowatt)))
+                    specPill(label: "P_el", value: String(format: "%.2f kW", rating.powerInput.value(in: .kilowatt)))
+                    specPill(label: "COP", value: String(format: "%.2f", rating.cop.rawValue))
+                }
+                Text(
+                    isRU
+                        ? "Сетка BITZER KP-101-2-RUS (подтверждено, без экстраполяции)"
+                        : "BITZER KP-101-2-RUS grid (verified, no extrapolation)"
+                )
+                .font(.caption2)
+                .foregroundStyle(AppTheme.statusValid)
+            }
+
             Text(
                 item.envelopeVerified
                     ? (isRU ? "Границы сетки: подтверждены (\(item.sourceId), с. \(item.sourcePage))" : "Grid bounds: verified (\(item.sourceId), p. \(item.sourcePage))")
@@ -717,6 +755,15 @@ public struct CompressorQuickSelectorView: View {
             let dispM3H = disp.value(in: .cubicMetersPerHour)
             guard dispM3H >= suctionVolumeM3H else { continue }
             let ratio = dispM3H / suctionVolumeM3H
+            let gridRating: BitzerRatingGridEvaluationResult? = (refrigerant == .R410A && rec.manufacturer == .bitzer)
+                ? (try? env.bitzerR410AEvaluator?.evaluate(
+                    model: rec.model,
+                    refrigerant: .r410A,
+                    frequency: Frequency(value: Double(frequencyHz), unit: .hertz),
+                    evaporatingTemp: tEvap,
+                    condensingTemp: tCond
+                ))
+                : nil
             scored.append(
                 MatchedCompressor(
                     id: rec.compressorId,
@@ -724,9 +771,10 @@ public struct CompressorQuickSelectorView: View {
                     requiredFlowM3H: suctionVolumeM3H,
                     displacementM3H: dispM3H,
                     ratio: ratio,
-                    envelopeVerified: isVerifiedBounds,
+                    envelopeVerified: isVerifiedBounds || gridRating != nil,
                     sourceId: srcId,
-                    sourcePage: srcPage
+                    sourcePage: srcPage,
+                    bitzerGridRating: gridRating
                 )
             )
         }
@@ -750,7 +798,18 @@ public struct CompressorQuickSelectorView: View {
             lines.append(isRU ? "Кандидаты (Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
             for item in outcome.matches.prefix(5) {
                 let tag = item.envelopeVerified ? (isRU ? "границы подтверждены" : "verified bounds") : (isRU ? "конверт не верифицирован" : "envelope unverified")
-                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) m³/h (\(tag))")
+                let ratingSuffix: String
+                if let r = item.bitzerGridRating {
+                    ratingSuffix = String(
+                        format: " | Q₀ %.2f kW, P_el %.2f kW, COP %.2f",
+                        r.coolingCapacity.value(in: .kilowatt),
+                        r.powerInput.value(in: .kilowatt),
+                        r.cop.rawValue
+                    )
+                } else {
+                    ratingSuffix = ""
+                }
+                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) m³/h (\(tag))\(ratingSuffix)")
             }
         }
         return lines.joined(separator: "\n")

@@ -74,6 +74,61 @@ public struct EngineeringDiagnosticsHubView: View {
             systemImage: "rublesign.circle",
             summaryRU: "Одно-, двух- и трёхзонный расчёт суточной стоимости электроэнергии.",
             summaryEN: "Single-, two-, and three-zone daily electricity cost estimator."
+        ),
+        DiagnosticToolItem(
+            id: "oil-return-checker",
+            titleRU: "Скорость возврата масла",
+            titleEN: "Oil Return Velocity",
+            estimatorType: "OilReturnVelocityChecker",
+            standardRef: "ASHRAE Ch. 2 • BITZER A-501",
+            verificationLevel: .candidate,
+            systemImage: "arrow.up.circle",
+            summaryRU: "Проверка минимальной скорости пара на всасывающей линии для возврата масла.",
+            summaryEN: "Checks minimum suction-line vapor velocity for reliable oil return."
+        ),
+        DiagnosticToolItem(
+            id: "flash-gas-checker",
+            titleRU: "Вскипание в жидкостной",
+            titleEN: "Liquid-Line Flash Gas",
+            estimatorType: "LiquidLineFlashGasChecker",
+            standardRef: "ASHRAE Ch. 2",
+            verificationLevel: .candidate,
+            systemImage: "drop.degreesign",
+            summaryRU: "Проверка потерь давления на трение и подъём относительно точки пузырька перед ТРВ/ЭРВ.",
+            summaryEN: "Checks static head and friction pressure drop vs T_bubble at the TXV/EEV inlet."
+        ),
+        DiagnosticToolItem(
+            id: "insulation-thickness",
+            titleRU: "Толщина изоляции",
+            titleEN: "Anti-Condensation Insulation",
+            estimatorType: "InsulationThicknessEstimator",
+            standardRef: "ISO 12241 • ASHRAE Ch. 23",
+            verificationLevel: .candidate,
+            systemImage: "square.stack.3d.up",
+            summaryRU: "Минимальная толщина теплоизоляции для предотвращения конденсации на поверхности.",
+            summaryEN: "Minimum insulation thickness to prevent surface condensation."
+        ),
+        DiagnosticToolItem(
+            id: "pulldown-time",
+            titleRU: "Время выхода на режим",
+            titleEN: "Cold-Room Pull-Down Time",
+            estimatorType: "ColdRoomPullDownTimeEstimator",
+            standardRef: "ASHRAE Ch. 24",
+            verificationLevel: .candidate,
+            systemImage: "clock.arrow.circlepath",
+            summaryRU: "Оценка времени охлаждения продукта при заданном избытке холодопроизводительности.",
+            summaryEN: "Estimates sensible product pull-down duration from net cooling capacity."
+        ),
+        DiagnosticToolItem(
+            id: "condenser-fouling",
+            titleRU: "Загрязнение конденсатора",
+            titleEN: "Condenser Fouling Impact",
+            estimatorType: "CondenserFoulingImpactEstimator",
+            standardRef: "TEMA • AHRI 450",
+            verificationLevel: .candidate,
+            systemImage: "aqi.medium",
+            summaryRU: "Оценка роста температуры конденсации и перерасхода мощности при загрязнении.",
+            summaryEN: "Evaluates condensing temperature rise and compressor power penalty from fouling."
         )
     ]
 
@@ -92,8 +147,8 @@ public struct EngineeringDiagnosticsHubView: View {
                     unit: isRU ? "инструм." : "tools",
                     status: .valid,
                     subtitle: isRU
-                        ? "Все 5 интерактивных калькуляторов работают локально без интернета."
-                        : "All 5 interactive calculators run locally offline.",
+                        ? "Все \(Self.tools.count) интерактивных калькуляторов работают локально без интернета."
+                        : "All \(Self.tools.count) interactive calculators run locally offline.",
                     isRU: isRU
                 )
 
