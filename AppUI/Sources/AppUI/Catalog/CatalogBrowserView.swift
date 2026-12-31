@@ -10,7 +10,8 @@ import ThermoEngine
 public struct CatalogBrowserView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var searchText: String = ""
-    @State private var selectedTab: CatalogSectionTab = .globalSearch
+    @State private var selectedTab: CatalogSectionTab = .handbook
+    @State private var selectedHandbookCategory: String? = nil
     @State private var selectedSearchCategory: EquipmentSearchCategory? = nil
     @State private var selectedSeriesFilter: String = "ALL"
     @State private var maxMRAText: String = ""
@@ -30,6 +31,7 @@ public struct CatalogBrowserView: View {
     @State private var rulesError: String?
 
     public enum CatalogSectionTab: String, CaseIterable, Identifiable {
+        case handbook = "Handbook"
         case globalSearch = "Search"
         case bitzerCompressors = "BITZER"
         case r410aRating = "R410A"
@@ -45,44 +47,13 @@ public struct CatalogBrowserView: View {
 
         NavigationStack {
             List {
-                // Catalog Status & Provenance Banner
-                Section(isRU ? "Статус каталога оборудования" : "Equipment Catalog Status") {
-                    LabeledContent(isRU ? "Версия" : "Version", value: env.activeCatalogPointer.catalogVersion)
-                    LabeledContent(isRU ? "Канал" : "Channel", value: env.activeCatalogPointer.channel)
-                    LabeledContent("Schema", value: "v\(env.activeCatalogPointer.schemaVersion)")
-                    LabeledContent("SHA-256", value: String(env.activeCatalogPointer.sha256.prefix(16)) + "...")
-                        .font(.caption.monospaced())
-
-                    if let manifest = env.catalogManifest {
-                        LabeledContent(
-                            "ECOLINE / Screw v1",
-                            value: "\(manifest.recordCounts["ecoline_v1_models"] ?? 0) / \(manifest.recordCounts["screw_v1_models"] ?? 0)"
-                        )
-                        .monospacedDigit()
-                        LabeledContent(
-                            "R410A Grid / Fluids",
-                            value: "\(manifest.recordCounts["rating_grid_points"] ?? 0) / \(manifest.recordCounts["secondary_fluid_properties"] ?? 0)"
-                        )
-                        .monospacedDigit()
-                    }
-
-                    if !env.dataLoadErrors.isEmpty {
+                if !env.dataLoadErrors.isEmpty {
+                    Section {
                         ForEach(env.dataLoadErrors, id: \.self) { err in
                             Label(err, systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption2)
+                                .font(.caption)
                                 .foregroundStyle(.red)
                         }
-                    }
-
-                    if env.activeCatalogPointer.channel == "beta" || env.activeCatalogPointer.channel == "dev" {
-                        Label(
-                            env.activeCatalogPointer.channel == "beta"
-                                ? (isRU ? "BETA DATA — проверьте пометки верификации" : "BETA DATA — check verification badges")
-                                : (isRU ? "Локальный каталог (офлайн)" : "Local catalog (offline)"),
-                            systemImage: "info.circle.fill"
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     }
                 }
 
@@ -90,8 +61,9 @@ public struct CatalogBrowserView: View {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
+                            catalogTabPill(isRU ? "Учебник" : "Handbook", tab: .handbook)
                             catalogTabPill(isRU ? "Поиск" : "Search", tab: .globalSearch)
-                            catalogTabPill("BITZER", tab: .bitzerCompressors)
+                            catalogTabPill(isRU ? "Компрессоры" : "Compressors", tab: .bitzerCompressors)
                             catalogTabPill("R410A", tab: .r410aRating)
                             catalogTabPill(isRU ? "Масло и ЧРП" : "Oil & VFD", tab: .rules)
                             catalogTabPill(isRU ? "Хладагенты" : "Refrigerants", tab: .refrigerants)
@@ -102,6 +74,8 @@ public struct CatalogBrowserView: View {
                 }
 
                 switch selectedTab {
+                case .handbook:
+                    handbookSection(isRU: isRU)
                 case .globalSearch:
                     globalSearchSection(isRU: isRU)
                 case .bitzerCompressors:
@@ -114,14 +88,95 @@ public struct CatalogBrowserView: View {
                     refrigerantsSection(isRU: isRU)
                 }
             }
-            .searchable(text: $searchText, prompt: isRU ? "Поиск модели, серии или хладагента" : "Search model, series, or refrigerant")
-            .navigationTitle(isRU ? "Справочник" : "Catalog")
+            .searchable(
+                text: $searchText,
+                prompt: isRU ? "Поиск статьи, модели или хладагента" : "Search guide, model, or refrigerant"
+            )
+            .navigationTitle(isRU ? "Справочник" : "Handbook")
             .onAppear {
                 if selectedR410AModel.isEmpty, let first = env.bitzerR410AEvaluator?.availableModels.first {
                     selectedR410AModel = first
                 }
             }
         }
+    }
+
+    // MARK: - Readable Engineering Handbook Section
+
+    @ViewBuilder
+    private func handbookSection(isRU: Bool) -> some View {
+        let categories = EngineeringHandbookContent.categories(isRU: isRU)
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered = EngineeringHandbookContent.articles.filter { article in
+            if let cat = selectedHandbookCategory, article.category(isRU: isRU) != cat {
+                return false
+            }
+            guard !q.isEmpty else { return true }
+            return article.title(isRU: isRU).localizedCaseInsensitiveContains(q)
+                || article.subtitle(isRU: isRU).localizedCaseInsensitiveContains(q)
+                || article.category(isRU: isRU).localizedCaseInsensitiveContains(q)
+                || article.sections.contains { sec in
+                    sec.heading(isRU: isRU).localizedCaseInsensitiveContains(q)
+                        || sec.body(isRU: isRU).localizedCaseInsensitiveContains(q)
+                }
+        }
+
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    handbookCategoryChip(isRU ? "Все" : "All", isSelected: selectedHandbookCategory == nil) {
+                        selectedHandbookCategory = nil
+                    }
+                    ForEach(categories, id: \.self) { cat in
+                        handbookCategoryChip(cat, isSelected: selectedHandbookCategory == cat) {
+                            selectedHandbookCategory = (selectedHandbookCategory == cat) ? nil : cat
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+        }
+
+        Section(isRU ? "Статьи и инструкции (\(filtered.count))" : "Guides & Articles (\(filtered.count))") {
+            if filtered.isEmpty {
+                Text(isRU ? "Статьи не найдены — попробуйте другой запрос." : "No matching guides found.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(filtered) { article in
+                    NavigationLink {
+                        HandbookArticleDetailView(article: article)
+                    } label: {
+                        HandbookArticleRow(article: article, isRU: isRU)
+                    }
+                }
+            }
+        }
+
+        Section(isRU ? "Термины и стандарты" : "Terms & Standards") {
+            NavigationLink {
+                EngineeringGlossaryView()
+            } label: {
+                Label(
+                    isRU ? "Глоссарий инженера (ГОСТ / EN)" : "Engineering Glossary (GOST / EN)",
+                    systemImage: "book.closed.fill"
+                )
+            }
+        }
+    }
+
+    private func handbookCategoryChip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(isSelected ? AppTheme.accentTeal : AppTheme.pageBackground)
+                .foregroundStyle(isSelected ? .white : .primary)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Unified Offline Global Search (EquipmentSearchIndex)
@@ -139,7 +194,7 @@ public struct CatalogBrowserView: View {
             Picker(isRU ? "Категория" : "Category", selection: $selectedSearchCategory) {
                 Text(isRU ? "Все категории" : "All Categories").tag(Optional<EquipmentSearchCategory>.none)
                 ForEach(EquipmentSearchCategory.allCases, id: \.self) { cat in
-                    Text("\(cat.rawValue) (\(env.searchIndex.count(in: cat)))").tag(Optional(cat))
+                    Text("\(humanCategory(cat, isRU: isRU)) (\(env.searchIndex.count(in: cat)))").tag(Optional(cat))
                 }
             }
 

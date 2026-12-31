@@ -60,25 +60,25 @@ public enum EngineeringSection: String, CaseIterable, Identifiable, Hashable {
     public func subtitle(isRU: Bool) -> String {
         switch self {
         case .cycleAndPH:
-            return isRU ? "1- и 2-ступенчатый" : "1- & 2-stage cycle"
+            return isRU ? "1- и 2-ступенчатый цикл" : "1- & 2-stage cycle"
         case .coldRoomLoad:
             return isRU ? "Расчёт камеры" : "Room heat balance"
         case .compressorSelection:
             return isRU ? "Конверт и подбор" : "Envelope & rack"
         case .refrigerantsPTSHSCAndCharge:
-            return isRU ? "P/T, SH/SC, заправка" : "P/T, SH/SC, charge"
+            return isRU ? "Давление, перегрев, заправка" : "P/T, SH/SC, charge"
         case .heatExchangersPipingVessels:
-            return isRU ? "ТРВ, сосуды, ΔP" : "Valves, vessels, ΔP"
+            return isRU ? "Аппараты, клапаны, трубы" : "Valves, vessels, ΔP"
         case .annualCOPAndEnergy:
-            return isRU ? "Годовой COP и РФ" : "Seasonal COP"
+            return isRU ? "Энергия и годовой КПД" : "Seasonal COP"
         case .productCoolingFreezing:
             return isRU ? "Охлаждение и заморозка" : "Plank freezing"
         case .electricalAndAutomation:
-            return isRU ? "ПУЭ-7, FLA, HP/LP" : "PUE-7, FLA, HP/LP"
+            return isRU ? "Токи, кабели, автоматика" : "PUE-7, FLA, HP/LP"
         case .marineSystems:
             return isRU ? "Нормы РМРС" : "RMRS limits"
         case .chillersAndIndustrial:
-            return isRU ? "Гликоли и SEER" : "Glycols & SEER"
+            return isRU ? "Гликоли и пром. чиллеры" : "Glycols & SEER"
         }
     }
 
@@ -151,11 +151,12 @@ public struct TenModulesDashboardView: View {
                             .frame(width: 7, height: 7)
                         Text(
                             isRU
-                                ? "Офлайн • Давление: \(env.unitPreferences.pressureScale == .gaugeBar ? "изб. bar(g)" : "абс. bar(a)")"
+                                ? "Офлайн • \(env.unitPreferences.pressureScale == .gaugeBar ? "Манометр: бар (изб.)" : "Абсолютное: бар (абс.)")"
                                 : "Offline • Pressure: \(env.unitPreferences.pressureScale.rawValue)"
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
                     }
                     .padding(.horizontal, 2)
 
@@ -193,7 +194,7 @@ public struct TenModulesDashboardView: View {
                         } label: {
                             heroCard(
                                 title: isRU ? "Подбор компрессора" : "Compressor Selector",
-                                subtitle: isRU ? "Задайте Q₀, t₀ и tc → подходящие варианты" : "Enter Q₀, t₀ and tc → ranked options",
+                                subtitle: isRU ? "Введите нужную мощность и режим → подбор" : "Enter capacity & regime → ranked options",
                                 systemImage: "gearshape.2.fill",
                                 gradient: AppTheme.heroSecondaryGradient
                             )
@@ -226,6 +227,11 @@ public struct TenModulesDashboardView: View {
 
                                 NavigationLink { EngineeringDiagnosticsHubView() } label: {
                                     quickToolPill(title: isRU ? "Диагностика" : "Diagnostics", icon: "stethoscope")
+                                }
+                                .buttonStyle(.plain)
+
+                                NavigationLink { EngineeringHandbookView() } label: {
+                                    quickToolPill(title: isRU ? "Учебник" : "Handbook", icon: "book.fill")
                                 }
                                 .buttonStyle(.plain)
                             }

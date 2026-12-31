@@ -128,22 +128,56 @@ public struct PTTableView: View {
 
         List {
             // Live Danfoss Ref Tools-style interactive P/T Slider & Instant SH/SC
-            Section(isRU ? "Живая линейка P/T" : "Live P/T Field Ruler") {
-                VStack(alignment: .leading, spacing: 10) {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 6) {
+                        Text(isRU ? "Живая линейка давления и температуры" : "Live P/T Field Ruler")
+                            .font(.subheadline.weight(.semibold))
+                        HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
+                        Spacer()
+                        Text("\(vm.refrigerant.rawValue)")
+                            .font(.caption.weight(.bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(AppTheme.accent.opacity(0.12))
+                            .foregroundStyle(AppTheme.accent)
+                            .clipShape(Capsule())
+                    }
+
                     if let live = vm.livePoint(env: env) {
                         HStack(spacing: 8) {
-                            liveMetricBox(title: "P bar(g)", value: EngineeringFormatting.formatNumber(live.pGaugeBar, decimals: 2, language: lang), color: AppTheme.accentTeal)
-                            liveMetricBox(title: "P bar(a)", value: EngineeringFormatting.formatNumber(live.pAbsBar, decimals: 2, language: lang), color: AppTheme.accent)
-                            liveMetricBox(title: isRU ? "Глайд" : "Glide", value: EngineeringFormatting.formatNumber(live.glideK, decimals: 2, language: lang) + " K", color: live.glideK > 0.05 ? .orange : .secondary)
+                            liveMetricBox(
+                                title: isRU ? "Манометр (изб.)" : "Gauge bar(g)",
+                                value: "\(EngineeringFormatting.formatNumber(live.pGaugeBar, decimals: 2, language: lang)) \(isRU ? "бар" : "bar")",
+                                color: AppTheme.accentTeal
+                            )
+                            liveMetricBox(
+                                title: isRU ? "Абсолютное" : "Absolute bar(a)",
+                                value: "\(EngineeringFormatting.formatNumber(live.pAbsBar, decimals: 2, language: lang)) \(isRU ? "бар" : "bar")",
+                                color: AppTheme.accent
+                            )
+                            liveMetricBox(
+                                title: isRU ? "Глайд" : "Glide",
+                                value: "\(EngineeringFormatting.formatNumber(live.glideK, decimals: 2, language: lang)) \(isRU ? "К" : "K")",
+                                color: live.glideK > 0.05 ? .orange : .secondary
+                            )
                         }
-                        HStack(spacing: 12) {
-                            Text("T_bub: \(EngineeringFormatting.formatNumber(live.bubbleC, decimals: 1, language: lang)) °C")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            Text(
+                                isRU
+                                    ? "Жидкость (кипение): \(EngineeringFormatting.formatNumber(live.bubbleC, decimals: 1, language: lang)) °C"
+                                    : "Bubble (liquid): \(EngineeringFormatting.formatNumber(live.bubbleC, decimals: 1, language: lang)) °C"
+                            )
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
                             Spacer()
-                            Text("T_dew: \(EngineeringFormatting.formatNumber(live.dewC, decimals: 1, language: lang)) °C")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                            Text(
+                                isRU
+                                    ? "Пар (роса): \(EngineeringFormatting.formatNumber(live.dewC, decimals: 1, language: lang)) °C"
+                                    : "Dew (vapor): \(EngineeringFormatting.formatNumber(live.dewC, decimals: 1, language: lang)) °C"
+                            )
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
                         }
                     } else {
                         Text(
@@ -161,19 +195,42 @@ public struct PTTableView: View {
                     if let live = vm.livePoint(env: env) {
                         Divider()
 
-                        Picker("", selection: $vm.liveCheckMode) {
-                            Text(isRU ? "Перегрев SH" : "Superheat SH").tag(0)
-                            Text(isRU ? "Переохлаждение SC" : "Subcooling SC").tag(1)
+                        HStack(spacing: 6) {
+                            Picker("", selection: $vm.liveCheckMode) {
+                                Text(isRU ? "Перегрев (SH)" : "Superheat (SH)").tag(0)
+                                Text(isRU ? "Переохлаждение (SC)" : "Subcooling (SC)").tag(1)
+                            }
+                            .pickerStyle(.segmented)
+                            HelpInfoButton(
+                                help: vm.liveCheckMode == 0 ? EngineeringHelpCatalog.superheat : EngineeringHelpCatalog.subcooling,
+                                isRU: isRU
+                            )
                         }
-                        .pickerStyle(.segmented)
 
-                        HStack {
-                            NumericQuantityField(label: isRU ? "Т трубы" : "Pipe T", unit: "°C", text: $vm.measuredPipeTempText)
-                            if let delta = vm.liveSHSC(live: live) {
-                                Text("\(EngineeringFormatting.formatNumber(delta, decimals: 1, language: lang)) ΔK")
-                                    .font(.headline.monospacedDigit())
-                                    .foregroundStyle(delta < 0 ? AppTheme.statusBlocked : AppTheme.statusValid)
-                                    .frame(minWidth: 72, alignment: .trailing)
+                        NumericQuantityField(
+                            label: isRU ? "Темп. трубы (датчик)" : "Pipe Temp (sensor)",
+                            unit: "°C",
+                            text: $vm.measuredPipeTempText,
+                            subtitle: vm.liveCheckMode == 0
+                                ? (isRU ? "На выходе испарителя (от пара dew)" : "At evaporator outlet (from dew)")
+                                : (isRU ? "На выходе конденсатора (от жидкости bubble)" : "At condenser outlet (from bubble)"),
+                            isRU: isRU
+                        )
+
+                        if let delta = vm.liveSHSC(live: live) {
+                            let diag = shscDiagnosis(value: delta, isSuperheat: vm.liveCheckMode == 0, isRU: isRU)
+                            HStack(spacing: 8) {
+                                Text("\(EngineeringFormatting.formatNumber(delta, decimals: 1, language: lang)) \(isRU ? "К" : "K")")
+                                    .font(.title3.monospacedDigit().weight(.bold))
+                                    .foregroundStyle(diag.color)
+                                Text(diag.message)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(diag.color)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(diag.color.opacity(0.12))
+                                    .clipShape(Capsule())
+                                Spacer()
                             }
                         }
                     }
@@ -245,11 +302,11 @@ public struct PTTableView: View {
                             : "\(vm.refrigerant.rawValue) Table (\(shown.count) rows)"
                     ) {
                         HStack {
-                            Text("T_bub").frame(maxWidth: .infinity, alignment: .leading)
-                            Text("T_dew").frame(maxWidth: .infinity, alignment: .leading)
-                            Text("ΔT").frame(width: 44, alignment: .trailing)
-                            Text("bar(a)").frame(width: 58, alignment: .trailing)
-                            Text("bar(g)").frame(width: 58, alignment: .trailing)
+                            Text(isRU ? "Жидк." : "T_bub").frame(maxWidth: .infinity, alignment: .leading)
+                            Text(isRU ? "Пар" : "T_dew").frame(maxWidth: .infinity, alignment: .leading)
+                            Text(isRU ? "Глайд" : "ΔT").frame(width: 44, alignment: .trailing)
+                            Text(isRU ? "абс." : "bar(a)").frame(width: 58, alignment: .trailing)
+                            Text(isRU ? "изб." : "bar(g)").frame(width: 58, alignment: .trailing)
                         }
                         .font(.caption2.bold())
                         .foregroundStyle(.secondary)
@@ -286,6 +343,34 @@ public struct PTTableView: View {
         .onAppear {
             if vm.result == nil {
                 vm.loadTable(env: env)
+            }
+        }
+    }
+
+    private func shscDiagnosis(value: Double, isSuperheat: Bool, isRU: Bool) -> (message: String, color: Color) {
+        if isSuperheat {
+            if value < 3.0 {
+                return (isRU ? "Опасно: риск гидроудара" : "Danger: floodback risk", AppTheme.statusBlocked)
+            } else if value < 5.0 {
+                return (isRU ? "Низкий перегрев" : "Low superheat", AppTheme.statusWarning)
+            } else if value <= 8.0 {
+                return (isRU ? "Норма (5–8 К)" : "Normal (5–8 K)", AppTheme.statusValid)
+            } else if value <= 12.0 {
+                return (isRU ? "Повышенный" : "Elevated", AppTheme.statusWarning)
+            } else {
+                return (isRU ? "Высокий — проверьте ТРВ / заправку" : "High — check TXV / charge", AppTheme.statusBlocked)
+            }
+        } else {
+            if value < 1.0 {
+                return (isRU ? "Риск вскипания перед ТРВ" : "Flash gas risk before TXV", AppTheme.statusBlocked)
+            } else if value < 2.0 {
+                return (isRU ? "Низкое переохлаждение" : "Low subcooling", AppTheme.statusWarning)
+            } else if value <= 5.0 {
+                return (isRU ? "Норма (2–5 К)" : "Normal (2–5 K)", AppTheme.statusValid)
+            } else if value <= 8.0 {
+                return (isRU ? "Повышенное" : "Elevated", AppTheme.statusWarning)
+            } else {
+                return (isRU ? "Высокое — возможна перезаправка" : "High — possible overcharge", AppTheme.statusWarning)
             }
         }
     }

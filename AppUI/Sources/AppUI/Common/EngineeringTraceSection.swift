@@ -90,7 +90,7 @@ public struct EngineeringTraceSection: View {
             .padding(.top, 6)
         } label: {
             HStack(spacing: 8) {
-                Text(isRU ? "Трассировка и источники" : "Trace & Citations")
+                Text(isRU ? "Как это посчитано и источники" : "Calculation Trace & Sources")
                     .font(.subheadline.weight(.semibold))
                 Spacer(minLength: 4)
                 StatusPillBadge(status: status, isRU: isRU)

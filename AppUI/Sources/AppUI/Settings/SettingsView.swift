@@ -25,9 +25,8 @@ public struct SettingsView: View {
                     }
 
                     Picker(isRU ? "Шкала давления" : "Pressure Scale", selection: $bindableEnv.unitPreferences.pressureScale) {
-                        ForEach(PressureDisplayScale.allCases, id: \.self) { scale in
-                            Text(scale.rawValue).tag(scale)
-                        }
+                        Text(isRU ? "бар (изб.)" : "bar(g)").tag(PressureDisplayScale.gaugeBar)
+                        Text(isRU ? "бар (абс.)" : "bar(a)").tag(PressureDisplayScale.absoluteBar)
                     }
                     .pickerStyle(.segmented)
 
@@ -75,9 +74,11 @@ public struct SettingsView: View {
                     Toggle(isRU ? "Только по Wi-Fi" : "Wi-Fi Only", isOn: $bindableEnv.unitPreferences.wifiOnlyOTA)
                     LabeledContent(isRU ? "Активный каталог" : "Active Catalog", value: env.activeCatalogPointer.catalogVersion)
                     LabeledContent(isRU ? "Ядро расчётов" : "Calculation Core", value: env.coreVersion.stringValue)
-                    LabeledContent("Thermo Backend", value: env.thermo.backendIdentifier)
-                    LabeledContent("Backend Kind", value: backendKindLabel(env.thermoBackendKind))
-                        .font(.caption)
+                    LabeledContent(
+                        isRU ? "Движок свойств" : "Thermo Backend",
+                        value: backendKindLabel(env.thermoBackendKind, isRU: isRU)
+                    )
+                    .font(.caption)
                     NavigationLink {
                         VerificationStatusView()
                     } label: {
@@ -111,14 +112,14 @@ public struct SettingsView: View {
         }
     }
 
-    private func backendKindLabel(_ kind: CoolPropBackendKind) -> String {
+    private func backendKindLabel(_ kind: CoolPropBackendKind, isRU: Bool) -> String {
         switch kind {
         case .nativeCoolPropHEOS:
-            return "nativeCoolPropHEOS"
+            return isRU ? "CoolProp HEOS (нативный)" : "nativeCoolPropHEOS"
         case .tabulatedPlanB(let version):
-            return "tabulatedPlanB (\(version))"
+            return isRU ? "Встроенные таблицы (офлайн, \(version))" : "tabulatedPlanB (\(version))"
         case .unavailable(let reason):
-            return "unavailable: \(reason)"
+            return isRU ? "Недоступен: \(reason)" : "unavailable: \(reason)"
         }
     }
 }

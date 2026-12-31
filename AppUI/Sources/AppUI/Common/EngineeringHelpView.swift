@@ -24,6 +24,13 @@ public struct HelpInfoButton: View {
         self.engineeringNote = engineeringNote
     }
 
+    public init(help: ParameterHelp, isRU: Bool) {
+        self.title = help.title(isRU: isRU)
+        self.summary = help.summary(isRU: isRU)
+        self.typicalRange = help.typicalRange(isRU: isRU)
+        self.engineeringNote = help.engineeringNote(isRU: isRU)
+    }
+
     public var body: some View {
         let isRU = env.unitPreferences.isRU
 

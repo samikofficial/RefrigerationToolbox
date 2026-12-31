@@ -16,48 +16,57 @@ public struct CalculationTraceSheet: View {
     public var body: some View {
         NavigationStack {
             List {
-                Section(isRU ? "Метаданные расчёта" : "Calculation Metadata") {
-                    LabeledContent("Module", value: trace.moduleId.rawValue)
-                    LabeledContent(isRU ? "Режим" : "Mode", value: trace.mode.rawValue)
-                    if let backend = trace.thermoBackend {
-                        LabeledContent("Thermo Backend", value: backend)
-                    }
-                    LabeledContent("Trace ID", value: trace.traceId.uuidString)
-                        .font(.caption.monospaced())
-                }
-
                 if !trace.blockers.isEmpty {
-                    Section(isRU ? "Блокировки (Blockers)" : "Blockers") {
+                    Section(isRU ? "Что мешает расчёту" : "Blockers") {
                         ForEach(trace.blockers.indices, id: \.self) { idx in
                             let b = trace.blockers[idx]
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(b.code)
-                                    .font(.caption.monospaced().bold())
-                                    .foregroundStyle(.red)
                                 Text(b.message)
-                                    .font(.subheadline)
+                                    .font(.subheadline.weight(.medium))
+                                Text(b.code)
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.red)
                             }
                         }
                     }
                 }
 
                 if !trace.warnings.isEmpty {
-                    Section(isRU ? "Предупреждения (Warnings)" : "Warnings") {
+                    Section(isRU ? "Предупреждения" : "Warnings") {
                         ForEach(trace.warnings.indices, id: \.self) { idx in
                             let w = trace.warnings[idx]
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(w.code)
-                                    .font(.caption.monospaced().bold())
-                                    .foregroundStyle(.orange)
                                 Text(w.message)
                                     .font(.subheadline)
+                                Text(w.code)
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.orange)
                             }
                         }
                     }
                 }
 
+                if !trace.steps.isEmpty {
+                    Section(isRU ? "Как это посчитано (шаги и формулы)" : "How It Was Calculated") {
+                        ForEach(trace.steps.indices, id: \.self) { idx in
+                            let step = trace.steps[idx]
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("\(idx + 1). \(step.description)")
+                                    .font(.subheadline.weight(.semibold))
+                                Text(step.equation)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                                Text("→ \(step.resultDisplay)")
+                                    .font(.subheadline.monospacedDigit().weight(.bold))
+                                    .foregroundStyle(AppTheme.accent)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+
                 if !trace.assumptions.isEmpty {
-                    Section(isRU ? "Допущения Быстрого режима" : "Fast Mode Assumptions") {
+                    Section(isRU ? "Принятые допущения режима" : "Applied Assumptions") {
                         ForEach(trace.assumptions.indices, id: \.self) { idx in
                             let a = trace.assumptions[idx]
                             VStack(alignment: .leading, spacing: 4) {
@@ -79,7 +88,7 @@ public struct CalculationTraceSheet: View {
                     }
                 }
 
-                Section(isRU ? "Исходные данные" : "Recorded Inputs") {
+                Section(isRU ? "Исходные данные расчёта" : "Recorded Inputs") {
                     ForEach(trace.inputs.indices, id: \.self) { idx in
                         let item = trace.inputs[idx]
                         LabeledContent(item.label, value: item.valueDisplay)
@@ -87,47 +96,39 @@ public struct CalculationTraceSheet: View {
                     }
                 }
 
-                if !trace.steps.isEmpty {
-                    Section(isRU ? "Шаги и формулы" : "Formula Steps") {
-                        ForEach(trace.steps.indices, id: \.self) { idx in
-                            let step = trace.steps[idx]
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("[\(step.formulaId)] \(step.description)")
-                                    .font(.subheadline.weight(.semibold))
-                                Text(step.equation)
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
-                                Text("⇒ \(step.resultDisplay)")
-                                    .font(.caption.monospacedDigit().bold())
-                            }
-                            .padding(.vertical, 2)
-                        }
-                    }
-                }
-
-                Section(isRU ? "Источники данных" : "Data Sources") {
+                Section(isRU ? "Источники и стандарты" : "Sources & Standards") {
                     ForEach(trace.sources.indices, id: \.self) { idx in
                         let src = trace.sources[idx]
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(src.sourceId)
-                                .font(.caption.monospaced().bold())
                             Text(src.documentCode)
-                                .font(.subheadline)
+                                .font(.subheadline.weight(.medium))
                             if let section = src.sectionOrPage {
                                 Text(section)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
-                            if let sha = src.sha256 {
-                                Text("SHA-256: \(sha)")
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
-                            }
+                            Text(src.sourceId)
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
+
+                Section {
+                    DisclosureGroup(isRU ? "Технические данные аудита" : "Technical Audit Metadata") {
+                        LabeledContent(isRU ? "Модуль" : "Module", value: trace.moduleId.rawValue)
+                        LabeledContent(isRU ? "Режим" : "Mode", value: trace.mode.rawValue)
+                        if let backend = trace.thermoBackend {
+                            LabeledContent(isRU ? "Движок свойств" : "Thermo Backend", value: backend)
+                        }
+                        LabeledContent("Trace ID", value: trace.traceId.uuidString)
+                            .font(.caption2.monospaced())
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
             }
-            .navigationTitle(isRU ? "Трассировка и источники" : "Trace & Sources")
+            .navigationTitle(isRU ? "Как это посчитано" : "Calculation Breakdown")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

@@ -54,6 +54,17 @@ public struct ModuleInputViews: View {
     // MARK: - M01 Cycle
     @ViewBuilder
     private func m01Inputs(isRU: Bool, isDetailed: Bool) -> some View {
+        Section(isRU ? "Быстрые режимы" : "Quick Presets") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    cyclePresetChip(title: isRU ? "Охлаждение −10/+40°" : "MT −10/+40°", t0: "-10.0", tc: "40.0", sh: "7.0", sc: "3.0")
+                    cyclePresetChip(title: isRU ? "Морозилка −28/+40°" : "LT −28/+40°", t0: "-28.0", tc: "40.0", sh: "7.0", sc: "3.0")
+                    cyclePresetChip(title: isRU ? "Кондиц. +5/+45°" : "AC +5/+45°", t0: "5.0", tc: "45.0", sh: "5.0", sc: "3.0")
+                }
+                .padding(.vertical, 2)
+            }
+        }
+
         Section(isRU ? "Хладагент и насыщение" : "Refrigerant & Saturation") {
             refrigerantPicker(isRU: isRU)
             TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.refrigerant, isRU: isRU)
@@ -61,72 +72,118 @@ public struct ModuleInputViews: View {
             Toggle(isRU ? "Задать кипение давлением" : "Specify Evap by Pressure", isOn: $vm.evapInputByPressure)
             if vm.evapInputByPressure {
                 PressureInputField(
-                    title: isRU ? "Давление кипения P₀" : "Evaporating Pressure P₀",
+                    title: isRU ? "Давление кипения (P₀)" : "Evaporating Pressure (P₀)",
                     valueText: $vm.evapPressureText,
                     scale: Bindable(env).unitPreferences.pressureScale,
-                    atmosphericReference: env.unitPreferences.atmosphericReference
+                    atmosphericReference: env.unitPreferences.atmosphericReference,
+                    isRU: isRU
                 )
             } else {
                 NumericQuantityField(
-                    label: isRU ? "Темп. кипения T₀" : "Evaporating Temp T₀",
+                    label: isRU ? "Темп. кипения (t₀)" : "Evaporating Temp (t₀)",
                     unit: "°C",
-                    text: $vm.evapTempText
+                    text: $vm.evapTempText,
+                    subtitle: isRU ? "Обычно на 6–10 °C ниже воздуха в камере" : "Typically 6–10 K below room air",
+                    help: EngineeringHelpCatalog.evaporatingTemp,
+                    isRU: isRU
                 )
             }
 
             Toggle(isRU ? "Задать конденсацию давлением" : "Specify Cond by Pressure", isOn: $vm.condInputByPressure)
             if vm.condInputByPressure {
                 PressureInputField(
-                    title: isRU ? "Давление конденсации Pc" : "Condensing Pressure Pc",
+                    title: isRU ? "Давление конденсации (Pc)" : "Condensing Pressure (Pc)",
                     valueText: $vm.condPressureText,
                     scale: Bindable(env).unitPreferences.pressureScale,
-                    atmosphericReference: env.unitPreferences.atmosphericReference
+                    atmosphericReference: env.unitPreferences.atmosphericReference,
+                    isRU: isRU
                 )
             } else {
                 NumericQuantityField(
-                    label: isRU ? "Темп. конденсации Tc" : "Condensing Temp Tc",
+                    label: isRU ? "Темп. конденсации (tc)" : "Condensing Temp (tc)",
                     unit: "°C",
-                    text: $vm.condTempText
+                    text: $vm.condTempText,
+                    subtitle: isRU ? "Обычно на 10–15 °C выше улицы" : "Typically 10–15 K above ambient",
+                    help: EngineeringHelpCatalog.condensingTemp,
+                    isRU: isRU
                 )
             }
 
             NumericQuantityField(
-                label: isRU ? "Перегрев SH (от dew)" : "Superheat SH (from dew)",
-                unit: "ΔK",
-                text: $vm.superheatText
+                label: isRU ? "Перегрев (SH)" : "Superheat (SH)",
+                unit: isRU ? "К" : "ΔK",
+                text: $vm.superheatText,
+                subtitle: isRU ? "От насыщенного пара (dew) • норма 5–8 К" : "From dew point • typical 5–8 K",
+                help: EngineeringHelpCatalog.superheat,
+                isRU: isRU
             )
             NumericQuantityField(
-                label: isRU ? "Переохлаждение SC (от bubble)" : "Subcooling SC (from bubble)",
-                unit: "ΔK",
-                text: $vm.subcoolingText
+                label: isRU ? "Переохлаждение (SC)" : "Subcooling (SC)",
+                unit: isRU ? "К" : "ΔK",
+                text: $vm.subcoolingText,
+                subtitle: isRU ? "От насыщенной жидкости (bubble) • норма 2–5 К" : "From bubble point • typical 2–5 K",
+                help: EngineeringHelpCatalog.subcooling,
+                isRU: isRU
             )
             NumericQuantityField(
-                label: isRU ? "Мощность Q₀" : "Capacity Q₀",
-                unit: "kW",
-                text: $vm.coolingCapacityText
+                label: isRU ? "Холодопроизводительность (Q₀)" : "Cooling Capacity (Q₀)",
+                unit: isRU ? "кВт" : "kW",
+                text: $vm.coolingCapacityText,
+                subtitle: isRU ? "Сколько тепла нужно отводить из объекта" : "Heat removal rate at evaporator",
+                help: EngineeringHelpCatalog.coolingCapacity,
+                isRU: isRU
             )
 
             if isDetailed {
                 NumericQuantityField(
                     label: isRU ? "Вредный перегрев линии" : "Suction Line Superheat",
-                    unit: "ΔK",
+                    unit: isRU ? "К" : "ΔK",
                     text: $vm.suctionLineSuperheatText,
-                    isHighlightedError: vm.suctionLineSuperheatText.isEmpty
+                    isHighlightedError: vm.suctionLineSuperheatText.isEmpty,
+                    subtitle: isRU ? "Нагрев трубы всасывания вне камеры" : "Non-useful suction pipe heat gain",
+                    help: EngineeringHelpCatalog.suctionLineSuperheat,
+                    isRU: isRU
                 )
                 NumericQuantityField(
-                    label: isRU ? "Изоэнтропный КПД ηᵢ" : "Isentropic Efficiency ηᵢ",
+                    label: isRU ? "Изоэнтропный КПД (ηᵢ)" : "Isentropic Efficiency (ηᵢ)",
                     unit: "%",
                     text: $vm.isentropicEffText,
-                    isHighlightedError: vm.isentropicEffText.isEmpty
+                    isHighlightedError: vm.isentropicEffText.isEmpty,
+                    subtitle: isRU ? "Качество сжатия газа (обычно 65–78 %)" : "Gas compression quality (65–78%)",
+                    help: EngineeringHelpCatalog.isentropicEfficiency,
+                    isRU: isRU
                 )
                 NumericQuantityField(
-                    label: isRU ? "Электромеханич. КПД ηₑₘ" : "Electromechanical Eff. ηₑₘ",
+                    label: isRU ? "Электромех. КПД (ηₑₘ)" : "Electromechanical Eff. (ηₑₘ)",
                     unit: "%",
                     text: $vm.electromechanicalEffText,
-                    isHighlightedError: vm.electromechanicalEffText.isEmpty
+                    isHighlightedError: vm.electromechanicalEffText.isEmpty,
+                    subtitle: isRU ? "Потери мотора и механики (85–93 %)" : "Motor & bearing losses (85–93%)",
+                    help: EngineeringHelpCatalog.electromechanicalEfficiency,
+                    isRU: isRU
                 )
             }
         }
+    }
+
+    private func cyclePresetChip(title: String, t0: String, tc: String, sh: String, sc: String) -> some View {
+        Button {
+            vm.evapInputByPressure = false
+            vm.condInputByPressure = false
+            vm.evapTempText = t0
+            vm.condTempText = tc
+            vm.superheatText = sh
+            vm.subcoolingText = sc
+        } label: {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(AppTheme.accent.opacity(0.10))
+                .foregroundStyle(AppTheme.accent)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - M02 Cold Room
@@ -563,8 +620,8 @@ public struct ModuleInputViews: View {
             NumericQuantityField(label: isRU ? "Внутр. диаметр" : "Inner Diameter", unit: "mm", text: $vm.m05LineInnerDiaMMText)
             NumericQuantityField(label: isRU ? "Длина линии" : "Line Length", unit: "m", text: $vm.m05LineLengthMText)
             NumericQuantityField(label: isRU ? "Подъём (стояк)" : "Vertical Lift", unit: "m", text: $vm.m05VerticalLiftMText)
-            NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
-            NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
+            NumericQuantityField(label: isRU ? "Темп. кипения (t₀)" : "Evaporating Temp (t₀)", unit: "°C", text: $vm.evapTempText, help: EngineeringHelpCatalog.evaporatingTemp, isRU: isRU)
+            NumericQuantityField(label: isRU ? "Темп. конденсации (tc)" : "Condensing Temp (tc)", unit: "°C", text: $vm.condTempText, help: EngineeringHelpCatalog.condensingTemp, isRU: isRU)
         }
 
         Section(isRU ? "Автоподбор трубы EN 12735-1" : "EN 12735-1 Copper Pipe Advisor") {
@@ -648,11 +705,11 @@ public struct ModuleInputViews: View {
                 Text("SHK 2-stage").tag(M07Topology.twoStageIntercoolerFull)
             }
             .pickerStyle(.segmented)
-            NumericQuantityField(label: "T₀", unit: "°C", text: $vm.m07EvapTempText)
-            NumericQuantityField(label: "Tc", unit: "°C", text: $vm.m07CondTempText)
-            NumericQuantityField(label: "Q₀", unit: "kW", text: $vm.m07CoolingCapacityKWText)
-            NumericQuantityField(label: "SH (dew)", unit: "ΔK", text: $vm.superheatText)
-            NumericQuantityField(label: "SC (bubble)", unit: "ΔK", text: $vm.subcoolingText)
+            NumericQuantityField(label: isRU ? "Темп. кипения (t₀)" : "Evaporating Temp (t₀)", unit: "°C", text: $vm.m07EvapTempText, help: EngineeringHelpCatalog.evaporatingTemp, isRU: isRU)
+            NumericQuantityField(label: isRU ? "Темп. конденсации (tc)" : "Condensing Temp (tc)", unit: "°C", text: $vm.m07CondTempText, help: EngineeringHelpCatalog.condensingTemp, isRU: isRU)
+            NumericQuantityField(label: isRU ? "Холодопроизводительность (Q₀)" : "Capacity (Q₀)", unit: isRU ? "кВт" : "kW", text: $vm.m07CoolingCapacityKWText, help: EngineeringHelpCatalog.coolingCapacity, isRU: isRU)
+            NumericQuantityField(label: isRU ? "Перегрев (SH)" : "SH (dew)", unit: isRU ? "К" : "ΔK", text: $vm.superheatText, help: EngineeringHelpCatalog.superheat, isRU: isRU)
+            NumericQuantityField(label: isRU ? "Переохлаждение (SC)" : "SC (bubble)", unit: isRU ? "К" : "ΔK", text: $vm.subcoolingText, help: EngineeringHelpCatalog.subcooling, isRU: isRU)
         }
     }
 
@@ -660,8 +717,8 @@ public struct ModuleInputViews: View {
     private func m08Inputs(isRU: Bool) -> some View {
         Section(isRU ? "Объёмы контура и заправка" : "Circuit Volumes & Charge") {
             refrigerantPicker(isRU: isRU)
-            NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
-            NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
+            NumericQuantityField(label: isRU ? "Темп. кипения (t₀)" : "Evaporating Temp (t₀)", unit: "°C", text: $vm.evapTempText, help: EngineeringHelpCatalog.evaporatingTemp, isRU: isRU)
+            NumericQuantityField(label: isRU ? "Темп. конденсации (tc)" : "Condensing Temp (tc)", unit: "°C", text: $vm.condTempText, help: EngineeringHelpCatalog.condensingTemp, isRU: isRU)
             NumericQuantityField(label: isRU ? "Испаритель" : "Evaporator", unit: "L", text: $vm.m08EvapVolumeLText)
             NumericQuantityField(label: isRU ? "Конденсатор" : "Condenser", unit: "L", text: $vm.m08CondVolumeLText)
             NumericQuantityField(label: isRU ? "Ресивер" : "Receiver", unit: "L", text: $vm.m08ReceiverVolumeLText)

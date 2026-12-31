@@ -11,19 +11,22 @@ public struct PressureInputField: View {
     @Binding public var scale: PressureDisplayScale
     public let atmosphericReference: AtmosphericReference
     public let isRequiredError: Bool
+    public let isRU: Bool
 
     public init(
         title: String,
         valueText: Binding<String>,
         scale: Binding<PressureDisplayScale>,
         atmosphericReference: AtmosphericReference,
-        isRequiredError: Bool = false
+        isRequiredError: Bool = false,
+        isRU: Bool = true
     ) {
         self.title = title
         self._valueText = valueText
         self._scale = scale
         self.atmosphericReference = atmosphericReference
         self.isRequiredError = isRequiredError
+        self.isRU = isRU
     }
 
     public var body: some View {
@@ -31,12 +34,7 @@ public struct PressureInputField: View {
             HStack(spacing: 6) {
                 Text(title)
                     .font(.subheadline.weight(.medium))
-                HelpInfoButton(
-                    title: "bar(a) / bar(g)",
-                    summary: "bar(g) — избыточное давление, которое показывает обычный манометр (на улице = 0). bar(a) — абсолютное давление с учётом атмосферы (на уровне моря = bar(g) + 1.01325).",
-                    typicalRange: "P_atm ≈ 1.01325 bar(a) на уровне моря",
-                    engineeringNote: "Все термодинамические таблицы и CoolProp всегда считают в абсолютном давлении bar(a)."
-                )
+                HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
                 Spacer()
                 Picker("", selection: Binding(
                     get: { scale },
@@ -45,12 +43,11 @@ public struct PressureInputField: View {
                         scale = newScale
                     }
                 )) {
-                    ForEach(PressureDisplayScale.allCases, id: \.self) { item in
-                        Text(item.rawValue).tag(item)
-                    }
+                    Text(isRU ? "изб." : "bar(g)").tag(PressureDisplayScale.gaugeBar)
+                    Text(isRU ? "абс." : "bar(a)").tag(PressureDisplayScale.absoluteBar)
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 140)
+                .frame(width: 132)
             }
 
             HStack {
@@ -63,7 +60,7 @@ public struct PressureInputField: View {
                             .stroke(isRequiredError ? Color.red : Color.clear, lineWidth: 1.5)
                     )
 
-                Text(scale.rawValue)
+                Text(shortScaleBadge(scale))
                     .font(.caption.monospacedDigit().weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
@@ -73,13 +70,25 @@ public struct PressureInputField: View {
             }
 
             Text(
-                String(
-                    format: "P_atm = %.5f bar(a)",
-                    atmosphericReference.pressure.value(in: .bar)
-                )
+                isRU
+                    ? String(
+                        format: "Атмосфера: %.3f бар • Манометр показывает изб. (0 на воздухе)",
+                        atmosphericReference.pressure.value(in: .bar)
+                    )
+                    : String(
+                        format: "P_atm = %.5f bar(a) • Gauge reads 0 in open air",
+                        atmosphericReference.pressure.value(in: .bar)
+                    )
             )
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.secondary)
+        }
+    }
+
+    private func shortScaleBadge(_ s: PressureDisplayScale) -> String {
+        switch s {
+        case .gaugeBar: return isRU ? "бар (изб.)" : "bar(g)"
+        case .absoluteBar: return isRU ? "бар (абс.)" : "bar(a)"
         }
     }
 
@@ -141,12 +150,13 @@ public struct TemperatureReferencePicker: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
+            HStack(spacing: 6) {
                 Text(isRU ? "Опорная температура смеси" : "Saturation Reference")
                     .font(.subheadline.weight(.medium))
+                HelpInfoButton(help: EngineeringHelpCatalog.temperatureReference, isRU: isRU)
                 Spacer()
                 if refrigerant.isZeotropic {
-                    Text(isRU ? "Зеотроп (глайд)" : "Zeotropic")
+                    Text(isRU ? "Смесь (глайд)" : "Zeotropic")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
@@ -157,40 +167,77 @@ public struct TemperatureReferencePicker: View {
             }
 
             Picker("", selection: $reference) {
-                Text("dew (Q=1)").tag(TemperatureReference.dewPoint)
-                Text("bubble (Q=0)").tag(TemperatureReference.bubblePoint)
-                Text("midpoint").tag(TemperatureReference.midpoint)
+                Text(isRU ? "Пар (dew)" : "dew (Q=1)").tag(TemperatureReference.dewPoint)
+                Text(isRU ? "Жидкость" : "bubble (Q=0)").tag(TemperatureReference.bubblePoint)
+                Text(isRU ? "Средняя" : "midpoint").tag(TemperatureReference.midpoint)
             }
             .pickerStyle(.segmented)
+
+            if refrigerant.isZeotropic {
+                Text(
+                    isRU
+                        ? "Перегрев (SH) считают от пара (dew), переохлаждение (SC) — от жидкости (bubble)."
+                        : "Superheat (SH) uses dew point; subcooling (SC) uses bubble point."
+                )
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
         }
     }
 }
 
-/// Numeric text field with optional red validation border for `.detailed` mode missing parameters.
+/// Numeric text field with optional subtitle, contextual `(?)` help sheet,
+/// and red validation border for `.detailed` mode missing parameters.
 public struct NumericQuantityField: View {
     public let label: String
     public let unit: String
     @Binding public var text: String
     public let isHighlightedError: Bool
+    public let subtitle: String?
+    public let help: ParameterHelp?
+    public let isRU: Bool
 
-    public init(label: String, unit: String, text: Binding<String>, isHighlightedError: Bool = false) {
+    public init(
+        label: String,
+        unit: String,
+        text: Binding<String>,
+        isHighlightedError: Bool = false,
+        subtitle: String? = nil,
+        help: ParameterHelp? = nil,
+        isRU: Bool = true
+    ) {
         self.label = label
         self.unit = unit
         self._text = text
         self.isHighlightedError = isHighlightedError
+        self.subtitle = subtitle
+        self.help = help
+        self.isRU = isRU
     }
 
     public var body: some View {
-        HStack {
-            Text(label)
-                .font(.subheadline)
-            Spacer()
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(label)
+                        .font(.subheadline)
+                    if let help {
+                        HelpInfoButton(help: help, isRU: isRU)
+                    }
+                }
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 6)
             TextField("—", text: $text)
                 .keyboardType(.numbersAndPunctuation)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 110)
+                .frame(width: 102)
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
                         .stroke(isHighlightedError ? Color.red : Color.clear, lineWidth: 1.5)
@@ -198,7 +245,7 @@ public struct NumericQuantityField: View {
             Text(unit)
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
-                .frame(minWidth: 44, alignment: .leading)
+                .frame(minWidth: 40, alignment: .leading)
         }
     }
 }
