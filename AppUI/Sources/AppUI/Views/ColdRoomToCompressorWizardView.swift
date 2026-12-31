@@ -452,30 +452,34 @@ public struct ColdRoomToCompressorWizardView: View {
         } else if let loadRes = outcome.loadResult, let loadOut = loadRes.output {
             // Hero Result Card (M02 load)
             VStack(alignment: .leading, spacing: 12) {
+                let lang: ReportLanguage = isRU ? .ru : .en
                 HStack {
                     Text(isRU ? "Требуемая холодопроизводительность" : "Required Cooling Capacity")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
                     if let t0 = outcome.t0C, let tc = outcome.tcC {
+                        let t0Str = EngineeringFormatting.formatNumber(t0, decimals: 0, language: lang)
+                        let tcStr = EngineeringFormatting.formatNumber(tc, decimals: 0, language: lang)
                         Text(
                             isRU
-                                ? String(format: "t₀ = %.0f °C / tc = %.0f °C (роса)", t0, tc)
-                                : String(format: "t₀=%.0f° / tc=%.0f° (dew)", t0, tc)
+                                ? "t₀ = \(t0Str) °C / tc = \(tcStr) °C (роса)"
+                                : "t₀=\(t0Str)° / tc=\(tcStr)° (dew)"
                         )
                         .font(.caption.monospacedDigit().weight(.medium))
                         .foregroundStyle(.white.opacity(0.9))
                     }
                 }
-                Text(String(format: "%.2f %@", loadOut.requiredEquipmentCapacity.value(in: .kilowatt), isRU ? "кВт" : "kW"))
+                let qReqStr = EngineeringFormatting.formatNumber(loadOut.requiredEquipmentCapacity.value(in: .kilowatt), decimals: 2, language: lang)
+                Text("\(qReqStr) \(isRU ? "кВт" : "kW")")
                     .font(.largeTitle.monospacedDigit().bold())
                     .foregroundStyle(.white)
 
                 HStack(spacing: 16) {
-                    miniStat(label: isRU ? "Огражд." : "Walls", value: loadOut.q1Transmission.value(in: .kilowatt))
-                    miniStat(label: isRU ? "Продукт" : "Product", value: loadOut.q2ProductCooling.value(in: .kilowatt))
-                    miniStat(label: isRU ? "Инфильтр." : "Infiltr.", value: loadOut.q3Infiltration.value(in: .kilowatt))
-                    miniStat(label: isRU ? "Внутр." : "Internal", value: loadOut.q4Operational.value(in: .kilowatt))
+                    miniStat(label: isRU ? "Огражд." : "Walls", value: loadOut.q1Transmission.value(in: .kilowatt), isRU: isRU)
+                    miniStat(label: isRU ? "Продукт" : "Product", value: loadOut.q2ProductCooling.value(in: .kilowatt), isRU: isRU)
+                    miniStat(label: isRU ? "Инфильтр." : "Infiltr.", value: loadOut.q3Infiltration.value(in: .kilowatt), isRU: isRU)
+                    miniStat(label: isRU ? "Внутр." : "Internal", value: loadOut.q4Operational.value(in: .kilowatt), isRU: isRU)
                     HelpInfoButton(help: EngineeringHelpCatalog.coldRoomHeatLoad, isRU: isRU, iconColor: .white.opacity(0.9))
                 }
             }
@@ -564,9 +568,10 @@ public struct ColdRoomToCompressorWizardView: View {
                         .engineeringCard()
                     } else {
                         ForEach(outcome.matches) { item in
-                            let ratioLabel = isRU
-                                ? String(format: "Запас подачи %.2f×", item.ratio).replacingOccurrences(of: ".", with: ",")
-                                : String(format: "Vₕ/Vₛ %.2f×", item.ratio)
+                            let lang: ReportLanguage = isRU ? .ru : .en
+                            let ratioStr = EngineeringFormatting.formatNumber(item.ratio, decimals: 2, language: lang)
+                            let ratioLabel = isRU ? "Запас подачи \(ratioStr)×" : "Vₕ/Vₛ \(ratioStr)×"
+                            let vhStr = EngineeringFormatting.formatNumber(item.displacementM3H, decimals: 1, language: lang)
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
@@ -586,19 +591,12 @@ public struct ColdRoomToCompressorWizardView: View {
                                         .clipShape(Capsule())
                                 }
                                 HStack(spacing: 14) {
-                                    Text(
-                                        isRU
-                                            ? String(format: "Подача Vₕ: %.1f м³/ч", item.displacementM3H)
-                                            : String(format: "Vₕ: %.1f m³/h", item.displacementM3H)
-                                    )
+                                    Text(isRU ? "Подача Vₕ: \(vhStr) м³/ч" : "Vₕ: \(vhStr) m³/h")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
                                     if let iMax = item.record.maxOperatingCurrent {
-                                        Text(
-                                            isRU
-                                                ? String(format: "Макс. ток: %.1f А", iMax.value(in: .ampere))
-                                                : String(format: "I_max: %.1f A", iMax.value(in: .ampere))
-                                        )
+                                        let iMaxStr = EngineeringFormatting.formatNumber(iMax.value(in: .ampere), decimals: 1, language: lang)
+                                        Text(isRU ? "Макс. ток: \(iMaxStr) А" : "I_max: \(iMaxStr) A")
                                         .font(.caption.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                     }
@@ -609,20 +607,13 @@ public struct ColdRoomToCompressorWizardView: View {
                                     }
                                 }
                                 if let rating = item.bitzerGridRating {
+                                    let q0Str = EngineeringFormatting.formatNumber(rating.coolingCapacity.value(in: .kilowatt), decimals: 2, language: lang)
+                                    let pelStr = EngineeringFormatting.formatNumber(rating.powerInput.value(in: .kilowatt), decimals: 2, language: lang)
+                                    let copStr = EngineeringFormatting.formatNumber(rating.cop.rawValue, decimals: 2, language: lang)
                                     Text(
                                         isRU
-                                            ? String(
-                                                format: "KP-101-2-RUS: Холод Q₀ %.2f кВт • Эл. мощность %.2f кВт • COP %.2f",
-                                                rating.coolingCapacity.value(in: .kilowatt),
-                                                rating.powerInput.value(in: .kilowatt),
-                                                rating.cop.rawValue
-                                            )
-                                            : String(
-                                                format: "KP-101-2-RUS: Q₀ %.2f kW • P_el %.2f kW • COP %.2f",
-                                                rating.coolingCapacity.value(in: .kilowatt),
-                                                rating.powerInput.value(in: .kilowatt),
-                                                rating.cop.rawValue
-                                            )
+                                            ? "KP-101-2-RUS: Холод Q₀ \(q0Str) кВт • Эл. мощность \(pelStr) кВт • COP \(copStr)"
+                                            : "KP-101-2-RUS: Q₀ \(q0Str) kW • P_el \(pelStr) kW • COP \(copStr)"
                                     )
                                     .font(.caption.monospacedDigit().weight(.medium))
                                     .foregroundStyle(AppTheme.statusValid)
@@ -649,11 +640,13 @@ public struct ColdRoomToCompressorWizardView: View {
                             .font(.subheadline.weight(.semibold))
 
                             if let evap = outcome.evapRating {
+                                let lang: ReportLanguage = isRU ? .ru : .en
+                                let evapQStr = EngineeringFormatting.formatNumber(evap.equivalentNominalCapacity.value(in: .kilowatt), decimals: 2, language: lang)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(
                                         isRU
-                                            ? String(format: "ВОП (%@): экв. %.2f кВт • ламели %@", evap.condition.rawValue, evap.equivalentNominalCapacity.value(in: .kilowatt), evap.recommendedFinSpacingMm ?? "—")
-                                            : String(format: "Evap (%@): eq. %.2f kW • fin pitch %@", evap.condition.rawValue, evap.equivalentNominalCapacity.value(in: .kilowatt), evap.recommendedFinSpacingMm ?? "—")
+                                            ? "ВОП (\(evap.condition.rawValue)): экв. \(evapQStr) кВт • ламели \(evap.recommendedFinSpacingMm ?? "—")"
+                                            : "Evap (\(evap.condition.rawValue)): eq. \(evapQStr) kW • fin pitch \(evap.recommendedFinSpacingMm ?? "—")"
                                     )
                                     .font(.caption.monospacedDigit().weight(.medium))
                                     let evapSeries = evap.matchingSeries.isEmpty
@@ -666,12 +659,14 @@ public struct ColdRoomToCompressorWizardView: View {
                             }
 
                             if let cond = outcome.condRating {
+                                let lang: ReportLanguage = isRU ? .ru : .en
+                                let condQStr = EngineeringFormatting.formatNumber(cond.equivalentNominalCapacity.value(in: .kilowatt), decimals: 2, language: lang)
                                 Divider()
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(
                                         isRU
-                                            ? String(format: "Конденсатор (%@): экв. %.2f кВт", cond.condition.rawValue, cond.equivalentNominalCapacity.value(in: .kilowatt))
-                                            : String(format: "Condenser (%@): eq. %.2f kW", cond.condition.rawValue, cond.equivalentNominalCapacity.value(in: .kilowatt))
+                                            ? "Конденсатор (\(cond.condition.rawValue)): экв. \(condQStr) кВт"
+                                            : "Condenser (\(cond.condition.rawValue)): eq. \(condQStr) kW"
                                     )
                                     .font(.caption.monospacedDigit().weight(.medium))
                                     let condSeries = cond.matchingSeries.isEmpty
@@ -709,7 +704,8 @@ public struct ColdRoomToCompressorWizardView: View {
                                 )
                                 .font(.subheadline.weight(.semibold))
                                 Spacer()
-                                Text(String(format: isRU ? "MRA %.1f А" : "MRA %.1f A", sw.mraA))
+                                let mraStr = EngineeringFormatting.formatNumber(sw.mraA, decimals: 1, language: isRU ? .ru : .en)
+                                Text(isRU ? "MRA \(mraStr) А" : "MRA \(mraStr) A")
                                     .font(.caption2.monospacedDigit().weight(.medium))
                                     .foregroundStyle(.secondary)
                             }
@@ -823,15 +819,17 @@ public struct ColdRoomToCompressorWizardView: View {
     }
 
     @ViewBuilder
-    private func miniStat(label: String, value: Double) -> some View {
+    private func miniStat(label: String, value: Double, isRU: Bool) -> some View {
+        let lang: ReportLanguage = isRU ? .ru : .en
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.75))
-            Text(String(format: "%.2f", value))
+            Text(EngineeringFormatting.formatNumber(value, decimals: 2, language: lang))
                 .font(.caption.monospacedDigit().bold())
                 .foregroundStyle(.white)
         }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Calculation Helper (outside @ViewBuilder)
@@ -1073,7 +1071,7 @@ public struct ColdRoomToCompressorWizardView: View {
         }
     }
 
-    private static func airCoolerGuidance(roomTempC: Double, t0C: Double, isRU: Bool) -> String {
+    public static func airCoolerGuidance(roomTempC: Double, t0C: Double, isRU: Bool) -> String {
         let dt = max(0, roomTempC - t0C)
         let cls: String
         if roomTempC >= 5.0 {
@@ -1097,48 +1095,55 @@ public struct ColdRoomToCompressorWizardView: View {
             pitch = isRU ? "7–10 мм" : "7–10 mm"
             defrost = isRU ? "ТЭН / гор. газ" : "electric / hot-gas defrost"
         }
+        let dtStr = EngineeringFormatting.formatNumber(dt, decimals: 0, language: isRU ? .ru : .en)
         return isRU
-            ? String(format: "%@: ΔT₁ ≈ %.0f К, шаг ламелей %@, %@.", cls, dt, pitch, defrost)
-            : String(format: "%@: ΔT₁ ≈ %.0f K, fin pitch %@, %@.", cls, dt, pitch, defrost)
+            ? "\(cls): ΔT₁ ≈ \(dtStr) К, шаг ламелей \(pitch), \(defrost)."
+            : "\(cls): ΔT₁ ≈ \(dtStr) K, fin pitch \(pitch), \(defrost)."
     }
 
     private func wizardShareText(outcome: WizardOutcome, loadOut: M02ColdRoomOutput, isRU: Bool) -> String {
+        let lang: ReportLanguage = isRU ? .ru : .en
         let pUnit = isRU ? "кВт" : "kW"
         let lenUnit = isRU ? "м" : "m"
         let flowUnit = isRU ? "м³/ч" : "m³/h"
         let refTag = isRU ? "роса" : "dew"
-        let qReq = String(format: "%.2f %@", loadOut.requiredEquipmentCapacity.value(in: .kilowatt), pUnit)
-        let q1 = String(format: "%.2f", loadOut.q1Transmission.value(in: .kilowatt))
-        let q2 = String(format: "%.2f", loadOut.q2ProductCooling.value(in: .kilowatt))
-        let q3 = String(format: "%.2f", loadOut.q3Infiltration.value(in: .kilowatt))
-        let q4 = String(format: "%.2f", loadOut.q4Operational.value(in: .kilowatt))
+        let qReq = "\(EngineeringFormatting.formatNumber(loadOut.requiredEquipmentCapacity.value(in: .kilowatt), decimals: 2, language: lang)) \(pUnit)"
+        let q1 = EngineeringFormatting.formatNumber(loadOut.q1Transmission.value(in: .kilowatt), decimals: 2, language: lang)
+        let q2 = EngineeringFormatting.formatNumber(loadOut.q2ProductCooling.value(in: .kilowatt), decimals: 2, language: lang)
+        let q3 = EngineeringFormatting.formatNumber(loadOut.q3Infiltration.value(in: .kilowatt), decimals: 2, language: lang)
+        let q4 = EngineeringFormatting.formatNumber(loadOut.q4Operational.value(in: .kilowatt), decimals: 2, language: lang)
         var lines = [
             isRU ? "Refrigeration Toolbox — Подбор камеры" : "Refrigeration Toolbox — Cold Room Sizing",
             "\(lengthText)×\(widthText)×\(heightText) \(lenUnit) | T_cam = \(chamberTempText) °C | T_amb = \(ambientTempText) °C | \(refrigerant.rawValue)",
             "Q₀ = \(qReq) (Q1=\(q1), Q2=\(q2), Q3=\(q3), Q4=\(q4) \(pUnit))"
         ]
         if let t0 = outcome.t0C, let tc = outcome.tcC {
-            lines.append(String(format: "t₀ = %.0f °C / tc = %.0f °C (%@)", t0, tc, refTag))
+            let t0Str = EngineeringFormatting.formatNumber(t0, decimals: 0, language: lang)
+            let tcStr = EngineeringFormatting.formatNumber(tc, decimals: 0, language: lang)
+            lines.append("t₀ = \(t0Str) °C / tc = \(tcStr) °C (\(refTag))")
         }
         if !outcome.matches.isEmpty {
             lines.append(isRU ? "Кандидаты (запас подачи Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
             for item in outcome.matches.prefix(5) {
                 let tag = item.envelopeVerified ? (isRU ? "границы подтверждены" : "verified bounds") : (isRU ? "конверт не верифицирован" : "envelope unverified")
-                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) \(flowUnit) (\(tag))")
+                let vhStr = EngineeringFormatting.formatNumber(item.displacementM3H, decimals: 1, language: lang)
+                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(vhStr) \(flowUnit) (\(tag))")
             }
         }
         if let evap = outcome.evapRating {
+            let evapQStr = EngineeringFormatting.formatNumber(evap.equivalentNominalCapacity.value(in: .kilowatt), decimals: 2, language: lang)
             lines.append(
                 isRU
-                    ? String(format: "ВОП (%@): %.2f %@ (ламели %@)", evap.condition.rawValue, evap.equivalentNominalCapacity.value(in: .kilowatt), pUnit, evap.recommendedFinSpacingMm ?? "—")
-                    : String(format: "Evap (%@): %.2f %@ (fin %@)", evap.condition.rawValue, evap.equivalentNominalCapacity.value(in: .kilowatt), pUnit, evap.recommendedFinSpacingMm ?? "—")
+                    ? "ВОП (\(evap.condition.rawValue)): \(evapQStr) \(pUnit) (ламели \(evap.recommendedFinSpacingMm ?? "—"))"
+                    : "Evap (\(evap.condition.rawValue)): \(evapQStr) \(pUnit) (fin \(evap.recommendedFinSpacingMm ?? "—"))"
             )
         }
         if let cond = outcome.condRating {
+            let condQStr = EngineeringFormatting.formatNumber(cond.equivalentNominalCapacity.value(in: .kilowatt), decimals: 2, language: lang)
             lines.append(
                 isRU
-                    ? String(format: "Конденсатор (%@): %.2f %@", cond.condition.rawValue, cond.equivalentNominalCapacity.value(in: .kilowatt), pUnit)
-                    : String(format: "Cond (%@): %.2f %@", cond.condition.rawValue, cond.equivalentNominalCapacity.value(in: .kilowatt), pUnit)
+                    ? "Конденсатор (\(cond.condition.rawValue)): \(condQStr) \(pUnit)"
+                    : "Cond (\(cond.condition.rawValue)): \(condQStr) \(pUnit)"
             )
         }
         if let sw = outcome.topCompressorSwitchgear {
@@ -1147,10 +1152,11 @@ public struct ColdRoomToCompressorWizardView: View {
             let sCont = sw.selection.siemens.contactor?.orderNumber ?? na
             let aMSP = sw.selection.abb.motorStarterProtector?.orderNumber ?? na
             let aCont = sw.selection.abb.contactor?.orderNumber ?? na
+            let mraStr = EngineeringFormatting.formatNumber(sw.mraA, decimals: 1, language: lang)
             lines.append(
                 isRU
-                    ? "Щит 400 В DOL (\(sw.label), MRA \(String(format: "%.1f", sw.mraA)) А, LRA не проверен): Siemens \(sMSP)/\(sCont) | ABB \(aMSP)/\(aCont)"
-                    : "Switchgear 400V DOL (\(sw.label), MRA \(String(format: "%.1f", sw.mraA)) A, LRA not checked): Siemens \(sMSP)/\(sCont) | ABB \(aMSP)/\(aCont)"
+                    ? "Щит 400 В DOL (\(sw.label), MRA \(mraStr) А, LRA не проверен): Siemens \(sMSP)/\(sCont) | ABB \(aMSP)/\(aCont)"
+                    : "Switchgear 400V DOL (\(sw.label), MRA \(mraStr) A, LRA not checked): Siemens \(sMSP)/\(sCont) | ABB \(aMSP)/\(aCont)"
             )
         }
         return lines.joined(separator: "\n")

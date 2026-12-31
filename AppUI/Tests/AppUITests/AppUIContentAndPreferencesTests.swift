@@ -899,5 +899,23 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
             "1: 395.4 kJ/kg, 3.45 bar(a); 2: 438.2 kJ/kg, 18.20 bar(a)"
         )
     }
+
+    func testColdRoomWizardAirCoolerGuidanceUsesDeterministicRUAndENFormatting() {
+        let chillRU = ColdRoomToCompressorWizardView.airCoolerGuidance(roomTempC: 4.0, t0C: -4.0, isRU: true)
+        XCTAssertTrue(chillRU.contains("ΔT₁ ≈ 8 К"))
+        XCTAssertTrue(chillRU.contains("4 мм"))
+
+        let chillEN = ColdRoomToCompressorWizardView.airCoolerGuidance(roomTempC: 4.0, t0C: -4.0, isRU: false)
+        XCTAssertTrue(chillEN.contains("ΔT₁ ≈ 8 K"))
+        XCTAssertTrue(chillEN.contains("4 mm"))
+
+        let freezeRU = ColdRoomToCompressorWizardView.airCoolerGuidance(roomTempC: -18.0, t0C: -26.0, isRU: true)
+        XCTAssertTrue(freezeRU.contains("ΔT₁ ≈ 8 К"))
+        XCTAssertTrue(freezeRU.contains("7–10 мм"))
+
+        let freezeEN = ColdRoomToCompressorWizardView.airCoolerGuidance(roomTempC: -18.0, t0C: -26.0, isRU: false)
+        XCTAssertTrue(freezeEN.contains("ΔT₁ ≈ 8 K"))
+        XCTAssertTrue(freezeEN.contains("7–10 mm"))
+    }
 }
 #endif

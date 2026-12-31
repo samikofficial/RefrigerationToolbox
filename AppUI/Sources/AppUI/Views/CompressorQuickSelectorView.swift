@@ -422,22 +422,23 @@ public struct CompressorQuickSelectorView: View {
             .engineeringCard()
         } else if let res = outcome.cycleResult, let out = res.output {
             // 3-Column KPI Strip (strictly M01 outputs — zero invented ηᵥ!)
+            let lang: ReportLanguage = isRU ? .ru : .en
             HStack(spacing: 10) {
                 kpiTile(
                     title: isRU ? "Объём пара" : "Suction Flow",
-                    value: outcome.suctionFlowM3H.map { String(format: "%.1f", $0) } ?? "—",
+                    value: outcome.suctionFlowM3H.map { EngineeringFormatting.formatNumber($0, decimals: 1, language: lang) } ?? "—",
                     unit: isRU ? "м³/ч" : "m³/h"
                 )
                 kpiTile(
                     title: "COP",
-                    value: out.copEffective.map { String(format: "%.2f", $0.rawValue) } ?? "—",
+                    value: out.copEffective.map { EngineeringFormatting.formatNumber($0.rawValue, decimals: 2, language: lang) } ?? "—",
                     unit: "",
                     help: EngineeringHelpCatalog.cop,
                     isRU: isRU
                 )
                 kpiTile(
                     title: isRU ? "Сброс тепла" : "Cond. Heat",
-                    value: out.condenserHeatRejection.map { String(format: "%.1f", $0.value(in: .kilowatt)) } ?? "—",
+                    value: out.condenserHeatRejection.map { EngineeringFormatting.formatNumber($0.value(in: .kilowatt), decimals: 1, language: lang) } ?? "—",
                     unit: isRU ? "кВт" : "kW"
                 )
             }
@@ -603,9 +604,10 @@ public struct CompressorQuickSelectorView: View {
     @ViewBuilder
     private func compressorCard(item: MatchedCompressor, isRU: Bool) -> some View {
         let rec = item.record
-        let ratioLabel = isRU
-            ? String(format: "Запас подачи %.2f×", item.ratio).replacingOccurrences(of: ".", with: ",")
-            : String(format: "Vₕ/Vₛ %.2f×", item.ratio)
+        let lang: ReportLanguage = isRU ? .ru : .en
+        let ratioStr = EngineeringFormatting.formatNumber(item.ratio, decimals: 2, language: lang)
+        let ratioLabel = isRU ? "Запас подачи \(ratioStr)×" : "Vₕ/Vₛ \(ratioStr)×"
+        let vhStr = EngineeringFormatting.formatNumber(item.displacementM3H, decimals: 1, language: lang)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -628,36 +630,41 @@ public struct CompressorQuickSelectorView: View {
             HStack(spacing: 14) {
                 specPill(
                     label: isRU ? "Подача Vₕ" : "Swept Vₕ",
-                    value: isRU ? String(format: "%.1f м³/ч", item.displacementM3H) : String(format: "%.1f m³/h", item.displacementM3H)
+                    value: isRU ? "\(vhStr) м³/ч" : "\(vhStr) m³/h"
                 )
                 if let iMax = rec.maxOperatingCurrent {
+                    let iMaxStr = EngineeringFormatting.formatNumber(iMax.value(in: .ampere), decimals: 1, language: lang)
                     specPill(
                         label: isRU ? "Макс. ток" : "I_max",
-                        value: isRU ? String(format: "%.1f А", iMax.value(in: .ampere)) : String(format: "%.1f A", iMax.value(in: .ampere))
+                        value: isRU ? "\(iMaxStr) А" : "\(iMaxStr) A"
                     )
                 }
                 if let oil = rec.oilType {
                     specPill(label: isRU ? "Масло" : "Oil", value: oil)
                 }
                 if let wt = rec.weight {
+                    let wtStr = EngineeringFormatting.formatNumber(wt.value(in: .kilogram), decimals: 0, language: lang)
                     specPill(
                         label: isRU ? "Масса" : "Mass",
-                        value: isRU ? String(format: "%.0f кг", wt.value(in: .kilogram)) : String(format: "%.0f kg", wt.value(in: .kilogram))
+                        value: isRU ? "\(wtStr) кг" : "\(wtStr) kg"
                     )
                 }
             }
 
             if let rating = item.bitzerGridRating {
+                let q0Str = EngineeringFormatting.formatNumber(rating.coolingCapacity.value(in: .kilowatt), decimals: 2, language: lang)
+                let pelStr = EngineeringFormatting.formatNumber(rating.powerInput.value(in: .kilowatt), decimals: 2, language: lang)
+                let copStr = EngineeringFormatting.formatNumber(rating.cop.rawValue, decimals: 2, language: lang)
                 HStack(spacing: 14) {
                     specPill(
                         label: isRU ? "Холод Q₀" : "Q₀",
-                        value: isRU ? String(format: "%.2f кВт", rating.coolingCapacity.value(in: .kilowatt)) : String(format: "%.2f kW", rating.coolingCapacity.value(in: .kilowatt))
+                        value: isRU ? "\(q0Str) кВт" : "\(q0Str) kW"
                     )
                     specPill(
                         label: isRU ? "Эл. мощность" : "P_el",
-                        value: isRU ? String(format: "%.2f кВт", rating.powerInput.value(in: .kilowatt)) : String(format: "%.2f kW", rating.powerInput.value(in: .kilowatt))
+                        value: isRU ? "\(pelStr) кВт" : "\(pelStr) kW"
                     )
-                    specPill(label: "COP", value: String(format: "%.2f", rating.cop.rawValue))
+                    specPill(label: "COP", value: copStr)
                 }
                 Text(
                     isRU
@@ -689,6 +696,7 @@ public struct CompressorQuickSelectorView: View {
                 .font(.caption.monospacedDigit().weight(.semibold))
                 .lineLimit(1)
         }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Calculation & Screening Helpers (outside @ViewBuilder)
@@ -881,12 +889,13 @@ public struct CompressorQuickSelectorView: View {
     }
 
     private func shareText(outcome: SelectionOutcome, out: M01CycleOutput, isRU: Bool) -> String {
+        let lang: ReportLanguage = isRU ? .ru : .en
         let pUnit = isRU ? "кВт" : "kW"
         let flowUnit = isRU ? "м³/ч" : "m³/h"
         let freqUnit = isRU ? "Гц" : "Hz"
-        let qk = out.condenserHeatRejection.map { String(format: "%.1f %@", $0.value(in: .kilowatt), pUnit) } ?? "—"
-        let cop = out.copEffective.map { String(format: "%.2f", $0.rawValue) } ?? "—"
-        let flow = outcome.suctionFlowM3H.map { String(format: "%.1f %@", $0, flowUnit) } ?? "—"
+        let qk = out.condenserHeatRejection.map { "\(EngineeringFormatting.formatNumber($0.value(in: .kilowatt), decimals: 1, language: lang)) \(pUnit)" } ?? "—"
+        let cop = out.copEffective.map { EngineeringFormatting.formatNumber($0.rawValue, decimals: 2, language: lang) } ?? "—"
+        let flow = outcome.suctionFlowM3H.map { "\(EngineeringFormatting.formatNumber($0, decimals: 1, language: lang)) \(flowUnit)" } ?? "—"
         let header = isRU ? "Refrigeration Toolbox — Подбор компрессора" : "Refrigeration Toolbox — Compressor Selection"
         let refTag = isRU ? "роса" : "dew"
         var lines = [
@@ -900,23 +909,17 @@ public struct CompressorQuickSelectorView: View {
                 let tag = item.envelopeVerified ? (isRU ? "границы подтверждены" : "verified bounds") : (isRU ? "конверт не верифицирован" : "envelope unverified")
                 let ratingSuffix: String
                 if let r = item.bitzerGridRating {
+                    let q0Str = EngineeringFormatting.formatNumber(r.coolingCapacity.value(in: .kilowatt), decimals: 2, language: lang)
+                    let pelStr = EngineeringFormatting.formatNumber(r.powerInput.value(in: .kilowatt), decimals: 2, language: lang)
+                    let copStr = EngineeringFormatting.formatNumber(r.cop.rawValue, decimals: 2, language: lang)
                     ratingSuffix = isRU
-                        ? String(
-                            format: " | Холод Q₀ %.2f кВт, Эл. мощность %.2f кВт, COP %.2f",
-                            r.coolingCapacity.value(in: .kilowatt),
-                            r.powerInput.value(in: .kilowatt),
-                            r.cop.rawValue
-                        )
-                        : String(
-                            format: " | Q₀ %.2f kW, P_el %.2f kW, COP %.2f",
-                            r.coolingCapacity.value(in: .kilowatt),
-                            r.powerInput.value(in: .kilowatt),
-                            r.cop.rawValue
-                        )
+                        ? " | Холод Q₀ \(q0Str) кВт, Эл. мощность \(pelStr) кВт, COP \(copStr)"
+                        : " | Q₀ \(q0Str) kW, P_el \(pelStr) kW, COP \(copStr)"
                 } else {
                     ratingSuffix = ""
                 }
-                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) \(flowUnit) (\(tag))\(ratingSuffix)")
+                let vhStr = EngineeringFormatting.formatNumber(item.displacementM3H, decimals: 1, language: lang)
+                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(vhStr) \(flowUnit) (\(tag))\(ratingSuffix)")
             }
         }
         return lines.joined(separator: "\n")
