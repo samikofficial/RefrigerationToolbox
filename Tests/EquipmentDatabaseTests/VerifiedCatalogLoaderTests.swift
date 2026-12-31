@@ -85,7 +85,9 @@ final class VerifiedCatalogLoaderTests: XCTestCase {
         XCTAssertEqual(counts["ecoline_v1_models"], 136)
         XCTAssertEqual(counts["screw_v1_models"], 90)
         XCTAssertEqual(counts["copeland_v1_models"], 1)
-        XCTAssertEqual(counts["rating_grid_points"], 363)
+        XCTAssertEqual(counts["dorin_v1_models"], 32)
+        XCTAssertEqual(counts["frascold_v1_models"], 2)
+        XCTAssertEqual(counts["rating_grid_points"], 364)
     }
 
     private func sha256Hex(_ data: Data) -> String {

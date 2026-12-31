@@ -746,8 +746,9 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         let res = M01CycleCalculator.calculate(input: input, thermo: thermo)
         XCTAssertTrue(res.isValid, "Dorin H101CC R449A cycle failed: \(res.blockers)")
         let output = try XCTUnwrap(res.output)
-        let mDotKgPerH = output.massFlowRate.value(in: .kgPerSecond) * 3600.0
+        let mDotKgPerH = try XCTUnwrap(output.massFlow).value(in: .kgPerSecond) * 3600.0
         XCTAssertEqual(mDotKgPerH, 56.7, accuracy: 56.7 * 0.05, "Mass flow must match Dorin Software v.25.03 within ±5%")
-        XCTAssertEqual(output.cop.rawValue, 2.05, accuracy: 2.05 * 0.25, "COP should be physically aligned with Dorin Software v.25.03")
+        let copEff = try XCTUnwrap(output.copEffective).rawValue
+        XCTAssertEqual(copEff, 2.05, accuracy: 2.05 * 0.25, "COP should be physically aligned with Dorin Software v.25.03")
     }
 }
