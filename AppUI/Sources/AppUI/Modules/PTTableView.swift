@@ -81,16 +81,19 @@ public final class PTTableViewModel {
     }
 
     public func livePoint(env: AppEnvironment) -> (bubbleC: Double, dewC: Double, glideK: Double, pAbsBar: Double, pGaugeBar: Double)? {
-        guard let tSat = try? Temperature.celsius(sliderTempC) else { return nil }
-        let q: VaporQuality = (tempReference == .bubblePoint) ? .saturatedLiquid : .saturatedVapor
-        guard let pAbs = try? env.thermo.saturationPressure(coolPropFluidName: refrigerant.coolPropName, at: tSat, quality: q),
-              let temps = try? env.thermo.saturationTemperatures(coolPropFluidName: refrigerant.coolPropName, at: pAbs) else {
+        guard let tSat = try? Temperature.celsius(sliderTempC),
+              let pair = try? env.thermo.saturationPressures(refrigerant: refrigerant, at: tSat, reference: tempReference) else {
             return nil
         }
+        let pAbs = pair.pressure
         let pGauge = pAbs.gauge(relativeTo: env.unitPreferences.atmosphericReference)
-        let bubbleC = temps.bubble.value(in: .celsius)
-        let dewC = temps.dew.value(in: .celsius)
-        return (bubbleC, dewC, dewC - bubbleC, pAbs.value(in: .bar), pGauge.value(in: .bar))
+        return (
+            pair.bubbleTemp.value(in: .celsius),
+            pair.dewTemp.value(in: .celsius),
+            pair.glide.value(in: .kelvinDelta),
+            pAbs.value(in: .bar),
+            pGauge.value(in: .bar)
+        )
     }
 
     public func liveSHSC(live: (bubbleC: Double, dewC: Double, glideK: Double, pAbsBar: Double, pGaugeBar: Double)) -> Double? {
@@ -127,8 +130,8 @@ public struct PTTableView: View {
         List {
             // Live Danfoss Ref Tools-style interactive P/T Slider & Instant SH/SC
             Section(isRU ? "Живая линейка P/T" : "Live P/T Field Ruler") {
-                if let live = vm.livePoint(env: env) {
-                    VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let live = vm.livePoint(env: env) {
                         HStack(spacing: 8) {
                             liveMetricBox(title: "P bar(g)", value: EngineeringFormatting.formatNumber(live.pGaugeBar, decimals: 2, language: lang), color: AppTheme.accentTeal)
                             liveMetricBox(title: "P bar(a)", value: EngineeringFormatting.formatNumber(live.pAbsBar, decimals: 2, language: lang), color: AppTheme.accent)
@@ -143,9 +146,20 @@ public struct PTTableView: View {
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
-                        Slider(value: $vm.sliderTempC, in: -45...65, step: 0.5)
-                            .tint(AppTheme.accent)
+                    } else {
+                        Text(
+                            isRU
+                                ? "Температура \(String(format: "%.1f", vm.sliderTempC)) °C вне диапазона таблиц \(vm.refrigerant.rawValue)."
+                                : "Temperature \(String(format: "%.1f", vm.sliderTempC)) °C is outside \(vm.refrigerant.rawValue) table bounds."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
 
+                    Slider(value: $vm.sliderTempC, in: -45...65, step: 0.5)
+                        .tint(AppTheme.accent)
+
+                    if let live = vm.livePoint(env: env) {
                         Divider()
 
                         Picker("", selection: $vm.liveCheckMode) {
@@ -164,8 +178,8 @@ public struct PTTableView: View {
                             }
                         }
                     }
-                    .padding(.vertical, 4)
                 }
+                .padding(.vertical, 4)
             }
 
             Section(isRU ? "Параметры таблицы P/T" : "P/T Table Parameters") {

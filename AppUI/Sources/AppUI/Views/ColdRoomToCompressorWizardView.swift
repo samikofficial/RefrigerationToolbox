@@ -721,7 +721,8 @@ public struct ColdRoomToCompressorWizardView: View {
         if !outcome.matches.isEmpty {
             lines.append(isRU ? "Кандидаты (Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
             for item in outcome.matches.prefix(5) {
-                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) m³/h")
+                let tag = item.envelopeVerified ? (isRU ? "границы подтверждены" : "verified bounds") : (isRU ? "конверт не верифицирован" : "envelope unverified")
+                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) m³/h (\(tag))")
             }
         }
         return lines.joined(separator: "\n")
