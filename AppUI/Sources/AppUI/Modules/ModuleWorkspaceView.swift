@@ -240,9 +240,9 @@ public struct ModuleWorkspaceView: View {
         case .m01(let res):
             if let out = res.output {
                 let lang = env.unitPreferences.language
-                Section(isRU ? "Энергетический баланс (Thermal / Mech / El)" : "Power Cards (Thermal / Mech / El)") {
+                Section(isRU ? "Энергетический баланс" : "Energy Balance") {
                     powerCard(
-                        title: isRU ? "Холод и тепло (ThermalPower)" : "Thermal Capacity (ThermalPower)",
+                        title: isRU ? "Холод и тепло" : "Thermal Capacity",
                         color: .blue,
                         rows: [
                             (isRU ? "Уд. холодопроизводительность q₀" : "Specific Cooling q₀", "\(EngineeringFormatting.formatNumber(out.specificCoolingCapacity.value(in: .kilojoulePerKg), decimals: 2, language: lang)) kJ/kg"),
@@ -250,7 +250,7 @@ public struct ModuleWorkspaceView: View {
                         ]
                     )
                     powerCard(
-                        title: isRU ? "Механическая мощность вала (MechanicalPower)" : "Shaft Power (MechanicalPower)",
+                        title: isRU ? "Механическая мощность вала" : "Shaft Power",
                         color: .teal,
                         rows: [
                             (isRU ? "Изоэнтропная мощность" : "Isentropic Power", out.isentropicCompressionPower.map { EngineeringFormatting.mechanicalPower($0, language: lang) } ?? "—"),
@@ -258,11 +258,11 @@ public struct ModuleWorkspaceView: View {
                         ]
                     )
                     powerCard(
-                        title: isRU ? "Электросеть (ElectricalPower)" : "Grid Power (ElectricalPower)",
+                        title: isRU ? "Электросеть" : "Electrical Input",
                         color: .purple,
                         rows: [
                             (isRU ? "Потребляемая эл. мощность" : "Electrical Input", out.electricalPowerInput.map { EngineeringFormatting.electricalPower($0, language: lang) } ?? "—"),
-                            ("COP (theoretical / effective)", "\(EngineeringFormatting.cop(out.copTheoretical, language: lang)) / \(out.copEffective.map { EngineeringFormatting.cop($0, language: lang) } ?? "—")")
+                            (isRU ? "Холодильный коэфф. COP (теор. / эфф.)" : "COP (theoretical / effective)", "\(EngineeringFormatting.cop(out.copTheoretical, language: lang)) / \(out.copEffective.map { EngineeringFormatting.cop($0, language: lang) } ?? "—")")
                         ]
                     )
                 }
@@ -283,12 +283,12 @@ public struct ModuleWorkspaceView: View {
 
         case .m02(let res):
             if let out = res.output {
-                Section(isRU ? "Теплопритоки камеры (ThermalPower)" : "Cold Room Heat Load (ThermalPower)") {
-                    LabeledContent("Q₁ (Transmission)", value: String(format: "%.3f kW", out.q1Transmission.value(in: .kilowatt))).monospacedDigit()
-                    LabeledContent("Q₂ (Product)", value: String(format: "%.3f kW", out.q2ProductCooling.value(in: .kilowatt))).monospacedDigit()
-                    LabeledContent("Q₃ (Infiltration)", value: String(format: "%.3f kW", out.q3Infiltration.value(in: .kilowatt))).monospacedDigit()
-                    LabeledContent("Q₄ (Operational)", value: String(format: "%.3f kW", out.q4Operational.value(in: .kilowatt))).monospacedDigit()
-                    LabeledContent("Q₅ (Defrost)", value: String(format: "%.3f kW", out.q5Defrost.value(in: .kilowatt))).monospacedDigit()
+                Section(isRU ? "Теплопритоки камеры" : "Cold Room Heat Load") {
+                    LabeledContent(isRU ? "Q₁ (Ограждения)" : "Q₁ (Transmission)", value: String(format: "%.3f kW", out.q1Transmission.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Q₂ (Продукт)" : "Q₂ (Product)", value: String(format: "%.3f kW", out.q2ProductCooling.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Q₃ (Инфильтрация)" : "Q₃ (Infiltration)", value: String(format: "%.3f kW", out.q3Infiltration.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Q₄ (Эксплуатация)" : "Q₄ (Operational)", value: String(format: "%.3f kW", out.q4Operational.value(in: .kilowatt))).monospacedDigit()
+                    LabeledContent(isRU ? "Q₅ (Оттайка)" : "Q₅ (Defrost)", value: String(format: "%.3f kW", out.q5Defrost.value(in: .kilowatt))).monospacedDigit()
                     LabeledContent(isRU ? "Требуемая Q₀" : "Required Equipment Q₀", value: String(format: "%.3f kW", out.requiredEquipmentCapacity.value(in: .kilowatt)))
                         .font(.headline)
                         .monospacedDigit()
@@ -391,29 +391,43 @@ public struct ModuleWorkspaceView: View {
 
         case .m04(let res):
             if let out = res.output {
-                Section(isRU ? "Теплообменник (M04)" : "Heat Exchanger (M04)") {
+                Section(isRU ? "Теплообменник" : "Heat Exchanger") {
                     LabeledContent("LMTD", value: String(format: "%.2f ΔK", out.lmtd.value(in: .kelvinDelta))).monospacedDigit()
                     if let area = out.requiredArea {
                         LabeledContent(isRU ? "Требуемая площадь" : "Required Area", value: String(format: "%.2f m²", area.value(in: .squareMeter))).monospacedDigit()
                     }
                     if let u = out.fouledOverallU {
-                        LabeledContent("U (fouled)", value: String(format: "%.1f W/(m²·K)", u.value(in: .wPerM2K))).monospacedDigit()
+                        LabeledContent(isRU ? "Коэфф. U (с загрязн.)" : "Overall U (fouled)", value: String(format: "%.1f W/(m²·K)", u.value(in: .wPerM2K))).monospacedDigit()
                     }
                 }
             }
 
         case .m05(let res):
             if let out = res.output {
-                Section(isRU ? "Трубопроводы (M05)" : "Piping Results (M05)") {
+                Section(isRU ? "Трубопроводы" : "Piping Results") {
                     ForEach(out.lines, id: \.id) { line in
+                        let roleLabel: String = {
+                            switch line.role {
+                            case .suction: return isRU ? "Всасывание" : "Suction"
+                            case .discharge: return isRU ? "Нагнетание" : "Discharge"
+                            case .liquid: return isRU ? "Жидкостная" : "Liquid"
+                            }
+                        }()
+                        let oilLabel: String = {
+                            switch line.oilReturnStatus {
+                            case .notApplicable: return isRU ? "н/п" : "n/a"
+                            case .ok: return isRU ? "Норма" : "OK"
+                            case .insufficientVelocity: return isRU ? "Низкая скорость" : "Low velocity"
+                            }
+                        }()
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(line.id) (\(line.role.rawValue))").font(.subheadline.bold())
+                            Text("\(line.id) (\(roleLabel))").font(.subheadline.bold())
                             Text(
                                 String(
-                                    format: "v=%.2f m/s | ΔP=%.3f Δbar | oil=%@",
+                                    format: isRU ? "v=%.2f м/с | ΔP=%.3f Δbar | масло: %@" : "v=%.2f m/s | ΔP=%.3f Δbar | oil: %@",
                                     line.velocityFullLoad.value(in: .metersPerSecond),
                                     line.pressureDrop.value(in: .bar),
-                                    line.oilReturnStatus.rawValue
+                                    oilLabel
                                 )
                             )
                             .font(.caption.monospacedDigit())
@@ -424,7 +438,7 @@ public struct ModuleWorkspaceView: View {
 
         case .m06(let res):
             if let out = res.output {
-                Section(isRU ? "Ресивер и ТР ТС 032 (M06)" : "Receiver & TR TS 032 (M06)") {
+                Section(isRU ? "Ресивер и ТР ТС 032" : "Receiver & TR TS 032") {
                     LabeledContent(isRU ? "Мин. объём ресивера" : "Required Receiver Volume", value: String(format: "%.2f L", out.requiredReceiverVolume.value(in: .liter))).monospacedDigit()
                     LabeledContent("PS", value: String(format: "%.2f bar(g)", out.designGaugePressure.value(in: .bar))).monospacedDigit()
                     LabeledContent("PS·V", value: String(format: "%.1f bar(g)·L", out.psVProduct.value(in: .barGaugeLiter))).monospacedDigit()
@@ -434,29 +448,29 @@ public struct ModuleWorkspaceView: View {
 
         case .m07(let res):
             if let out = res.output {
-                Section(isRU ? "2-ступ. цикл и ECO (M07)" : "Two-Stage & ECO (M07)") {
+                Section(isRU ? "2-ступ. цикл и ECO" : "Two-Stage & ECO") {
                     LabeledContent(isRU ? "Мощность вала (общ.)" : "Total Shaft Power", value: String(format: "%.3f kW (mech)", out.totalShaftPower.value(in: .kilowatt))).monospacedDigit()
                     LabeledContent(isRU ? "Отвод тепла конденсатором" : "Condenser Heat Rejection", value: String(format: "%.3f kW", out.condenserHeatRejection.value(in: .kilowatt))).monospacedDigit()
-                    LabeledContent("COP (shaft)", value: String(format: "%.3f", out.systemCopShaft.rawValue)).monospacedDigit()
-                    LabeledContent("COP (1-stage baseline)", value: String(format: "%.3f", out.singleStageBaselineCop.rawValue)).monospacedDigit()
+                    LabeledContent(isRU ? "COP системы (по валу)" : "System COP (shaft)", value: String(format: "%.3f", out.systemCopShaft.rawValue)).monospacedDigit()
+                    LabeledContent(isRU ? "COP (база 1-ступ.)" : "COP (1-stage baseline)", value: String(format: "%.3f", out.singleStageBaselineCop.rawValue)).monospacedDigit()
                 }
             }
 
         case .m08(let res):
             if let out = res.output, let ch = out.charge {
-                Section(isRU ? "Заправка системы (M08)" : "System Charge (M08)") {
+                Section(isRU ? "Заправка системы" : "System Charge") {
                     LabeledContent(isRU ? "Полная заправка" : "Total Charge", value: String(format: "%.2f kg", ch.totalCharge.value(in: .kilogram))).font(.headline).monospacedDigit()
-                    LabeledContent("Components", value: "\(ch.componentCharges.count)")
+                    LabeledContent(isRU ? "Элементов в расчёте" : "Components", value: "\(ch.componentCharges.count)")
                 }
             }
 
         case .m09(let res):
             if let out = res.output {
-                Section(isRU ? "Годовая энергия и стоимость (M09)" : "Annual Energy & Cost (M09)") {
+                Section(isRU ? "Годовая энергия и стоимость" : "Annual Energy & Cost") {
                     LabeledContent(isRU ? "Энергия в год" : "Annual Electricity", value: String(format: "%.0f kWh", out.annualElectricalEnergy.value(in: .kilowattHour))).monospacedDigit()
                     LabeledContent(isRU ? "Стоимость в год" : "Annual Cost", value: String(format: "%.0f %@", out.annualElectricityCost.amount, out.annualElectricityCost.currency.rawValue)).font(.headline).monospacedDigit()
                     if let scop = out.seasonalCOP {
-                        LabeledContent("Seasonal COP", value: String(format: "%.3f", scop.rawValue)).monospacedDigit()
+                        LabeledContent(isRU ? "Сезонный COP" : "Seasonal COP", value: String(format: "%.3f", scop.rawValue)).monospacedDigit()
                     }
                 }
                 Section(isRU ? "Энергопотребление по бинам" : "Bin Energy Chart") {
@@ -470,22 +484,22 @@ public struct ModuleWorkspaceView: View {
                 let lang = env.unitPreferences.language
                 Section(isRU ? "Результаты P/T и SH/SC" : "P/T & SH/SC Results") {
                     if let sat = out.saturationPoint {
-                        LabeledContent("P abs", value: EngineeringFormatting.pressureAbsolute(sat.pressureAbs, language: lang)).monospacedDigit()
-                        LabeledContent("P gauge", value: EngineeringFormatting.pressureGauge(sat.pressureGauge, language: lang)).monospacedDigit()
-                        LabeledContent("Bubble (Q=0)", value: EngineeringFormatting.temperature(sat.bubbleTemp, language: lang)).monospacedDigit()
-                        LabeledContent("Dew (Q=1)", value: EngineeringFormatting.temperature(sat.dewTemp, language: lang)).monospacedDigit()
-                        LabeledContent("Glide ΔT", value: EngineeringFormatting.temperatureDelta(sat.glide, language: lang)).monospacedDigit()
+                        LabeledContent(isRU ? "Давление абс." : "P abs", value: EngineeringFormatting.pressureAbsolute(sat.pressureAbs, language: lang)).monospacedDigit()
+                        LabeledContent(isRU ? "Давление изб." : "P gauge", value: EngineeringFormatting.pressureGauge(sat.pressureGauge, language: lang)).monospacedDigit()
+                        LabeledContent(isRU ? "Кипение (bubble)" : "Bubble (Q=0)", value: EngineeringFormatting.temperature(sat.bubbleTemp, language: lang)).monospacedDigit()
+                        LabeledContent(isRU ? "Конденсация (dew)" : "Dew (Q=1)", value: EngineeringFormatting.temperature(sat.dewTemp, language: lang)).monospacedDigit()
+                        LabeledContent(isRU ? "Глайд ΔT" : "Glide ΔT", value: EngineeringFormatting.temperatureDelta(sat.glide, language: lang)).monospacedDigit()
                     }
                     if let diag = out.fieldDiagnostics {
-                        LabeledContent("Superheat (dew)", value: EngineeringFormatting.temperatureDelta(diag.superheatVsDew, language: lang)).monospacedDigit()
-                        LabeledContent("Subcooling (bubble)", value: EngineeringFormatting.temperatureDelta(diag.subcoolingVsBubble, language: lang)).monospacedDigit()
+                        LabeledContent(isRU ? "Перегрев SH (dew)" : "Superheat (dew)", value: EngineeringFormatting.temperatureDelta(diag.superheatVsDew, language: lang)).monospacedDigit()
+                        LabeledContent(isRU ? "Переохлаждение SC" : "Subcooling (bubble)", value: EngineeringFormatting.temperatureDelta(diag.subcoolingVsBubble, language: lang)).monospacedDigit()
                     }
                 }
             }
 
         case .m12(let res):
             if let out = res.output {
-                Section(isRU ? "Теплофизика продукта (M12)" : "Product Freezing Results (M12)") {
+                Section(isRU ? "Теплофизика продукта" : "Product Freezing Results") {
                     LabeledContent(isRU ? "Всего теплоты" : "Total Product Heat", value: String(format: "%.2f kWh", out.totalProductHeatEnergy.value(in: .kilowattHour))).monospacedDigit()
                     LabeledContent(isRU ? "Средняя нагрузка" : "Average Cooling Power", value: String(format: "%.3f kW", out.averageCoolingThermalPower.value(in: .kilowatt))).monospacedDigit()
                     LabeledContent(isRU ? "Пиковая нагрузка" : "Peak Cooling Power", value: String(format: "%.3f kW", out.peakCoolingThermalPower.value(in: .kilowatt))).monospacedDigit()
@@ -494,7 +508,7 @@ public struct ModuleWorkspaceView: View {
 
         case .m13(let res):
             if let out = res.output {
-                Section(isRU ? "Электрика и кабель ПУЭ-7 (M13)" : "Electrical & PUE-7 Cable (M13)") {
+                Section(isRU ? "Электрика и кабель ПУЭ-7" : "Electrical & PUE-7 Cable") {
                     LabeledContent(isRU ? "Рабочий ток" : "Total Running Current", value: String(format: "%.2f A", out.totalRunningCurrent.value(in: .ampere))).monospacedDigit()
                     LabeledContent(isRU ? "Электрическая мощность" : "Total Electrical Power", value: String(format: "%.3f kW (el)", out.totalElectricalPower.value(in: .kilowatt))).monospacedDigit()
                     LabeledContent(isRU ? "Пусковой ток" : "Peak Inrush Current", value: String(format: "%.2f A", out.peakInrushCurrent.value(in: .ampere))).monospacedDigit()
@@ -506,17 +520,17 @@ public struct ModuleWorkspaceView: View {
 
         case .m14(let res):
             if let out = res.output {
-                Section(isRU ? "Соответствие РМРС (M14)" : "RMRS Compliance (M14)") {
+                Section(isRU ? "Соответствие РМРС" : "RMRS Compliance") {
                     LabeledContent(isRU ? "Статус РМРС" : "Compliance Status", value: out.classificationComplianceStatus.rawValue)
-                    LabeledContent(isRU ? "Крен / Дифферент" : "Inclination Check", value: out.inclinationCheckPassed ? "PASS" : "FAIL")
-                    LabeledContent(isRU ? "Трубки забортной воды" : "Seawater Tube Check", value: out.seawaterCondensingCheck.isTubeMaterialCompliant ? "PASS" : "FAIL")
-                    LabeledContent(isRU ? "Резервирование" : "Redundancy", value: out.redundancyCompliance.isRedundant ? "PASS" : "FAIL")
+                    LabeledContent(isRU ? "Крен / Дифферент" : "Inclination Check", value: out.inclinationCheckPassed ? (isRU ? "Норма" : "PASS") : (isRU ? "Не соответствует" : "FAIL"))
+                    LabeledContent(isRU ? "Трубки забортной воды" : "Seawater Tube Check", value: out.seawaterCondensingCheck.isTubeMaterialCompliant ? (isRU ? "Норма" : "PASS") : (isRU ? "Не соответствует" : "FAIL"))
+                    LabeledContent(isRU ? "Резервирование" : "Redundancy", value: out.redundancyCompliance.isRedundant ? (isRU ? "Норма" : "PASS") : (isRU ? "Не соответствует" : "FAIL"))
                 }
             }
 
         case .m15(let res):
             if let out = res.output {
-                Section(isRU ? "Чиллер и гидравлика (M15)" : "Chiller & Hydraulics (M15)") {
+                Section(isRU ? "Чиллер и гидравлика" : "Chiller & Hydraulics") {
                     LabeledContent(isRU ? "Запас до замерзания" : "Freeze Margin", value: String(format: "%.2f ΔK", out.freezeSafetyMargin.value(in: .kelvinDelta))).monospacedDigit()
                     LabeledContent(isRU ? "Расход носителя" : "Secondary Flow", value: String(format: "%.2f m³/h", out.secondaryFluidVolumeFlow.value(in: .cubicMetersPerHour))).monospacedDigit()
                     LabeledContent(isRU ? "Гидравлич. мощность насоса" : "Pump Hydraulic Power", value: String(format: "%.3f kW (mech)", out.pumpHydraulicPower.value(in: .kilowatt))).monospacedDigit()

@@ -350,14 +350,14 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         )
 
         let doc = try ReportDocumentBuilder.build(from: bundle)
-        let htmlData = try HTMLReportExporter.export(doc)
+        let htmlData = HTMLReportExporter.export(doc)
         let html = try XCTUnwrap(String(data: htmlData, encoding: .utf8))
         XCTAssertFalse(html.isEmpty)
         XCTAssertFalse(html.contains("NaN"))
         XCTAssertFalse(html.lowercased().contains("<script"))
         XCTAssertTrue(html.contains("Diagnostics Integration Report"))
 
-        let csvData = try CSVBOMExporter.export(items: doc.billOfMaterials, dialect: .rfc4180)
+        let csvData = CSVBOMExporter.export(items: doc.billOfMaterials, dialect: .rfc4180)
         let csv = try XCTUnwrap(String(data: csvData, encoding: .utf8))
         XCTAssertTrue(csv.contains("Liquid Receiver 8 L"))
         XCTAssertGreaterThanOrEqual(csv.split(whereSeparator: \.isNewline).count, 2)
