@@ -194,8 +194,8 @@ public struct SettingsView: View {
                                 AppHaptics.notifyWarning()
                             } catch {
                                 barometerStatusMessage = isRU
-                                    ? "Ошибка чтения барометра: \(error.localizedDescription)"
-                                    : "Barometer error: \(error.localizedDescription)"
+                                    ? "Ошибка чтения барометра: \(EngineeringFormatting.localizedError(error, isRU: true))"
+                                    : "Barometer error: \(EngineeringFormatting.localizedError(error, isRU: false))"
                                 barometerIsError = true
                                 AppHaptics.notifyWarning()
                             }
@@ -215,7 +215,7 @@ public struct SettingsView: View {
                     if let msg = barometerStatusMessage {
                         Text(msg)
                             .font(.caption)
-                            .foregroundStyle(barometerIsError ? Color.orange : AppTheme.statusValid)
+                            .foregroundStyle(barometerIsError ? AppTheme.statusWarning : AppTheme.statusValid)
                     }
                 }
 

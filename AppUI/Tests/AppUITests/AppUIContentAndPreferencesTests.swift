@@ -701,5 +701,49 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(en.contains(article.normativeBasis))
         XCTAssertTrue(en.contains("Refrigeration Toolbox"))
     }
+
+    func testUnitConverterViewFormatShareTextIncludesCategoryInputRowsAndReferenceNote() {
+        let ru = UnitConverterView.formatShareText(
+            categoryTitle: "Давление",
+            inputSummary: "1,000 бар (изб.)",
+            rows: [
+                (unit: "бар (абс.)", value: "2,0133"),
+                (unit: "кПа (абс.)", value: "201,33")
+            ],
+            referenceNote: "P_атм = 1,01325 бар (абс.)",
+            isRU: true
+        )
+        XCTAssertTrue(ru.contains("Refrigeration Toolbox — Конвертер величин"))
+        XCTAssertTrue(ru.contains("Давление: 1,000 бар (изб.)"))
+        XCTAssertTrue(ru.contains("P_атм = 1,01325 бар (абс.)"))
+        XCTAssertTrue(ru.contains("• бар (абс.): 2,0133"))
+        XCTAssertTrue(ru.contains("• кПа (абс.): 201,33"))
+
+        let en = UnitConverterView.formatShareText(
+            categoryTitle: "Temp",
+            inputSummary: "-18.000 °C",
+            rows: [
+                (unit: "K", value: "255.15"),
+                (unit: "°F", value: "-0.40")
+            ],
+            referenceNote: nil,
+            isRU: false
+        )
+        XCTAssertTrue(en.contains("Refrigeration Toolbox — Unit Converter"))
+        XCTAssertTrue(en.contains("Temp: -18.000 °C"))
+        XCTAssertTrue(en.contains("• K: 255.15"))
+        XCTAssertTrue(en.contains("• °F: -0.40"))
+        XCTAssertFalse(en.contains("P_atm"))
+        XCTAssertEqual(
+            en,
+            """
+            Refrigeration Toolbox — Unit Converter
+            Temp: -18.000 °C
+
+            • K: 255.15
+            • °F: -0.40
+            """
+        )
+    }
 }
 #endif

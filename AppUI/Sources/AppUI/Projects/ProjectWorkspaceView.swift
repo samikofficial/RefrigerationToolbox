@@ -45,7 +45,7 @@ public final class ProjectWorkspaceViewModel {
         do {
             projects = try await env.projectStore.listProjects(includeArchived: false)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -83,7 +83,7 @@ public final class ProjectWorkspaceViewModel {
             await openProject(id: created.projectId, env: env)
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
             return true
         }
     }
@@ -93,7 +93,7 @@ public final class ProjectWorkspaceViewModel {
             selectedProject = try await env.projectStore.project(id: id)
             await refreshGraph(env: env)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -107,7 +107,7 @@ public final class ProjectWorkspaceViewModel {
             )
             links = try await env.projectStore.links(projectId: proj.projectId)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -244,7 +244,7 @@ public final class ProjectWorkspaceViewModel {
                 ? "Архив .rtproj готов и подписан SHA-256."
                 : ".rtproj archive sealed with SHA-256."
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -292,7 +292,7 @@ public final class ProjectWorkspaceViewModel {
             await loadProjects(env: env)
             await openProject(id: created.projectId, env: env)
         } catch {
-            archiveStatusMessage = error.localizedDescription
+            archiveStatusMessage = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1037,7 +1037,7 @@ public struct ProPaywallSheet: View {
                                     env.activeTier = try await env.entitlements.purchase(productId: product.id)
                                     if env.activeTier == .pro { dismiss() }
                                 } catch {
-                                    statusText = error.localizedDescription
+                                    statusText = EngineeringFormatting.localizedError(error, isRU: isRU)
                                 }
                             }
                         } label: {
@@ -1057,7 +1057,7 @@ public struct ProPaywallSheet: View {
                             do {
                                 env.activeTier = try await env.entitlements.restorePurchases()
                             } catch {
-                                statusText = error.localizedDescription
+                                statusText = EngineeringFormatting.localizedError(error, isRU: isRU)
                             }
                         }
                     }

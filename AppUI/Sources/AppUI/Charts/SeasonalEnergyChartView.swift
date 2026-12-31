@@ -20,7 +20,7 @@ public struct SeasonalEnergyChartView: View {
                         x: .value("T_amb (°C)", bin.ambientTemp.value(in: .celsius)),
                         y: .value("kWh", bin.totalElectricalEnergy.value(in: .kilowattHour))
                     )
-                    .foregroundStyle(bin.envelopeWithinBounds ? Color.accentColor.opacity(0.75) : Color.red.opacity(0.75))
+                    .foregroundStyle(bin.envelopeWithinBounds ? Color.accentColor.opacity(0.75) : AppTheme.statusBlocked.opacity(0.75))
 
                     if let cop = bin.binCOP {
                         LineMark(
@@ -35,6 +35,23 @@ public struct SeasonalEnergyChartView: View {
             .chartXAxisLabel(isRU ? "Т наружного воздуха, °C" : "Ambient Temp, °C")
             .chartYAxisLabel(isRU ? "Электроэнергия, kWh" : "Electrical Energy, kWh")
             .accessibilityLabel(isRU ? "Энергопотребление и COP по бинам" : "Bin energy consumption and COP")
+            .accessibilityValue(accessibilitySummary)
+        }
+    }
+
+    private var accessibilitySummary: String {
+        let totalKWh = bins.reduce(0.0) { $0 + $1.totalElectricalEnergy.value(in: .kilowattHour) }
+        let outOfBoundsCount = bins.filter { !$0.envelopeWithinBounds }.count
+        if isRU {
+            let base = String(format: "%d бинов, суммарно %.1f кВт·ч", bins.count, totalKWh)
+            return outOfBoundsCount > 0
+                ? "\(base), вне конверта: \(outOfBoundsCount)"
+                : base
+        } else {
+            let base = String(format: "%d bins, total %.1f kWh", bins.count, totalKWh)
+            return outOfBoundsCount > 0
+                ? "\(base), out of envelope: \(outOfBoundsCount)"
+                : base
         }
     }
 }

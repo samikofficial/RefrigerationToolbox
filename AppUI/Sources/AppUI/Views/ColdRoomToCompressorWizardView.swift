@@ -1068,7 +1068,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 condRating: nil,
                 topCompressorSwitchgear: nil,
                 assumptionsList: [],
-                errorMessage: error.localizedDescription
+                errorMessage: EngineeringFormatting.localizedError(error, isRU: isRU)
             )
         }
     }

@@ -788,7 +788,7 @@ public struct CompressorQuickSelectorView: View {
                 matches: [],
                 noSeriesForRefrigerant: false,
                 assumptionsList: [],
-                errorMessage: error.localizedDescription
+                errorMessage: EngineeringFormatting.localizedError(error, isRU: isRU)
             )
         }
     }
