@@ -2,6 +2,7 @@ import CalculationCore
 import CatalogUpdate
 import CoreUnits
 import EquipmentDatabase
+import ReportEngine
 import SwiftUI
 import ThermoEngine
 
@@ -424,14 +425,18 @@ public struct CatalogBrowserView: View {
             }
 
             HStack(spacing: 12) {
+                let lang: ReportLanguage = isRU ? .ru : .en
                 if let disp = comp.displacement50Hz {
-                    Text(String(format: "V=%.1f m³/h", disp.value(in: .cubicMetersPerHour)))
+                    let vStr = EngineeringFormatting.formatNumber(disp.value(in: .cubicMetersPerHour), decimals: 1, language: lang)
+                    Text(isRU ? "V=\(vStr) м³/ч" : "V=\(vStr) m³/h")
                 }
                 if let mra = comp.maxOperatingCurrent {
-                    Text(String(format: "MRA=%.1f A", mra.value(in: .ampere)))
+                    let mraStr = EngineeringFormatting.formatNumber(mra.value(in: .ampere), decimals: 1, language: lang)
+                    Text(isRU ? "MRA=\(mraStr) А" : "MRA=\(mraStr) A")
                 }
                 if let oil = comp.oilCharge {
-                    Text(String(format: "Oil=%.2f L", oil.value(in: .liter)))
+                    let oilStr = EngineeringFormatting.formatNumber(oil.value(in: .liter), decimals: 2, language: lang)
+                    Text(isRU ? "Масло=\(oilStr) л" : "Oil=\(oilStr) L")
                 }
             }
             .font(.caption.monospacedDigit())
@@ -444,11 +449,14 @@ public struct CatalogBrowserView: View {
             }
 
             HStack(spacing: 10) {
+                let lang: ReportLanguage = isRU ? .ru : .en
                 if let lp = comp.maxLP {
-                    Text(String(format: "LP≤%.0f bar(g)", lp.value(in: .bar)))
+                    let lpStr = EngineeringFormatting.formatNumber(lp.value(in: .bar), decimals: 0, language: lang)
+                    Text(isRU ? "LP≤\(lpStr) бар (изб.)" : "LP≤\(lpStr) bar(g)")
                 }
                 if let hp = comp.maxHP {
-                    Text(String(format: "HP≤%.0f bar(g)", hp.value(in: .bar)))
+                    let hpStr = EngineeringFormatting.formatNumber(hp.value(in: .bar), decimals: 0, language: lang)
+                    Text(isRU ? "HP≤\(hpStr) бар (изб.)" : "HP≤\(hpStr) bar(g)")
                 }
                 Spacer()
                 Text("src: \(comp.sourceId)")
@@ -492,12 +500,16 @@ public struct CatalogBrowserView: View {
                 }
 
                 if let res = lookupResult {
+                    let lang: ReportLanguage = isRU ? .ru : .en
+                    let q0Str = EngineeringFormatting.formatNumber(res.coolingCapacity.value(in: .kilowatt), decimals: 3, language: lang)
+                    let pelStr = EngineeringFormatting.formatNumber(res.powerInput.value(in: .kilowatt), decimals: 3, language: lang)
+                    let copStr = EngineeringFormatting.formatNumber(res.cop.rawValue, decimals: 3, language: lang)
                     VStack(alignment: .leading, spacing: 6) {
-                        LabeledContent("Q₀", value: String(format: "%.3f kW", res.coolingCapacity.value(in: .kilowatt)))
+                        LabeledContent("Q₀", value: isRU ? "\(q0Str) кВт" : "\(q0Str) kW")
                             .font(.headline.monospacedDigit())
-                        LabeledContent("P_el", value: String(format: "%.3f kW (el)", res.powerInput.value(in: .kilowatt)))
+                        LabeledContent("P_el", value: isRU ? "\(pelStr) кВт (эл.)" : "\(pelStr) kW (el)")
                             .monospacedDigit()
-                        LabeledContent("COP", value: String(format: "%.3f", res.cop.rawValue))
+                        LabeledContent("COP", value: copStr)
                             .monospacedDigit()
                         LabeledContent(isRU ? "Метод" : "Interpolation", value: res.interpolationKind.rawValue)
                             .font(.caption)
@@ -506,17 +518,11 @@ public struct CatalogBrowserView: View {
                             .foregroundStyle(.secondary)
                         ForEach(res.cornerCitations.indices, id: \.self) { idx in
                             let c = res.cornerCitations[idx]
-                            Text(
-                                String(
-                                    format: "• (%.1f, %.1f) °C — p.%@ %@",
-                                    c.evaporatingTemp.value(in: .celsius),
-                                    c.condensingTemp.value(in: .celsius),
-                                    c.page.map(String.init) ?? "?",
-                                    c.table ?? ""
-                                )
-                            )
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.tertiary)
+                            let t0Str = EngineeringFormatting.formatNumber(c.evaporatingTemp.value(in: .celsius), decimals: 1, language: lang)
+                            let tcStr = EngineeringFormatting.formatNumber(c.condensingTemp.value(in: .celsius), decimals: 1, language: lang)
+                            Text("• (\(t0Str), \(tcStr)) °C — p.\(c.page.map(String.init) ?? "?") \(c.table ?? "")")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.tertiary)
                         }
                     }
                     .padding(.vertical, 4)
@@ -778,17 +784,18 @@ public struct CatalogBrowserView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        let lang: ReportLanguage = isRU ? .ru : .en
                         let magText = msp.magneticTripCurrent.map {
-                            String(format: isRU ? " • отсечка %.0f А" : " • mag %.0f A", $0.value(in: .ampere))
+                            let magStr = EngineeringFormatting.formatNumber($0.value(in: .ampere), decimals: 0, language: lang)
+                            return isRU ? " • отсечка \(magStr) А" : " • mag \(magStr) A"
                         } ?? ""
+                        let ovMinStr = EngineeringFormatting.formatNumber(msp.overloadMin.value(in: .ampere), decimals: 2, language: lang)
+                        let ovMaxStr = EngineeringFormatting.formatNumber(msp.overloadMax.value(in: .ampere), decimals: 2, language: lang)
+                        let pMaxStr = EngineeringFormatting.formatNumber(msp.maxMotorPower400V.value(in: .kilowatt), decimals: 2, language: lang)
                         Text(
-                            String(
-                                format: isRU ? "%.2f–%.2f А%@ • до %.2f кВт (400 В)" : "%.2f–%.2f A%@ • up to %.2f kW (400 V)",
-                                msp.overloadMin.value(in: .ampere),
-                                msp.overloadMax.value(in: .ampere),
-                                magText,
-                                msp.maxMotorPower400V.value(in: .kilowatt)
-                            )
+                            isRU
+                                ? "\(ovMinStr)–\(ovMaxStr) А\(magText) • до \(pMaxStr) кВт (400 В)"
+                                : "\(ovMinStr)–\(ovMaxStr) A\(magText) • up to \(pMaxStr) kW (400 V)"
                         )
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -821,13 +828,18 @@ public struct CatalogBrowserView: View {
                                 .foregroundStyle(cont.brand == .siemens ? .teal : .red)
                                 .clipShape(Capsule())
                             Spacer()
-                            Text(String(format: isRU ? "%.0f А / %.1f кВт" : "%.0f A / %.1f kW", cont.ratedAC3Current400V.value(in: .ampere), cont.maxMotorPower400V.value(in: .kilowatt)))
+                            let lang: ReportLanguage = isRU ? .ru : .en
+                            let contIStr = EngineeringFormatting.formatNumber(cont.ratedAC3Current400V.value(in: .ampere), decimals: 0, language: lang)
+                            let contPStr = EngineeringFormatting.formatNumber(cont.maxMotorPower400V.value(in: .kilowatt), decimals: 1, language: lang)
+                            Text(isRU ? "\(contIStr) А / \(contPStr) кВт" : "\(contIStr) A / \(contPStr) kW")
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
                         if let analog {
+                            let lang: ReportLanguage = isRU ? .ru : .en
+                            let analogIStr = EngineeringFormatting.formatNumber(analog.ratedAC3Current400V.value(in: .ampere), decimals: 0, language: lang)
                             let label = cont.brand == .siemens ? (isRU ? "Аналог ABB: " : "ABB eq.: ") : (isRU ? "Аналог Siemens: " : "Siemens eq.: ")
-                            Text("\(label)\(analog.orderNumber) (\(String(format: "%.0f A", analog.ratedAC3Current400V.value(in: .ampere))))")
+                            Text("\(label)\(analog.orderNumber) (\(analogIStr) \(isRU ? "А" : "A"))")
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(AppTheme.accent)
                         }
@@ -945,6 +957,7 @@ public struct CatalogBrowserView: View {
     private func catalogTabPill(_ title: String, tab: CatalogSectionTab) -> some View {
         let isActive = selectedTab == tab
         Button {
+            AppHaptics.selection()
             selectedTab = tab
         } label: {
             Text(title)

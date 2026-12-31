@@ -34,7 +34,7 @@ public struct SeasonalEnergyChartView: View {
                 }
             }
             .chartXAxisLabel(isRU ? "Т наружного воздуха, °C" : "Ambient Temp, °C")
-            .chartYAxisLabel(isRU ? "Электроэнергия, kWh" : "Electrical Energy, kWh")
+            .chartYAxisLabel(isRU ? "Электроэнергия, кВт·ч" : "Electrical Energy, kWh")
             .accessibilityLabel(isRU ? "Энергопотребление и COP по бинам" : "Bin energy consumption and COP")
             .accessibilityValue(accessibilitySummary)
         }

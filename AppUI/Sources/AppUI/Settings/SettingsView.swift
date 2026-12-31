@@ -100,6 +100,7 @@ public struct SettingsView: View {
                             ForEach(Refrigerant.allCases, id: \.self) { ref in
                                 let isFavorite = env.isFavoriteRefrigerant(ref)
                                 Button {
+                                    AppHaptics.selection()
                                     env.toggleFavoriteRefrigerant(ref)
                                 } label: {
                                     HStack(spacing: 4) {
@@ -119,6 +120,7 @@ public struct SettingsView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityAddTraits(isFavorite ? .isSelected : [])
                             }
                         }
                         .padding(.vertical, 2)
@@ -135,32 +137,43 @@ public struct SettingsView: View {
                 }
 
                 Section(isRU ? "Атмосферное давление" : "Atmospheric Reference") {
+                    let lang: ReportLanguage = isRU ? .ru : .en
+                    let activePStr = EngineeringFormatting.formatNumber(
+                        env.unitPreferences.atmosphericReference.pressure.value(in: .bar),
+                        decimals: 5,
+                        language: lang
+                    )
                     LabeledContent(
                         isRU ? "Активное P_атм" : "Active P_atm",
-                        value: String(format: "%.5f bar(a)", env.unitPreferences.atmosphericReference.pressure.value(in: .bar))
+                        value: isRU ? "\(activePStr) бар (абс.)" : "\(activePStr) bar(a)"
                     )
                     .monospacedDigit()
 
                     Button("ISO 2533 / Sea Level (1.01325 bar(a))") {
+                        AppHaptics.selection()
                         env.unitPreferences.atmosphericReference = .standardSeaLevel
                         env.unitPreferences.atmosphericStationLabel = "ISO 2533 / Sea Level (1.01325 bar(a))"
                         barometerStatusMessage = nil
                         barometerIsError = false
                     }
-                    Button(isRU ? "Москва / СП 131 (0.99300 bar(a))" : "Moscow / SP 131 (0.99300 bar(a))") {
+                    Button(isRU ? "Москва / СП 131 (0,99300 бар (абс.))" : "Moscow / SP 131 (0.99300 bar(a))") {
                         if let ref = try? AtmosphericReference.barAbs(0.99300) {
+                            AppHaptics.selection()
                             env.unitPreferences.atmosphericReference = ref
                             env.unitPreferences.atmosphericStationLabel = isRU
-                                ? "Москва / СП 131 (0.99300 bar(a))"
+                                ? "Москва / СП 131 (0,99300 бар (абс.))"
                                 : "Moscow / SP 131 (0.99300 bar(a))"
                             barometerStatusMessage = nil
                             barometerIsError = false
                         }
                     }
-                    Button(isRU ? "Высокогорье ~900 м (0.91000 bar(a))" : "Highland ~900 m (0.91000 bar(a))") {
+                    Button(isRU ? "Высокогорье ~900 м (0,91000 бар (абс.))" : "Highland ~900 m (0.91000 bar(a))") {
                         if let ref = try? AtmosphericReference.barAbs(0.91000) {
+                            AppHaptics.selection()
                             env.unitPreferences.atmosphericReference = ref
-                            env.unitPreferences.atmosphericStationLabel = "Highland ~900 m (0.91000 bar(a))"
+                            env.unitPreferences.atmosphericStationLabel = isRU
+                                ? "Высокогорье ~900 м (0,91000 бар (абс.))"
+                                : "Highland ~900 m (0.91000 bar(a))"
                             barometerStatusMessage = nil
                             barometerIsError = false
                         }
@@ -175,17 +188,14 @@ public struct SettingsView: View {
                             do {
                                 let measured = try await BarometerService().measureCurrentAtmosphericPressure()
                                 let barVal = measured.pressure.value(in: .bar)
+                                let barStr = EngineeringFormatting.formatNumber(barVal, decimals: 5, language: lang)
                                 env.unitPreferences.atmosphericReference = measured
-                                env.unitPreferences.atmosphericStationLabel = String(
-                                    format: isRU ? "Барометр iPhone (%.5f бар абс.)" : "iPhone Barometer (%.5f bar(a))",
-                                    barVal
-                                )
-                                barometerStatusMessage = String(
-                                    format: isRU
-                                        ? "Обновлено по барометру: %.5f бар (абс.)"
-                                        : "Updated from barometer: %.5f bar(a)",
-                                    barVal
-                                )
+                                env.unitPreferences.atmosphericStationLabel = isRU
+                                    ? "Барометр iPhone (\(barStr) бар (абс.))"
+                                    : "iPhone Barometer (\(barStr) bar(a))"
+                                barometerStatusMessage = isRU
+                                    ? "Обновлено по барометру: \(barStr) бар (абс.)"
+                                    : "Updated from barometer: \(barStr) bar(a)"
                                 barometerIsError = false
                                 AppHaptics.notifySuccess()
                             } catch let err as BarometerError {

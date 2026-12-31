@@ -195,15 +195,25 @@ public struct PHDiagramChartView: View {
         }
     }
 
-    private var chartAccessibilitySummary: String {
+    public static func formatAccessibilitySummary(
+        points: [(id: String, enthalpyKJPerKg: Double, pressureAbsBar: Double)],
+        isRU: Bool
+    ) -> String {
         let lang: ReportLanguage = isRU ? .ru : .en
         let hUnit = isRU ? "кДж/кг" : "kJ/kg"
         let pUnit = isRU ? "бар(а)" : "bar(a)"
-        return selectablePoints.map { pt in
-            let hStr = EngineeringFormatting.formatNumber(pt.h, decimals: 1, language: lang)
-            let pStr = EngineeringFormatting.formatNumber(pt.pAbsBar, decimals: 2, language: lang)
+        return points.map { pt in
+            let hStr = EngineeringFormatting.formatNumber(pt.enthalpyKJPerKg, decimals: 1, language: lang)
+            let pStr = EngineeringFormatting.formatNumber(pt.pressureAbsBar, decimals: 2, language: lang)
             return "\(pt.id): \(hStr) \(hUnit), \(pStr) \(pUnit)"
         }.joined(separator: "; ")
+    }
+
+    private var chartAccessibilitySummary: String {
+        Self.formatAccessibilitySummary(
+            points: selectablePoints.map { ($0.id, $0.h, $0.pAbsBar) },
+            isRU: isRU
+        )
     }
 
     private var selectorPillsBar: some View {

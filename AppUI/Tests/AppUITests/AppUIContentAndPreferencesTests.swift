@@ -884,5 +884,20 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         )
         XCTAssertEqual(seasonalEN, "12 bins, total 4820.5 kWh, out of envelope: 2")
     }
+
+    func testPHDiagramAccessibilitySummaryUsesDeterministicRUAndENFormatting() {
+        let points = [
+            (id: "1", enthalpyKJPerKg: 395.4, pressureAbsBar: 3.45),
+            (id: "2", enthalpyKJPerKg: 438.2, pressureAbsBar: 18.20)
+        ]
+        XCTAssertEqual(
+            PHDiagramChartView.formatAccessibilitySummary(points: points, isRU: true),
+            "1: 395,4 кДж/кг, 3,45 бар(а); 2: 438,2 кДж/кг, 18,20 бар(а)"
+        )
+        XCTAssertEqual(
+            PHDiagramChartView.formatAccessibilitySummary(points: points, isRU: false),
+            "1: 395.4 kJ/kg, 3.45 bar(a); 2: 438.2 kJ/kg, 18.20 bar(a)"
+        )
+    }
 }
 #endif
