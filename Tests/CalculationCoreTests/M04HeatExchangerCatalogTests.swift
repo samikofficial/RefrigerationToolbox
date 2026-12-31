@@ -113,4 +113,19 @@ final class M04HeatExchangerCatalogTests: XCTestCase {
         XCTAssertEqual(rating.equivalentNominalCapacity.value(in: .kilowatt), 30.0, accuracy: 0.05)
         XCTAssertTrue(rating.warnings.isEmpty, "Unexpected warnings: \(rating.warnings)")
     }
+
+    func testSeriesDefrostLocalizationRUAndEN() {
+        let evaporators = M04HeatExchangerCatalog.allSeries.filter { $0.role == .evaporator }
+        XCTAssertEqual(evaporators.count, 3)
+        for evap in evaporators {
+            let ru = evap.defrostOptions(isRU: true)
+            let en = evap.defrostOptions(isRU: false)
+            XCTAssertFalse(ru.isEmpty)
+            XCTAssertEqual(ru.count, en.count)
+            XCTAssertTrue(ru.allSatisfy { $0.contains("оттайк") || $0.contains("Оттайка") }, "Expected Russian defrost labels for \(evap.id): \(ru)")
+        }
+
+        let condensers = M04HeatExchangerCatalog.allSeries.filter { $0.role == .condenser }
+        XCTAssertTrue(condensers.allSatisfy { $0.defrostOptions(isRU: true).isEmpty && $0.defrostOptions(isRU: false).isEmpty })
+    }
 }

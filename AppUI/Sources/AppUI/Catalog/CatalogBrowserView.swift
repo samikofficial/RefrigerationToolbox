@@ -851,7 +851,7 @@ public struct CatalogBrowserView: View {
                         .font(.caption2.monospaced())
                         .foregroundStyle(.primary)
                     if !series.defrostOptions.isEmpty {
-                        Text((isRU ? "Оттайка: " : "Defrost: ") + series.defrostOptions.joined(separator: ", "))
+                        Text((isRU ? "Оттайка: " : "Defrost: ") + series.defrostOptions(isRU: isRU).joined(separator: ", "))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }

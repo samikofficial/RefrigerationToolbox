@@ -45,12 +45,13 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         }
     }
 
-    func testEngineeringHandbookHasTenArticlesUniqueIdsAndZeroPork() {
+    func testEngineeringHandbookHasElevenArticlesUniqueIdsAndZeroPork() {
         let articles = EngineeringHandbookContent.articles
-        XCTAssertEqual(articles.count, 10)
+        XCTAssertEqual(articles.count, 11)
         let ids = Set(articles.map(\.id))
-        XCTAssertEqual(ids.count, 10)
+        XCTAssertEqual(ids.count, 11)
         XCTAssertTrue(ids.contains("siemens-abb-switchgear-guide"))
+        XCTAssertTrue(ids.contains("en328-en327-hx-selection-guide"))
 
         for article in articles {
             XCTAssertFalse(article.sections.isEmpty)

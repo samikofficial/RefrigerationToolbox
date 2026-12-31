@@ -393,6 +393,45 @@ public enum EngineeringHandbookContent {
                 )
             ],
             normativeBasis: "Siemens IC 10 / LV 10 • ABB MS/AF/DS • IEC 60947-4-1 • IEC 61800-5-1 • ПУЭ-7"
+        ),
+        // 11. EN 328 / EN 327 Heat Exchanger Selection (Güntner & thermofin®)
+        HandbookArticle(
+            id: "en328-en327-hx-selection-guide",
+            icon: "wind.snow",
+            categoryRU: "Теплообменники",
+            categoryEN: "Heat Exchangers",
+            titleRU: "Подбор ВОП и конденсаторов: EN 328, EN 327, Güntner и thermofin®",
+            titleEN: "Air Cooler & Condenser Sizing: EN 328, EN 327, Güntner & thermofin®",
+            subtitleRU: "Правило расчёта DT1 от входа воздуха, шаг ламелей по температуре камеры и совместимость серий с R717 (NH₃)",
+            subtitleEN: "Inlet-air DT1 rule, fin spacing by room temperature, and strict R717 (NH₃) series compatibility",
+            readTimeMinutes: 4,
+            sections: [
+                HandbookSection(
+                    id: "hx1",
+                    headingRU: "Стандартные режимы EN 328 (SC1–SC4) и EN 327",
+                    headingEN: "EN 328 (SC1–SC4) and EN 327 standard rating points",
+                    bodyRU: "В обоих стандартах перепад DT1 считается строго от температуры воздуха НА ВХОДЕ в теплообменник: для воздухоохладителя DT1 = T_возд.вх − t₀ (SC1: +10/0 °C, DT1 = 10 К; SC2: 0/−8 °C, DT1 = 8 К; SC3: −18/−25 °C, DT1 = 7 К; SC4: −25/−31 °C, DT1 = 6 К), а для конденсатора EN 327 — DT1 = t_c − T_возд.вх (стандарт +40/+25 °C, DT1 = 15 К). Использование температуры воздуха на выходе вместо входа грубо искажает требуемую номинальную мощность.",
+                    bodyEN: "In both standards, DT1 is always measured relative to INLET air temperature: evaporator DT1 = T_air,in − t₀ (SC1: +10/0 °C, 10 K; SC2: 0/−8 °C, 8 K; SC3: −18/−25 °C, 7 K; SC4: −25/−31 °C, 6 K), condenser EN 327 DT1 = t_c − T_air,in (standard +40/+25 °C, 15 K). Using outlet air temperature severely distorts nominal capacity.",
+                    formula: "Q_nom_eq = Q_site · (DT1_std / DT1_site) / (ρ_air / ρ₀)"
+                ),
+                HandbookSection(
+                    id: "hx2",
+                    headingRU: "Шаг ламелей и выбор способа оттайки",
+                    headingEN: "Fin spacing and defrost selection",
+                    bodyRU: "Для среднетемпературных камер хранения при T ≥ +2 °C обычно применяют шаг ламелей 4 мм (воздушная оттайка). В диапазоне от −10 °C до +2 °C рекомендуется шаг 6–7 мм с электрооттайкой. В морозильных камерах (T < −10 °C) нужен увеличенный шаг 7–10 мм, чтобы предотвратить быстрое перемерзание блока и сохранить расход воздуха.",
+                    bodyEN: "For medium-temperature rooms (T ≥ +2 °C), 4 mm fin spacing with air defrost is typical. From −10 °C to +2 °C, use 6–7 mm with electric defrost. Below −10 °C, specify 7–10 mm to avoid rapid frost bridging and maintain airflow.",
+                    keyTakeawayRU: "Слишком большой DT1 (> 12 К для ВОП) ускоряет обмерзание и усушку продукции.",
+                    keyTakeawayEN: "Excessive evaporator DT1 (> 12 K) accelerates frosting and product dehydration."
+                ),
+                HandbookSection(
+                    id: "hx3",
+                    headingRU: "Совместимость серий Güntner и thermofin® с хладагентами",
+                    headingEN: "Güntner & thermofin® refrigerant compatibility",
+                    bodyRU: "Серии Güntner GACC RX (коммерческие кубические ВОП), GHN.2 (промышленные ВОП) и GVD (V-конденсаторы) в локальной документации рассчитаны на ГФУ-хладагенты группы L1/A1 (R134a, R404A, R507, R448A, R449A) и НЕ предназначены для аммиака R717. Для систем с R717 (NH₃) и R290 выбирайте специализированные промышленные аппараты (например, линейку thermofin® с исполнением под NH₃) — медные трубки несовместимы с аммиаком.",
+                    bodyEN: "Documented Güntner GACC RX, GHN.2, and GVD series cover L1/A1 HFC refrigerants (R134a, R404A, R507, R448A, R449A) and are NOT rated for R717 (NH₃). For ammonia or R290, select dedicated industrial series (e.g., thermofin® NH₃ line) — copper coils are incompatible with ammonia."
+                )
+            ],
+            normativeBasis: "EN 328 • EN 327 • Güntner GACC RX / GHN.2 / GVD • thermofin® ISO 9001 / AD 2000 HP0"
         )
     ]
 

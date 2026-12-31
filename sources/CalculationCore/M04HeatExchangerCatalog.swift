@@ -67,6 +67,7 @@ public struct M04HeatExchangerSeriesSpec: Sendable, Hashable, Codable, Identifia
     public let role: M04ExchangerRole
     public let supportedRefrigerants: [Refrigerant]
     public let defrostOptions: [String]
+    public let defrostOptionsRU: [String]
     public let summaryRU: String
     public let summaryEN: String
     public let sourceCitation: SourceCitation
@@ -78,6 +79,7 @@ public struct M04HeatExchangerSeriesSpec: Sendable, Hashable, Codable, Identifia
         role: M04ExchangerRole,
         supportedRefrigerants: [Refrigerant],
         defrostOptions: [String],
+        defrostOptionsRU: [String] = [],
         summaryRU: String,
         summaryEN: String,
         sourceCitation: SourceCitation
@@ -88,9 +90,14 @@ public struct M04HeatExchangerSeriesSpec: Sendable, Hashable, Codable, Identifia
         self.role = role
         self.supportedRefrigerants = supportedRefrigerants
         self.defrostOptions = defrostOptions
+        self.defrostOptionsRU = defrostOptionsRU
         self.summaryRU = summaryRU
         self.summaryEN = summaryEN
         self.sourceCitation = sourceCitation
+    }
+
+    public func defrostOptions(isRU: Bool) -> [String] {
+        isRU && !defrostOptionsRU.isEmpty ? defrostOptionsRU : defrostOptions
     }
 }
 
@@ -167,6 +174,7 @@ public enum M04HeatExchangerCatalog {
             role: .evaporator,
             supportedRefrigerants: hfcBlendRefrigerants,
             defrostOptions: ["Circulation air defrost", "Electric defrost"],
+            defrostOptionsRU: ["Воздушная оттайка", "Электрическая оттайка"],
             summaryRU: "Компактные кубические коммерческие воздухоохладители для ХФУ/ГФУ (в т.ч. R134a, R404A). Не предназначены для R717 (NH3).",
             summaryEN: "Compact cubic commercial air coolers for HFC refrigerants (incl. R134a, R404A). Not rated for R717 (NH3).",
             sourceCitation: guntnerGACCRXCitation
@@ -178,6 +186,7 @@ public enum M04HeatExchangerCatalog {
             role: .evaporator,
             supportedRefrigerants: hfcBlendRefrigerants,
             defrostOptions: ["Circulation air defrost", "Electric defrost", "Hot gas defrost (order-specific)"],
+            defrostOptionsRU: ["Воздушная оттайка", "Электрическая оттайка", "Оттайка горячим газом (опция)"],
             summaryRU: "Промышленные потолочные/настенные воздухоохладители для ГФУ-систем. Точная мощность подбирается в Güntner GPC.",
             summaryEN: "Industrial ceiling/wall air coolers for HFC systems. Exact capacity requires Güntner GPC selection.",
             sourceCitation: guntnerGHN2Citation
@@ -189,6 +198,7 @@ public enum M04HeatExchangerCatalog {
             role: .condenser,
             supportedRefrigerants: hfcBlendRefrigerants,
             defrostOptions: [],
+            defrostOptionsRU: [],
             summaryRU: "Наружные V-образные воздушные конденсаторы для ГФУ-хладагентов (R134a, R404A и аналоги группы L1/A1). Не для R717.",
             summaryEN: "Outdoor V-coil dry air-cooled condensers for L1/A1 HFC refrigerants (incl. R134a, R404A). Not rated for R717.",
             sourceCitation: guntnerGVDCitation
@@ -200,6 +210,7 @@ public enum M04HeatExchangerCatalog {
             role: .evaporator,
             supportedRefrigerants: thermofinAllSupported,
             defrostOptions: ["Air defrost", "Electric defrost", "Hot gas defrost (order-specific)"],
+            defrostOptionsRU: ["Воздушная оттайка", "Электрическая оттайка", "Оттайка горячим газом (опция)"],
             summaryRU: "Потолочные и двухпоточные промышленные воздухоохладители thermofin® для ГФУ/ГФО, R290 и R717 (NH3). Сертификация DIN EN ISO 9001 / AD 2000 HP0.",
             summaryEN: "Ceiling-mounted and double-coil industrial air coolers for HFC/HFO, R290, and R717 (NH3). DIN EN ISO 9001 / AD 2000 HP0 certified.",
             sourceCitation: thermofinOverviewCitation

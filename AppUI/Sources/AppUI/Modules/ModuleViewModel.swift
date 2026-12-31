@@ -1011,13 +1011,31 @@ public final class ModuleWorkspaceViewModel {
                 let val = try requireDouble(trimmedPrimaryLRA, name: "m13MotorLRAText")
                 lraCurrent = val > 0 ? try ElectricCurrent.amperes(val) : nil
             }
+            let selectedCatalogComp: CompressorRecord? = (
+                snapshot.m13LoadCategory == .compressor
+                    && !snapshot.m13IsSinglePhase
+                    && !snapshot.selectedM13CompressorId.isEmpty
+            )
+                ? compressorQueryService?.records.first(where: { $0.compressorId == snapshot.selectedM13CompressorId })
+                : nil
+            let primarySeriesFamily: M13CompressorSeriesFamily? = selectedCatalogComp.map { comp in
+                let upper = comp.series.uppercased()
+                if upper.contains("CSH") { return .screwCSH }
+                if upper.contains("CS") { return .screwCS }
+                if upper.contains("HS") { return .screwHS }
+                if upper.contains("ECOLINE") { return .ecoline }
+                return .other
+            }
+            let primaryMRA: ElectricCurrent = try selectedCatalogComp?.maxOperatingCurrent
+                ?? ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText"))
             let primaryLoad = M13ElectricalLoadItem(
-                id: snapshot.m13LoadCategory.rawValue,
+                id: selectedCatalogComp?.model ?? snapshot.m13LoadCategory.rawValue,
                 category: snapshot.m13LoadCategory,
-                maxOperatingCurrentMRA: try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText")),
+                maxOperatingCurrentMRA: primaryMRA,
                 lockedRotorCurrentLRA: lraCurrent,
                 powerFactor: cosPhi,
-                startingMethod: snapshot.m13LoadCategory == .defrostHeater ? .directOnLine : startingMethod
+                startingMethod: snapshot.m13LoadCategory == .defrostHeater ? .directOnLine : startingMethod,
+                seriesFamily: primarySeriesFamily
             )
             var allLoads: [M13ElectricalLoadItem] = [primaryLoad]
             for feeder in snapshot.m13AuxiliaryFeeders {

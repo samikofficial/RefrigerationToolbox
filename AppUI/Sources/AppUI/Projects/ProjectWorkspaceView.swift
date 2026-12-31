@@ -722,6 +722,12 @@ public struct ProjectWorkspaceView: View {
                                 pipelineMetric(isRU ? "F конд." : "Area", value: String(format: "%.2f m²", area.value(in: .squareMeter)))
                             }
                             pipelineMetric("LMTD", value: String(format: "%.1f K", m04.lmtd.value(in: .kelvinDelta)))
+                            if let rating = m04.standardRatingAssessment {
+                                pipelineMetric(
+                                    rating.condition.rawValue,
+                                    value: String(format: "%.1f %@", rating.equivalentNominalCapacity.value(in: .kilowatt), isRU ? "кВт" : "kW")
+                                )
+                            }
                             Spacer(minLength: 0)
                         }
                     }
