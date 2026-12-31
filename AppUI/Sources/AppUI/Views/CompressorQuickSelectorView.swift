@@ -655,7 +655,7 @@ public struct CompressorQuickSelectorView: View {
               let tCond = try? Temperature.celsius(tCondC) else { return [] }
 
         let candidates = queryService.records.filter { rec in
-            if manufacturerFilter != "all", rec.manufacturer.caseInsensitiveCompare(manufacturerFilter) != .orderedSame {
+            if manufacturerFilter != "all", rec.manufacturer.rawValue.caseInsensitiveCompare(manufacturerFilter) != .orderedSame {
                 return false
             }
             switch typeFilter {
@@ -692,7 +692,8 @@ public struct CompressorQuickSelectorView: View {
             case .outOfEnvelope, .unsupportedRefrigerant:
                 continue
             }
-            guard let disp = (frequencyHz == 60 ? rec.displacement60Hz : rec.displacement50Hz) else { continue }
+            let dispOpt: VolumeFlow? = (frequencyHz == 60 ? rec.displacement60Hz : rec.displacement50Hz)
+            guard let disp = dispOpt else { continue }
             let dispM3H = disp.value(in: .cubicMetersPerHour)
             guard dispM3H >= suctionVolumeM3H else { continue }
             let ratio = dispM3H / suctionVolumeM3H
