@@ -302,11 +302,14 @@ final class AppUIViewModelTests: XCTestCase {
         let invertedRes = M01CycleCalculator.calculate(input: invertedInput, thermo: env.thermo)
         XCTAssertEqual(invertedRes.status, .blocked, "Inverted t0 > tc must be blocked")
 
-        // 4. Adversarial boundary attacks on the 5 new diagnostic estimators
+        // 4. Adversarial boundary attacks on CoreUnits & the 5 new diagnostic estimators
+        XCTAssertThrowsError(try Density(value: 0.0, unit: .kgPerCubicMeter))
+        XCTAssertThrowsError(try HeatTransferCoeff.wPerM2K(0.0))
+
         let oilRes = OilReturnVelocityChecker().check(input: OilReturnVelocityInput(
             orientation: .verticalRiser,
             massFlow: try MassFlow.kgPerSecond(0.0),
-            vaporDensity: try Density(value: 0.0, unit: .kgPerCubicMeter),
+            vaporDensity: try Density(value: 10.0, unit: .kgPerCubicMeter),
             innerDiameter: try Length.millimeter(0.0),
             minRequiredVelocity: try Velocity(value: 0.0, unit: .metersPerSecond)
         ))
@@ -316,7 +319,7 @@ final class AppUIViewModelTests: XCTestCase {
             refrigerant: .R448A,
             condenserOutletPressure: try AbsolutePressure.bar(1.0),
             liquidTempAtValve: try Temperature.celsius(40.0),
-            liquidDensity: try Density(value: 0.0, unit: .kgPerCubicMeter),
+            liquidDensity: try Density(value: 1000.0, unit: .kgPerCubicMeter),
             frictionPressureDrop: try PressureDelta(value: 500.0, unit: .kilopascal),
             verticalRise: try Length.meter(10.0)
         ), thermo: env.thermo)
@@ -327,7 +330,7 @@ final class AppUIViewModelTests: XCTestCase {
             ambientRelativeHumidity: try Percentage(percent: 70.0),
             coldSurfaceTemp: try Temperature.celsius(-20.0),
             thermalConductivity: try ThermalConductivity(value: 0.0, unit: .wPerMK),
-            externalHeatTransferCoeff: try HeatTransferCoeff.wPerM2K(0.0)
+            externalHeatTransferCoeff: try HeatTransferCoeff.wPerM2K(10.0)
         ))
         XCTAssertEqual(insRes.status, .blocked)
 
@@ -342,11 +345,11 @@ final class AppUIViewModelTests: XCTestCase {
         XCTAssertEqual(pdRes.status, .blocked)
 
         let foulRes = CondenserFoulingImpactEstimator().estimate(input: CondenserFoulingImpactInput(
-            cleanOverallU: try HeatTransferCoeff.wPerM2K(0.0),
+            cleanOverallU: try HeatTransferCoeff.wPerM2K(850.0),
             foulingResistance: try ThermalResistance(value: 0.0002, unit: .squareMeterKelvinPerWatt),
             cleanLMTD: try TemperatureDelta.kelvinDelta(10.0),
             powerPenaltySensitivity: try PowerPenaltySensitivity(percentPerKelvinDelta: 3.0),
-            cleanCompressorPower: try ElectricalPower.kW(10.0)
+            cleanCompressorPower: try ElectricalPower.kW(0.0)
         ))
         XCTAssertEqual(foulRes.status, .blocked)
 
