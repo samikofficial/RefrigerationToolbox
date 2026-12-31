@@ -1,0 +1,122 @@
+#if canImport(SwiftUI) && canImport(XCTest)
+import CoreUnits
+import Foundation
+import XCTest
+@testable import RefrigerationToolbox
+
+@MainActor
+final class AppUIContentAndPreferencesTests: XCTestCase {
+
+    private func containsPork(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        return lower.contains("свинин") || lower.contains("pork")
+    }
+
+    func testEngineeringHelpCatalogAllEntriesNonEmptyAndZeroPork() {
+        let allItems: [ParameterHelp] = [
+            EngineeringHelpCatalog.pressureScale,
+            EngineeringHelpCatalog.temperatureReference,
+            EngineeringHelpCatalog.evaporatingTemp,
+            EngineeringHelpCatalog.condensingTemp,
+            EngineeringHelpCatalog.superheat,
+            EngineeringHelpCatalog.subcooling,
+            EngineeringHelpCatalog.coolingCapacity,
+            EngineeringHelpCatalog.suctionLineSuperheat,
+            EngineeringHelpCatalog.isentropicEfficiency,
+            EngineeringHelpCatalog.electromechanicalEfficiency,
+            EngineeringHelpCatalog.cop,
+            EngineeringHelpCatalog.mraLra,
+            EngineeringHelpCatalog.pipingDeltaP,
+            EngineeringHelpCatalog.coldRoomHeatLoad,
+            EngineeringHelpCatalog.receiverPSV,
+            EngineeringHelpCatalog.en378Safety,
+            EngineeringHelpCatalog.switchgearSiemensABB,
+        ]
+        XCTAssertEqual(allItems.count, 17)
+        for item in allItems {
+            XCTAssertFalse(item.titleRU.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(item.titleEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(item.summaryRU.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(item.summaryEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            XCTAssertFalse(containsPork(item.titleRU))
+            XCTAssertFalse(containsPork(item.titleEN))
+            XCTAssertFalse(containsPork(item.summaryRU))
+            XCTAssertFalse(containsPork(item.summaryEN))
+        }
+    }
+
+    func testEngineeringHandbookHasTenArticlesUniqueIdsAndZeroPork() {
+        let articles = EngineeringHandbookContent.articles
+        XCTAssertEqual(articles.count, 10)
+        let ids = Set(articles.map(\.id))
+        XCTAssertEqual(ids.count, 10)
+        XCTAssertTrue(ids.contains("siemens-abb-switchgear-guide"))
+
+        for article in articles {
+            XCTAssertFalse(article.sections.isEmpty)
+            XCTAssertFalse(containsPork(article.titleRU))
+            XCTAssertFalse(containsPork(article.titleEN))
+            for section in article.sections {
+                XCTAssertFalse(section.bodyRU.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                XCTAssertFalse(section.bodyEN.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                XCTAssertFalse(containsPork(section.bodyRU))
+                XCTAssertFalse(containsPork(section.bodyEN))
+            }
+        }
+    }
+
+    func testSymptomTroubleshooterHasTwelveSymptomsUniqueIdsAndZeroPork() {
+        let symptoms = SymptomTroubleshooterView.symptoms
+        XCTAssertEqual(symptoms.count, 12)
+        XCTAssertEqual(Set(symptoms.map(\.id)).count, 12)
+        for s in symptoms {
+            XCTAssertFalse(s.titleRU.isEmpty)
+            XCTAssertFalse(s.titleEN.isEmpty)
+            XCTAssertFalse(containsPork(s.titleRU))
+            XCTAssertFalse(containsPork(s.titleEN))
+        }
+    }
+
+    func testFieldChecklistsHaveFourChecklistsTwentySixStepsAndZeroPork() {
+        let lists = FieldChecklistCatalog.all
+        XCTAssertEqual(lists.count, 4)
+        let totalSteps = lists.reduce(0) { $0 + $1.steps.count }
+        XCTAssertEqual(totalSteps, 26)
+        XCTAssertEqual(Set(lists.map(\.id)).count, 4)
+        for list in lists {
+            XCTAssertFalse(containsPork(list.titleRU))
+            XCTAssertFalse(containsPork(list.titleEN))
+            for step in list.steps {
+                XCTAssertFalse(containsPork(step.titleRU))
+                XCTAssertFalse(containsPork(step.titleEN))
+            }
+        }
+    }
+
+    func testBarometerPressureValidatorAcceptsNormalAndRejectsOutOfRange() throws {
+        let seaLevel = try BarometerPressureValidator.atmosphericReference(fromKilopascals: 101.325)
+        XCTAssertEqual(seaLevel.pressure.value(in: .bar), 1.01325, accuracy: 1e-6)
+
+        let highland = try BarometerPressureValidator.atmosphericReference(fromKilopascals: 91.0)
+        XCTAssertEqual(highland.pressure.value(in: .bar), 0.91, accuracy: 1e-6)
+
+        XCTAssertThrowsError(try BarometerPressureValidator.atmosphericReference(fromKilopascals: 30.0))
+        XCTAssertThrowsError(try BarometerPressureValidator.atmosphericReference(fromKilopascals: 150.0))
+        XCTAssertThrowsError(try BarometerPressureValidator.atmosphericReference(fromKilopascals: .nan))
+    }
+
+    func testUnitPreferencesReportHeaderFormatting() {
+        let both = UnitDisplayPreferences(organizationName: "  ХолодПроект ", engineerName: " Иванов А.В. ")
+        XCTAssertEqual(both.formattedReportHeader, "ХолодПроект • Иванов А.В.")
+
+        let orgOnly = UnitDisplayPreferences(organizationName: "ХолодПроект", engineerName: "   ")
+        XCTAssertEqual(orgOnly.formattedReportHeader, "ХолодПроект")
+
+        let engOnly = UnitDisplayPreferences(organizationName: "", engineerName: "Иванов А.В.")
+        XCTAssertEqual(engOnly.formattedReportHeader, "Иванов А.В.")
+
+        let blank = UnitDisplayPreferences(organizationName: "   ", engineerName: "\n")
+        XCTAssertNil(blank.formattedReportHeader)
+    }
+}
+#endif

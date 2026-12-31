@@ -9,6 +9,9 @@ import ThermoEngine
 public struct SettingsView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var showPaywall: Bool = false
+    @State private var isMeasuringBarometer: Bool = false
+    @State private var barometerStatusMessage: String? = nil
+    @State private var barometerIsError: Bool = false
 
     public init() {}
 
@@ -141,18 +144,78 @@ public struct SettingsView: View {
                     Button("ISO 2533 / Sea Level (1.01325 bar(a))") {
                         env.unitPreferences.atmosphericReference = .standardSeaLevel
                         env.unitPreferences.atmosphericStationLabel = "ISO 2533 / Sea Level (1.01325 bar(a))"
+                        barometerStatusMessage = nil
+                        barometerIsError = false
                     }
                     Button(isRU ? "Москва / СП 131 (0.99300 bar(a))" : "Moscow / SP 131 (0.99300 bar(a))") {
                         if let ref = try? AtmosphericReference.barAbs(0.99300) {
                             env.unitPreferences.atmosphericReference = ref
-                            env.unitPreferences.atmosphericStationLabel = "Moscow / SP 131 (0.99300 bar(a))"
+                            env.unitPreferences.atmosphericStationLabel = isRU
+                                ? "Москва / СП 131 (0.99300 bar(a))"
+                                : "Moscow / SP 131 (0.99300 bar(a))"
+                            barometerStatusMessage = nil
+                            barometerIsError = false
                         }
                     }
                     Button(isRU ? "Высокогорье ~900 м (0.91000 bar(a))" : "Highland ~900 m (0.91000 bar(a))") {
                         if let ref = try? AtmosphericReference.barAbs(0.91000) {
                             env.unitPreferences.atmosphericReference = ref
                             env.unitPreferences.atmosphericStationLabel = "Highland ~900 m (0.91000 bar(a))"
+                            barometerStatusMessage = nil
+                            barometerIsError = false
                         }
+                    }
+
+                    Button {
+                        Task { @MainActor in
+                            isMeasuringBarometer = true
+                            barometerStatusMessage = nil
+                            barometerIsError = false
+                            defer { isMeasuringBarometer = false }
+                            do {
+                                let measured = try await BarometerService().measureCurrentAtmosphericPressure()
+                                let barVal = measured.pressure.value(in: .bar)
+                                env.unitPreferences.atmosphericReference = measured
+                                env.unitPreferences.atmosphericStationLabel = String(
+                                    format: isRU ? "Барометр iPhone (%.5f бар абс.)" : "iPhone Barometer (%.5f bar(a))",
+                                    barVal
+                                )
+                                barometerStatusMessage = String(
+                                    format: isRU
+                                        ? "Обновлено по барометру: %.5f бар (абс.)"
+                                        : "Updated from barometer: %.5f bar(a)",
+                                    barVal
+                                )
+                                barometerIsError = false
+                                AppHaptics.notifySuccess()
+                            } catch let err as BarometerError {
+                                barometerStatusMessage = err.localizedDescription(isRU: isRU)
+                                barometerIsError = true
+                                AppHaptics.notifyWarning()
+                            } catch {
+                                barometerStatusMessage = isRU
+                                    ? "Ошибка чтения барометра: \(error.localizedDescription)"
+                                    : "Barometer error: \(error.localizedDescription)"
+                                barometerIsError = true
+                                AppHaptics.notifyWarning()
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isMeasuringBarometer {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "barometer")
+                            }
+                            Text(isRU ? "Измерить барометром iPhone" : "Measure with iPhone Barometer")
+                        }
+                    }
+                    .disabled(isMeasuringBarometer)
+
+                    if let msg = barometerStatusMessage {
+                        Text(msg)
+                            .font(.caption)
+                            .foregroundStyle(barometerIsError ? Color.orange : AppTheme.statusValid)
                     }
                 }
 

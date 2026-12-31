@@ -148,6 +148,7 @@ targets:
       - package: GRDB
         product: GRDB
       - sdk: Charts.framework
+      - sdk: CoreMotion.framework
       - sdk: PDFKit.framework
       - sdk: StoreKit.framework
 

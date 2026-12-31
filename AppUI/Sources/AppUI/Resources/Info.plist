@@ -79,5 +79,7 @@
 			</dict>
 		</dict>
 	</array>
+	<key>NSMotionUsageDescription</key>
+	<string>Используется встроенный барометр iPhone для точного измерения атмосферного давления P_атм и пересчёта показаний манометра бар (изб.) ↔ бар (абс.).</string>
 </dict>
 </plist>
