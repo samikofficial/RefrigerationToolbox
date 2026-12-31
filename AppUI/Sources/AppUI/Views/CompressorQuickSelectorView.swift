@@ -86,6 +86,7 @@ public struct CompressorQuickSelectorView: View {
     @State private var outcome: SelectionOutcome?
     @State private var exportedSection: ReportSourceSection?
     @State private var showReportExportSheet: Bool = false
+    @State private var reportExportError: String?
     private let autoEvaluate: Bool
 
     public init(autoEvaluate: Bool = false) {
@@ -268,6 +269,7 @@ public struct CompressorQuickSelectorView: View {
 
                 // Primary Action Button
                 Button {
+                    reportExportError = nil
                     outcome = Self.evaluate(
                         env: env,
                         refrigerant: refrigerant,
@@ -333,8 +335,8 @@ public struct CompressorQuickSelectorView: View {
     private func buildM01ReportSection(
         from cycleResult: CalculationResult<M01CycleOutput>,
         isRU: Bool
-    ) -> ReportSourceSection? {
-        try? ReportSectionAdapter.adaptM01(
+    ) throws -> ReportSourceSection {
+        try ReportSectionAdapter.adaptM01(
             cycleResult,
             sectionId: "sec-quick-selector-m01",
             title: isRU ? "Подбор компрессора — цикл M01" : "Compressor Screening — M01 Cycle",
@@ -487,9 +489,14 @@ public struct CompressorQuickSelectorView: View {
 
             if let cycleResult = outcome.cycleResult {
                 Button {
-                    if let sec = buildM01ReportSection(from: cycleResult, isRU: isRU) {
-                        exportedSection = sec
+                    reportExportError = nil
+                    do {
+                        exportedSection = try buildM01ReportSection(from: cycleResult, isRU: isRU)
                         showReportExportSheet = true
+                    } catch {
+                        reportExportError = isRU
+                            ? "Не удалось подготовить отчёт: \(error.localizedDescription)"
+                            : "Failed to prepare report: \(error.localizedDescription)"
                     }
                 } label: {
                     Label(
@@ -502,6 +509,12 @@ public struct CompressorQuickSelectorView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(AppTheme.accent)
+
+                if let exportErr = reportExportError {
+                    Label(exportErr, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.statusBlocked)
+                }
             }
 
             // Share Calculation Summary

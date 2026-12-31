@@ -48,6 +48,7 @@ public struct ColdRoomToCompressorWizardView: View {
     @State private var outcome: WizardOutcome?
     @State private var exportedSections: [ReportSourceSection] = []
     @State private var showReportExportSheet: Bool = false
+    @State private var reportExportError: String?
     private let autoEvaluate: Bool
 
     public init(autoEvaluate: Bool = false) {
@@ -248,6 +249,7 @@ public struct ColdRoomToCompressorWizardView: View {
 
                 // Action Button
                 Button {
+                    reportExportError = nil
                     outcome = Self.evaluate(
                         env: env,
                         lengthText: lengthText,
@@ -321,26 +323,35 @@ public struct ColdRoomToCompressorWizardView: View {
         }
     }
 
-    private func buildWizardReportSections(outcome: WizardOutcome, isRU: Bool) -> [ReportSourceSection] {
+    private func buildWizardReportSections(outcome: WizardOutcome, isRU: Bool) -> (sections: [ReportSourceSection], errors: [String]) {
         var result: [ReportSourceSection] = []
-        if let loadRes = outcome.loadResult,
-           let m02 = try? ReportSectionAdapter.adaptM02(
-               loadRes,
-               sectionId: "sec-wizard-m02",
-               title: isRU ? "Холодильная камера — теплопритоки M02" : "Cold Room — Heat Load M02"
-           ) {
-            result.append(m02)
+        var errors: [String] = []
+        if let loadRes = outcome.loadResult {
+            do {
+                let m02 = try ReportSectionAdapter.adaptM02(
+                    loadRes,
+                    sectionId: "sec-wizard-m02",
+                    title: isRU ? "Холодильная камера — теплопритоки M02" : "Cold Room — Heat Load M02"
+                )
+                result.append(m02)
+            } catch {
+                errors.append(isRU ? "M02: \(error.localizedDescription)" : "M02: \(error.localizedDescription)")
+            }
         }
-        if let cycleRes = outcome.cycleResult,
-           let m01 = try? ReportSectionAdapter.adaptM01(
-               cycleRes,
-               sectionId: "sec-wizard-m01",
-               title: isRU ? "Холодильная камера — цикл M01" : "Cold Room — Cycle M01",
-               atmosphericReference: env.unitPreferences.atmosphericReference
-           ) {
-            result.append(m01)
+        if let cycleRes = outcome.cycleResult {
+            do {
+                let m01 = try ReportSectionAdapter.adaptM01(
+                    cycleRes,
+                    sectionId: "sec-wizard-m01",
+                    title: isRU ? "Холодильная камера — цикл M01" : "Cold Room — Cycle M01",
+                    atmosphericReference: env.unitPreferences.atmosphericReference
+                )
+                result.append(m01)
+            } catch {
+                errors.append(isRU ? "M01: \(error.localizedDescription)" : "M01: \(error.localizedDescription)")
+            }
         }
-        return result
+        return (result, errors)
     }
 
     @ViewBuilder
@@ -722,10 +733,23 @@ public struct ColdRoomToCompressorWizardView: View {
                     }
 
                     Button {
-                        let sections = buildWizardReportSections(outcome: outcome, isRU: isRU)
+                        reportExportError = nil
+                        let (sections, errors) = buildWizardReportSections(outcome: outcome, isRU: isRU)
                         if !sections.isEmpty {
                             exportedSections = sections
                             showReportExportSheet = true
+                            if !errors.isEmpty {
+                                let detail = errors.joined(separator: "; ")
+                                reportExportError = isRU
+                                    ? "Частичный экспорт отчёта: \(detail)"
+                                    : "Partial report export: \(detail)"
+                            }
+                        } else {
+                            reportExportError = errors.isEmpty
+                                ? (isRU ? "Нет данных для экспорта." : "No calculation data to export.")
+                                : (isRU
+                                    ? "Не удалось подготовить отчёт: \(errors.joined(separator: "; "))"
+                                    : "Failed to prepare report: \(errors.joined(separator: "; "))")
                         }
                     } label: {
                         Label(
@@ -738,6 +762,12 @@ public struct ColdRoomToCompressorWizardView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(AppTheme.accent)
+
+                    if let exportErr = reportExportError {
+                        Label(exportErr, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.statusBlocked)
+                    }
 
                     // Share Cold Room Summary
                     ShareLink(
