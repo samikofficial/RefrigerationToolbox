@@ -350,7 +350,7 @@ public enum M02ColdRoomLoadCalculator {
                 if !(effPct.isFinite && effPct >= 0.0 && effPct <= 95.0) {
                     trace.addBlocker(code: "M02_INVALID_CURTAIN_EFFECTIVENESS", message: "doorInfiltration curtainEffectiveness must be in 0...95 %.", parameter: "doorInfiltration")
                 }
-                resolvedAirChanges = input.airChangesPerDay ?? (try AirChangeRate.perDay(0.0))
+                resolvedAirChanges = try input.airChangesPerDay ?? AirChangeRate.perDay(0.0)
             } else if let ach = input.airChangesPerDay {
                 resolvedAirChanges = ach
             } else if input.mode == .fast {
