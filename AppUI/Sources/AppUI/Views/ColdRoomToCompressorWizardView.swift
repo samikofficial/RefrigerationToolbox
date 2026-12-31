@@ -473,6 +473,26 @@ public struct ColdRoomToCompressorWizardView: View {
                             .engineeringCard()
                         }
                     }
+
+                    // Share Cold Room Summary
+                    ShareLink(
+                        item: wizardShareText(outcome: outcome, loadOut: loadOut, isRU: isRU)
+                    ) {
+                        Label(
+                            isRU ? "Поделиться расчётом" : "Share Summary",
+                            systemImage: "square.and.arrow.up"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(AppTheme.cardBackground)
+                        .foregroundStyle(AppTheme.accent)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
+                        )
+                    }
                 }
             }
 
@@ -682,6 +702,29 @@ public struct ColdRoomToCompressorWizardView: View {
                 errorMessage: error.localizedDescription
             )
         }
+    }
+
+    private func wizardShareText(outcome: WizardOutcome, loadOut: M02ColdRoomOutput, isRU: Bool) -> String {
+        let qReq = String(format: "%.2f kW", loadOut.requiredEquipmentCapacity.value(in: .kilowatt))
+        let q1 = String(format: "%.2f", loadOut.q1Transmission.value(in: .kilowatt))
+        let q2 = String(format: "%.2f", loadOut.q2ProductCooling.value(in: .kilowatt))
+        let q3 = String(format: "%.2f", loadOut.q3Infiltration.value(in: .kilowatt))
+        let q4 = String(format: "%.2f", loadOut.q4Operational.value(in: .kilowatt))
+        var lines = [
+            isRU ? "Refrigeration Toolbox — Подбор камеры" : "Refrigeration Toolbox — Cold Room Sizing",
+            "\(lengthText)×\(widthText)×\(heightText) m | T_cam = \(chamberTempText) °C | T_amb = \(ambientTempText) °C | \(refrigerant.rawValue)",
+            "Q₀ = \(qReq) (Q1=\(q1), Q2=\(q2), Q3=\(q3), Q4=\(q4) kW)"
+        ]
+        if let t0 = outcome.t0C, let tc = outcome.tcC {
+            lines.append(String(format: "t₀ = %.0f °C / tc = %.0f °C (dew)", t0, tc))
+        }
+        if !outcome.matches.isEmpty {
+            lines.append(isRU ? "Кандидаты (Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
+            for item in outcome.matches.prefix(5) {
+                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) m³/h")
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     private static func parse(_ raw: String) -> Double? {

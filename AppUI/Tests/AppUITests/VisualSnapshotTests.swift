@@ -81,6 +81,7 @@ final class VisualSnapshotTests: XCTestCase {
         try capture(EngineeringDiagnosticsHubView(), name: "09_diagnostics_hub.png", env: env, wrapInNavigationStack: true)
         try capture(ProjectWorkspaceView(), name: "10_project_workspace.png", env: env)
         try capture(EngineeringGlossaryView(), name: "11_glossary.png", env: env, wrapInNavigationStack: true)
+        try capture(UnitConverterView(), name: "12_unit_converter.png", env: env, wrapInNavigationStack: true)
     }
 }
 #endif

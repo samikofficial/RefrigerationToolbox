@@ -428,6 +428,26 @@ public struct CompressorQuickSelectorView: View {
                 }
             }
 
+            // Share Calculation Summary
+            ShareLink(
+                item: shareText(outcome: outcome, out: out, isRU: isRU)
+            ) {
+                Label(
+                    isRU ? "Поделиться расчётом" : "Share Summary",
+                    systemImage: "square.and.arrow.up"
+                )
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background(AppTheme.cardBackground)
+                .foregroundStyle(AppTheme.accent)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
+                )
+            }
+
             // Transparent Assumptions & Sources (AGENTS.md §2.2 & §2.6)
             DisclosureGroup(isRU ? "Допущения и источники" : "Assumptions & Sources") {
                 VStack(alignment: .leading, spacing: 5) {
@@ -714,6 +734,26 @@ public struct CompressorQuickSelectorView: View {
             if $0.envelopeVerified != $1.envelopeVerified { return $0.envelopeVerified && !$1.envelopeVerified }
             return $0.ratio < $1.ratio
         }.prefix(8))
+    }
+
+    private func shareText(outcome: SelectionOutcome, out: M01CycleOutput, isRU: Bool) -> String {
+        let qk = out.condenserHeatRejection.map { String(format: "%.1f kW", $0.value(in: .kilowatt)) } ?? "—"
+        let cop = out.copEffective.map { String(format: "%.2f", $0.rawValue) } ?? "—"
+        let flow = outcome.suctionFlowM3H.map { String(format: "%.1f m³/h", $0) } ?? "—"
+        let header = isRU ? "Refrigeration Toolbox — Подбор компрессора" : "Refrigeration Toolbox — Compressor Selection"
+        var lines = [
+            header,
+            "\(refrigerant.rawValue) | Q₀ = \(capacityText) kW | t₀ = \(evapTempText) °C (dew) | tc = \(condTempText) °C (dew)",
+            "\(frequencyHz) Hz | \(parallelCount)x | V_suc = \(flow) | COP = \(cop) | Qk = \(qk)"
+        ]
+        if !outcome.matches.isEmpty {
+            lines.append(isRU ? "Кандидаты (Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
+            for item in outcome.matches.prefix(5) {
+                let tag = item.envelopeVerified ? (isRU ? "границы подтверждены" : "verified bounds") : (isRU ? "конверт не верифицирован" : "envelope unverified")
+                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) m³/h (\(tag))")
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     private static func parseDouble(_ raw: String) -> Double? {

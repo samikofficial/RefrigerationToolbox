@@ -60,19 +60,34 @@ public struct UnitConverterView: View {
 
         Form {
             Section {
-                Picker(isRU ? "Категория" : "Category", selection: $category) {
-                    ForEach(Category.allCases) { item in
-                        Text(item.label(isRU: isRU)).tag(item)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Category.allCases) { item in
+                            let isActive = category == item
+                            Button {
+                                category = item
+                            } label: {
+                                Text(item.label(isRU: isRU))
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(isActive ? AppTheme.accent : AppTheme.pageBackground)
+                                    .foregroundStyle(isActive ? .white : .primary)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
+                    .padding(.vertical, 2)
                 }
-                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
             }
 
             Section(isRU ? "Исходное значение" : "Input Value") {
                 inputControls(isRU: isRU, atm: atm, lang: lang)
             }
 
-            Section(isRU ? "Результат (CoreUnits)" : "Converted Values (CoreUnits)") {
+            Section(isRU ? "Результат" : "Converted Values") {
                 outputRows(isRU: isRU, atm: atm, lang: lang)
             }
         }
@@ -89,7 +104,7 @@ public struct UnitConverterView: View {
                 }
             }
             TextField(isRU ? "Значение" : "Value", text: $inputText)
-                .keyboardType(.decimalPad)
+                .keyboardType(.numbersAndPunctuation)
                 .monospacedDigit()
             Text(
                 isRU
@@ -126,7 +141,7 @@ public struct UnitConverterView: View {
                 }
             }
             TextField(isRU ? "Значение" : "Value", text: $inputText)
-                .keyboardType(.decimalPad)
+                .keyboardType(.numbersAndPunctuation)
                 .monospacedDigit()
 
         case .massFlow:
@@ -136,7 +151,7 @@ public struct UnitConverterView: View {
                 }
             }
             TextField(isRU ? "Значение" : "Value", text: $inputText)
-                .keyboardType(.decimalPad)
+                .keyboardType(.numbersAndPunctuation)
                 .monospacedDigit()
 
         case .volumeFlow:
@@ -146,7 +161,7 @@ public struct UnitConverterView: View {
                 }
             }
             TextField(isRU ? "Значение" : "Value", text: $inputText)
-                .keyboardType(.decimalPad)
+                .keyboardType(.numbersAndPunctuation)
                 .monospacedDigit()
         }
     }

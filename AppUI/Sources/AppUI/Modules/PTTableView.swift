@@ -18,6 +18,11 @@ public final class PTTableViewModel {
     public var endTempC: String = "60.0"
     public var filterText: String = ""
 
+    // Live interactive P/T field ruler slider & SH/SC check
+    public var sliderTempC: Double = -10.0
+    public var measuredPipeTempText: String = "-3.0"
+    public var liveCheckMode: Int = 0 // 0: SH (dew), 1: SC (bubble)
+
     public var isLoading: Bool = false
     public var result: CalculationResult<M11Output>?
     public var errorMessage: String?
@@ -75,6 +80,25 @@ public final class PTTableViewModel {
         }
     }
 
+    public func livePoint(env: AppEnvironment) -> (bubbleC: Double, dewC: Double, glideK: Double, pAbsBar: Double, pGaugeBar: Double)? {
+        guard let tSat = try? Temperature.celsius(sliderTempC) else { return nil }
+        let q: VaporQuality = (tempReference == .bubblePoint) ? .saturatedLiquid : .saturatedVapor
+        guard let pAbs = try? env.thermo.saturationPressure(coolPropFluidName: refrigerant.coolPropName, at: tSat, quality: q),
+              let temps = try? env.thermo.saturationTemperatures(coolPropFluidName: refrigerant.coolPropName, at: pAbs) else {
+            return nil
+        }
+        let pGauge = pAbs.gauge(relativeTo: env.unitPreferences.atmosphericReference)
+        let bubbleC = temps.bubble.value(in: .celsius)
+        let dewC = temps.dew.value(in: .celsius)
+        return (bubbleC, dewC, dewC - bubbleC, pAbs.value(in: .bar), pGauge.value(in: .bar))
+    }
+
+    public func liveSHSC(live: (bubbleC: Double, dewC: Double, glideK: Double, pAbsBar: Double, pGaugeBar: Double)) -> Double? {
+        guard let pipeC = Double(measuredPipeTempText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")),
+              pipeC.isFinite else { return nil }
+        return liveCheckMode == 0 ? (pipeC - live.dewC) : (live.bubbleC - pipeC)
+    }
+
     public func filteredRows(from rows: [M11SaturationPoint]) -> [M11SaturationPoint] {
         let q = filterText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
         guard !q.isEmpty else { return rows }
@@ -101,6 +125,49 @@ public struct PTTableView: View {
         let atm = env.unitPreferences.atmosphericReference
 
         List {
+            // Live Danfoss Ref Tools-style interactive P/T Slider & Instant SH/SC
+            Section(isRU ? "Живая линейка P/T" : "Live P/T Field Ruler") {
+                if let live = vm.livePoint(env: env) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            liveMetricBox(title: "P bar(g)", value: EngineeringFormatting.formatNumber(live.pGaugeBar, decimals: 2, language: lang), color: AppTheme.accentTeal)
+                            liveMetricBox(title: "P bar(a)", value: EngineeringFormatting.formatNumber(live.pAbsBar, decimals: 2, language: lang), color: AppTheme.accent)
+                            liveMetricBox(title: isRU ? "Глайд" : "Glide", value: EngineeringFormatting.formatNumber(live.glideK, decimals: 2, language: lang) + " K", color: live.glideK > 0.05 ? .orange : .secondary)
+                        }
+                        HStack(spacing: 12) {
+                            Text("T_bub: \(EngineeringFormatting.formatNumber(live.bubbleC, decimals: 1, language: lang)) °C")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("T_dew: \(EngineeringFormatting.formatNumber(live.dewC, decimals: 1, language: lang)) °C")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(value: $vm.sliderTempC, in: -45...65, step: 0.5)
+                            .tint(AppTheme.accent)
+
+                        Divider()
+
+                        Picker("", selection: $vm.liveCheckMode) {
+                            Text(isRU ? "Перегрев SH" : "Superheat SH").tag(0)
+                            Text(isRU ? "Переохлаждение SC" : "Subcooling SC").tag(1)
+                        }
+                        .pickerStyle(.segmented)
+
+                        HStack {
+                            NumericQuantityField(label: isRU ? "Т трубы" : "Pipe T", unit: "°C", text: $vm.measuredPipeTempText)
+                            if let delta = vm.liveSHSC(live: live) {
+                                Text(String(format: "%.1f K", delta))
+                                    .font(.headline.monospacedDigit())
+                                    .foregroundStyle(delta < 0 ? AppTheme.statusBlocked : AppTheme.statusValid)
+                                    .frame(minWidth: 66, alignment: .trailing)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
             Section(isRU ? "Параметры таблицы P/T" : "P/T Table Parameters") {
                 Picker(isRU ? "Хладагент" : "Refrigerant", selection: $vm.refrigerant) {
                     ForEach(Refrigerant.allCases, id: \.self) { ref in
@@ -214,5 +281,23 @@ public struct PTTableView: View {
                 vm.loadTable(env: env)
             }
         }
+    }
+
+    @ViewBuilder
+    private func liveMetricBox(title: String, value: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(AppTheme.pageBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
