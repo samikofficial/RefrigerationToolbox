@@ -220,19 +220,29 @@ public struct ModuleInputViews: View {
                     }
                 }
             }
-            NumericQuantityField(label: isRU ? "Длина L" : "Length L", unit: "m", text: $vm.roomLengthText)
-            NumericQuantityField(label: isRU ? "Ширина W" : "Width W", unit: "m", text: $vm.roomWidthText)
-            NumericQuantityField(label: isRU ? "Высота H" : "Height H", unit: "m", text: $vm.roomHeightText)
+            NumericQuantityField(label: isRU ? "Длина L" : "Length L", unit: isRU ? "м" : "m", text: $vm.roomLengthText)
+            NumericQuantityField(label: isRU ? "Ширина W" : "Width W", unit: isRU ? "м" : "m", text: $vm.roomWidthText)
+            NumericQuantityField(label: isRU ? "Высота H" : "Height H", unit: isRU ? "м" : "m", text: $vm.roomHeightText)
             NumericQuantityField(label: isRU ? "Т в камере" : "Chamber Air T", unit: "°C", text: $vm.chamberAirTempText)
             NumericQuantityField(label: isRU ? "Влажность в камере" : "Chamber RH", unit: "%", text: $vm.chamberRHText)
             NumericQuantityField(label: isRU ? "Т наружная" : "Ambient Temp", unit: "°C", text: $vm.ambientTempText)
-            NumericQuantityField(label: isRU ? "Толщина изоляции" : "Insulation Thickness", unit: "mm", text: $vm.insulationThicknessMMText)
+            NumericQuantityField(
+                label: isRU ? "Толщина изоляции" : "Insulation Thickness",
+                unit: isRU ? "мм" : "mm",
+                text: $vm.insulationThicknessMMText,
+                subtitle: isRU ? "Сэндвич-панели ППУ: обычно 60–150 мм" : "PIR/PUR sandwich panels: typically 60–150 mm",
+                help: EngineeringHelpCatalog.coldRoomHeatLoad,
+                isRU: isRU
+            )
             if isDetailed {
                 NumericQuantityField(
                     label: isRU ? "Теплопроводность λ" : "Conductivity λ",
-                    unit: "W/m·K",
+                    unit: isRU ? "Вт/(м·К)" : "W/m·K",
                     text: $vm.insulationConductivityText,
-                    isHighlightedError: vm.insulationConductivityText.isEmpty
+                    isHighlightedError: vm.insulationConductivityText.isEmpty,
+                    subtitle: isRU ? "ППУ: ~0,022–0,028 Вт/(м·К)" : "PUR foam: ~0.022–0.028 W/m·K",
+                    help: EngineeringHelpCatalog.coldRoomHeatLoad,
+                    isRU: isRU
                 )
                 NumericQuantityField(
                     label: isRU ? "Т под полом (грунт)" : "Sub-floor Temp",
@@ -271,22 +281,29 @@ public struct ModuleInputViews: View {
             }
         }
         Section(isRU ? "Продукт и эксплуатация" : "Product & Operations") {
-            NumericQuantityField(label: isRU ? "Суточный оборот" : "Daily Turnover", unit: "kg", text: $vm.dailyTurnoverText)
-            NumericQuantityField(label: isRU ? "Загрузка камеры" : "Stored Mass", unit: "kg", text: $vm.storedMassText)
+            NumericQuantityField(
+                label: isRU ? "Суточный оборот" : "Daily Turnover",
+                unit: isRU ? "кг" : "kg",
+                text: $vm.dailyTurnoverText,
+                subtitle: isRU ? "Масса нового продукта, загружаемого за сутки" : "New product mass entering per day",
+                help: EngineeringHelpCatalog.coldRoomHeatLoad,
+                isRU: isRU
+            )
+            NumericQuantityField(label: isRU ? "Загрузка камеры" : "Stored Mass", unit: isRU ? "кг" : "kg", text: $vm.storedMassText)
             NumericQuantityField(label: isRU ? "Т поступления" : "Incoming T", unit: "°C", text: $vm.incomingTempText)
             NumericQuantityField(label: isRU ? "Т конечная" : "Target T", unit: "°C", text: $vm.targetTempText)
-            NumericQuantityField(label: isRU ? "Освещение" : "Lighting Power", unit: "kW", text: $vm.lightingPowerText)
-            NumericQuantityField(label: isRU ? "Вентиляторы ВО" : "Evap Fans Power", unit: "kW", text: $vm.fanPowerText)
+            NumericQuantityField(label: isRU ? "Освещение" : "Lighting Power", unit: isRU ? "кВт" : "kW", text: $vm.lightingPowerText)
+            NumericQuantityField(label: isRU ? "Вентиляторы ВО" : "Evap Fans Power", unit: isRU ? "кВт" : "kW", text: $vm.fanPowerText)
             if isDetailed {
-                NumericQuantityField(label: isRU ? "Время охлаждения продукта" : "Product Cooling Time", unit: "h", text: $vm.m02ProductCoolingHoursText)
-                NumericQuantityField(label: isRU ? "Освещение (часы/сут)" : "Lighting Hours / Day", unit: "h", text: $vm.m02LightingHoursText)
-                NumericQuantityField(label: isRU ? "Работа компрессора" : "Compressor Runtime", unit: "h/сут", text: $vm.m02RuntimeHoursText)
+                NumericQuantityField(label: isRU ? "Время охлаждения продукта" : "Product Cooling Time", unit: isRU ? "ч" : "h", text: $vm.m02ProductCoolingHoursText)
+                NumericQuantityField(label: isRU ? "Освещение (часы/сут)" : "Lighting Hours / Day", unit: isRU ? "ч" : "h", text: $vm.m02LightingHoursText)
+                NumericQuantityField(label: isRU ? "Работа компрессора" : "Compressor Runtime", unit: isRU ? "ч/сут" : "h/day", text: $vm.m02RuntimeHoursText)
                 NumericQuantityField(label: isRU ? "Коэффициент запаса" : "Safety Factor", unit: "%", text: $vm.m02SafetyFactorPctText)
                 Toggle(isRU ? "Инфильтрация по двери (Gosney–Olama)" : "Door Infiltration (Gosney–Olama)", isOn: $vm.m02UseDoorInfiltration)
                 if vm.m02UseDoorInfiltration {
-                    NumericQuantityField(label: isRU ? "Высота проёма" : "Door Height", unit: "m", text: $vm.m02DoorHeightMText)
-                    NumericQuantityField(label: isRU ? "Ширина проёма" : "Door Width", unit: "m", text: $vm.m02DoorWidthMText)
-                    NumericQuantityField(label: isRU ? "Открыта в сутки" : "Open Time / Day", unit: "h", text: $vm.m02DoorOpenHoursText)
+                    NumericQuantityField(label: isRU ? "Высота проёма" : "Door Height", unit: isRU ? "м" : "m", text: $vm.m02DoorHeightMText)
+                    NumericQuantityField(label: isRU ? "Ширина проёма" : "Door Width", unit: isRU ? "м" : "m", text: $vm.m02DoorWidthMText)
+                    NumericQuantityField(label: isRU ? "Открыта в сутки" : "Open Time / Day", unit: isRU ? "ч" : "h", text: $vm.m02DoorOpenHoursText)
                     NumericQuantityField(label: isRU ? "КПД завесы (ПВХ/возд.)" : "Curtain Effectiveness", unit: "%", text: $vm.m02DoorCurtainPctText)
                 } else {
                     NumericQuantityField(label: isRU ? "Кратность воздухообмена" : "Air Changes / Day", unit: "1/сут", text: $vm.m02AirChangesPerDayText)
@@ -309,12 +326,45 @@ public struct ModuleInputViews: View {
         Section(isRU ? "Рабочая точка и привод" : "Operating Point & Drive") {
             refrigerantPicker(isRU: isRU)
             TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.refrigerant, isRU: isRU)
-            NumericQuantityField(label: isRU ? "Темп. кипения T₀" : "Evaporating Temp T₀", unit: "°C", text: $vm.evapTempText)
-            NumericQuantityField(label: isRU ? "Темп. конденсации Tc" : "Condensing Temp Tc", unit: "°C", text: $vm.condTempText)
-            NumericQuantityField(label: isRU ? "Перегрев SH (от dew)" : "Superheat SH (dew)", unit: "ΔK", text: $vm.superheatText)
-            NumericQuantityField(label: isRU ? "Переохлаждение SC (от bubble)" : "Subcooling SC (bubble)", unit: "ΔK", text: $vm.subcoolingText)
-            NumericQuantityField(label: isRU ? "Требуемая Q₀" : "Required Q₀", unit: "kW", text: $vm.coolingCapacityText)
-            NumericQuantityField(label: isRU ? "Частота питания" : "Supply Frequency", unit: "Hz", text: $vm.frequencyHzText)
+            NumericQuantityField(
+                label: isRU ? "Темп. кипения (t₀)" : "Evaporating Temp (t₀)",
+                unit: "°C",
+                text: $vm.evapTempText,
+                subtitle: isRU ? "Обычно на 6–10 °C ниже воздуха в камере" : "Typically 6–10 K below room air",
+                help: EngineeringHelpCatalog.evaporatingTemp,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Темп. конденсации (tc)" : "Condensing Temp (tc)",
+                unit: "°C",
+                text: $vm.condTempText,
+                subtitle: isRU ? "Обычно на 10–15 °C выше улицы" : "Typically 10–15 K above ambient",
+                help: EngineeringHelpCatalog.condensingTemp,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Перегрев (SH, от dew)" : "Superheat SH (dew)",
+                unit: isRU ? "К" : "ΔK",
+                text: $vm.superheatText,
+                help: EngineeringHelpCatalog.superheat,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Переохлаждение (SC, от bubble)" : "Subcooling SC (bubble)",
+                unit: isRU ? "К" : "ΔK",
+                text: $vm.subcoolingText,
+                help: EngineeringHelpCatalog.subcooling,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Требуемая Q₀" : "Required Q₀",
+                unit: isRU ? "кВт" : "kW",
+                text: $vm.coolingCapacityText,
+                subtitle: isRU ? "Целевая холодопроизводительность подбора" : "Target cooling capacity for selection",
+                help: EngineeringHelpCatalog.coolingCapacity,
+                isRU: isRU
+            )
+            NumericQuantityField(label: isRU ? "Частота питания" : "Supply Frequency", unit: isRU ? "Гц" : "Hz", text: $vm.frequencyHzText)
             Toggle(isRU ? "Работа с ЧРП (VFD / FI)" : "VFD Operation (FI)", isOn: $vm.isVfdOperation)
             Stepper(
                 isRU ? "Компрессоров в параллели: \(vm.parallelCount)" : "Parallel Compressors: \(vm.parallelCount)",
@@ -394,10 +444,10 @@ public struct ModuleInputViews: View {
                     }
                 }
             }
-            NumericQuantityField(label: isRU ? "Масса партии" : "Batch Mass", unit: "kg", text: $vm.m12BatchMassText)
+            NumericQuantityField(label: isRU ? "Масса партии" : "Batch Mass", unit: isRU ? "кг" : "kg", text: $vm.m12BatchMassText)
             NumericQuantityField(label: isRU ? "Начальная Т" : "Initial Temp", unit: "°C", text: $vm.m12InitialTempText)
             NumericQuantityField(label: isRU ? "Конечная Т" : "Target Temp", unit: "°C", text: $vm.m12TargetTempText)
-            NumericQuantityField(label: isRU ? "Длительность цикла" : "Process Duration", unit: "h", text: $vm.m12DurationHoursText)
+            NumericQuantityField(label: isRU ? "Длительность цикла" : "Process Duration", unit: isRU ? "ч" : "h", text: $vm.m12DurationHoursText)
             NumericQuantityField(label: isRU ? "Т воздуха в камере" : "Chamber Air T", unit: "°C", text: $vm.m12ChamberAirTempText)
         }
     }
@@ -446,11 +496,38 @@ public struct ModuleInputViews: View {
                 Text("420 V").tag("420.0")
             }
             .pickerStyle(.segmented)
-            NumericQuantityField(label: isRU ? "Номинал двигателя" : "Motor Voltage", unit: "V", text: $vm.m13MotorNominalVoltageText)
-            NumericQuantityField(label: "FLA", unit: "A", text: $vm.m13MotorFLAText)
-            NumericQuantityField(label: "MRA", unit: "A", text: $vm.m13MotorMRAText)
-            NumericQuantityField(label: "LRA", unit: "A", text: $vm.m13MotorLRAText)
-            NumericQuantityField(label: isRU ? "Длина кабеля" : "Cable Length", unit: "m", text: $vm.m13CableLengthText)
+            NumericQuantityField(
+                label: isRU ? "Номинал двигателя" : "Motor Voltage",
+                unit: isRU ? "В" : "V",
+                text: $vm.m13MotorNominalVoltageText,
+                subtitle: isRU ? "Линейное напряжение паспортной таблички" : "Nameplate line-to-line voltage",
+                help: EngineeringHelpCatalog.mraLra,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Номинальный ток FLA" : "FLA",
+                unit: isRU ? "А" : "A",
+                text: $vm.m13MotorFLAText,
+                help: EngineeringHelpCatalog.mraLra,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Макс. рабочий ток MRA" : "MRA",
+                unit: isRU ? "А" : "A",
+                text: $vm.m13MotorMRAText,
+                subtitle: isRU ? "Задаёт сечение кабеля и уставку теплового реле" : "Drives cable sizing & overload setting",
+                help: EngineeringHelpCatalog.mraLra,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Пусковой ток LRA" : "LRA",
+                unit: isRU ? "А" : "A",
+                text: $vm.m13MotorLRAText,
+                subtitle: isRU ? "Ток заторможенного ротора при пуске" : "Locked rotor current on start",
+                help: EngineeringHelpCatalog.mraLra,
+                isRU: isRU
+            )
+            NumericQuantityField(label: isRU ? "Длина кабеля" : "Cable Length", unit: isRU ? "м" : "m", text: $vm.m13CableLengthText)
             if vm.mode == .detailed {
                 NumericQuantityField(label: "cos φ", unit: "", text: $vm.m13PowerFactorText)
                 NumericQuantityField(label: isRU ? "Макс. падение ΔU" : "Max Voltage Drop", unit: "%", text: $vm.m13MaxVoltageDropPctText)
@@ -561,14 +638,32 @@ public struct ModuleInputViews: View {
                 .foregroundStyle(.red)
             }
 
-            NumericQuantityField(label: isRU ? "Темп. кипения T₀" : "Evaporating Temp T₀", unit: "°C", text: $vm.evapTempText)
-            NumericQuantityField(label: isRU ? "Темп. конденсации Tc" : "Condensing Temp Tc", unit: "°C", text: $vm.condTempText)
-            NumericQuantityField(label: isRU ? "Холодопроизводительность" : "Cooling Duty", unit: "kW", text: $vm.m15CoolingDutyText)
+            NumericQuantityField(
+                label: isRU ? "Темп. кипения (t₀)" : "Evaporating Temp (t₀)",
+                unit: "°C",
+                text: $vm.evapTempText,
+                help: EngineeringHelpCatalog.evaporatingTemp,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Темп. конденсации (tc)" : "Condensing Temp (tc)",
+                unit: "°C",
+                text: $vm.condTempText,
+                help: EngineeringHelpCatalog.condensingTemp,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Холодопроизводительность" : "Cooling Duty",
+                unit: isRU ? "кВт" : "kW",
+                text: $vm.m15CoolingDutyText,
+                help: EngineeringHelpCatalog.coolingCapacity,
+                isRU: isRU
+            )
             NumericQuantityField(label: isRU ? "Т входа носителя" : "Fluid Inlet T", unit: "°C", text: $vm.m15FluidInletTempText)
             NumericQuantityField(label: isRU ? "Т выхода носителя" : "Fluid Outlet T", unit: "°C", text: $vm.m15FluidOutletTempText)
-            NumericQuantityField(label: isRU ? "Потери напора контура" : "Loop ΔP", unit: "Δbar", text: $vm.m15LoopPressureDropBarText)
+            NumericQuantityField(label: isRU ? "Потери напора контура" : "Loop ΔP", unit: isRU ? "Δбар" : "Δbar", text: $vm.m15LoopPressureDropBarText)
             if vm.mode == .detailed {
-                NumericQuantityField(label: isRU ? "Потери напора испар." : "Evaporator ΔP", unit: "Δbar", text: $vm.m15EvapPressureDropBarText)
+                NumericQuantityField(label: isRU ? "Потери напора испар." : "Evaporator ΔP", unit: isRU ? "Δбар" : "Δbar", text: $vm.m15EvapPressureDropBarText)
             }
         }
     }
@@ -583,11 +678,17 @@ public struct ModuleInputViews: View {
                 Text(isRU ? "Испаритель" : "Evaporator").tag(M04ExchangerRole.evaporator)
             }
             .pickerStyle(.segmented)
-            NumericQuantityField(label: isRU ? "Тепловая нагрузка Q" : "Heat Duty Q", unit: "kW", text: $vm.m04HeatDutyKWText)
+            NumericQuantityField(
+                label: isRU ? "Тепловая нагрузка Q" : "Heat Duty Q",
+                unit: isRU ? "кВт" : "kW",
+                text: $vm.m04HeatDutyKWText,
+                help: EngineeringHelpCatalog.coolingCapacity,
+                isRU: isRU
+            )
             NumericQuantityField(label: isRU ? "Т насыщения" : "Saturation Temp", unit: "°C", text: $vm.m04SatTempText)
             NumericQuantityField(label: isRU ? "Т входа среды" : "Secondary Inlet T", unit: "°C", text: $vm.m04FluidInletTempText)
             NumericQuantityField(label: isRU ? "Т выхода среды" : "Secondary Outlet T", unit: "°C", text: $vm.m04FluidOutletTempText)
-            NumericQuantityField(label: isRU ? "Чистый U" : "Clean U", unit: "W/m²·K", text: $vm.m04CleanUText)
+            NumericQuantityField(label: isRU ? "Чистый U" : "Clean U", unit: isRU ? "Вт/(м²·К)" : "W/m²·K", text: $vm.m04CleanUText)
             NavigationLink {
                 PsychrometricsView()
             } label: {
@@ -616,10 +717,36 @@ public struct ModuleInputViews: View {
                 )
             }
             refrigerantPicker(isRU: isRU)
-            NumericQuantityField(label: isRU ? "Массовый расход" : "Mass Flow", unit: "kg/h", text: $vm.m05MassFlowKgHText)
-            NumericQuantityField(label: isRU ? "Внутр. диаметр" : "Inner Diameter", unit: "mm", text: $vm.m05LineInnerDiaMMText)
-            NumericQuantityField(label: isRU ? "Длина линии" : "Line Length", unit: "m", text: $vm.m05LineLengthMText)
-            NumericQuantityField(label: isRU ? "Подъём (стояк)" : "Vertical Lift", unit: "m", text: $vm.m05VerticalLiftMText)
+            NumericQuantityField(
+                label: isRU ? "Массовый расход" : "Mass Flow",
+                unit: isRU ? "кг/ч" : "kg/h",
+                text: $vm.m05MassFlowKgHText,
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Внутр. диаметр" : "Inner Diameter",
+                unit: isRU ? "мм" : "mm",
+                text: $vm.m05LineInnerDiaMMText,
+                subtitle: isRU ? "Внутренний проход трубы для расчёта скорости" : "Internal bore for velocity & ΔP",
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Длина линии" : "Line Length",
+                unit: isRU ? "м" : "m",
+                text: $vm.m05LineLengthMText,
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Подъём (стояк)" : "Vertical Lift",
+                unit: isRU ? "м" : "m",
+                text: $vm.m05VerticalLiftMText,
+                subtitle: isRU ? "Контроль скорости возврата масла на подъёме" : "Checks oil-return velocity on riser",
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
             NumericQuantityField(label: isRU ? "Темп. кипения (t₀)" : "Evaporating Temp (t₀)", unit: "°C", text: $vm.evapTempText, help: EngineeringHelpCatalog.evaporatingTemp, isRU: isRU)
             NumericQuantityField(label: isRU ? "Темп. конденсации (tc)" : "Condensing Temp (tc)", unit: "°C", text: $vm.condTempText, help: EngineeringHelpCatalog.condensingTemp, isRU: isRU)
         }
@@ -691,8 +818,22 @@ public struct ModuleInputViews: View {
     private func m06Inputs(isRU: Bool) -> some View {
         Section(isRU ? "Ресивер и сосуды (ТР ТС 032)" : "Receiver & Vessels (TR TS 032)") {
             refrigerantPicker(isRU: isRU)
-            NumericQuantityField(label: isRU ? "Заправка системы" : "System Charge", unit: "kg", text: $vm.m06SystemChargeKgText)
-            NumericQuantityField(label: isRU ? "Макс. расчётная Т" : "Max Design Temp", unit: "°C", text: $vm.m06MaxDesignTempText)
+            NumericQuantityField(
+                label: isRU ? "Заправка системы" : "System Charge",
+                unit: isRU ? "кг" : "kg",
+                text: $vm.m06SystemChargeKgText,
+                subtitle: isRU ? "Полная масса хладагента для откачки в ресивер" : "Total charge held during pump-down",
+                help: EngineeringHelpCatalog.receiverPSV,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Макс. расчётная Т" : "Max Design Temp",
+                unit: "°C",
+                text: $vm.m06MaxDesignTempText,
+                subtitle: isRU ? "Задаёт расчётное давление PS и PS·V" : "Determines design pressure PS and PS·V",
+                help: EngineeringHelpCatalog.receiverPSV,
+                isRU: isRU
+            )
         }
     }
 
@@ -719,11 +860,11 @@ public struct ModuleInputViews: View {
             refrigerantPicker(isRU: isRU)
             NumericQuantityField(label: isRU ? "Темп. кипения (t₀)" : "Evaporating Temp (t₀)", unit: "°C", text: $vm.evapTempText, help: EngineeringHelpCatalog.evaporatingTemp, isRU: isRU)
             NumericQuantityField(label: isRU ? "Темп. конденсации (tc)" : "Condensing Temp (tc)", unit: "°C", text: $vm.condTempText, help: EngineeringHelpCatalog.condensingTemp, isRU: isRU)
-            NumericQuantityField(label: isRU ? "Испаритель" : "Evaporator", unit: "L", text: $vm.m08EvapVolumeLText)
-            NumericQuantityField(label: isRU ? "Конденсатор" : "Condenser", unit: "L", text: $vm.m08CondVolumeLText)
-            NumericQuantityField(label: isRU ? "Ресивер" : "Receiver", unit: "L", text: $vm.m08ReceiverVolumeLText)
-            NumericQuantityField(label: isRU ? "Жидкостная линия" : "Liquid Line", unit: "L", text: $vm.m08LiquidLineVolumeLText)
-            NumericQuantityField(label: isRU ? "Линия всасывания" : "Suction Line", unit: "L", text: $vm.m08SuctionLineVolumeLText)
+            NumericQuantityField(label: isRU ? "Испаритель" : "Evaporator", unit: isRU ? "л" : "L", text: $vm.m08EvapVolumeLText)
+            NumericQuantityField(label: isRU ? "Конденсатор" : "Condenser", unit: isRU ? "л" : "L", text: $vm.m08CondVolumeLText)
+            NumericQuantityField(label: isRU ? "Ресивер" : "Receiver", unit: isRU ? "л" : "L", text: $vm.m08ReceiverVolumeLText)
+            NumericQuantityField(label: isRU ? "Жидкостная линия" : "Liquid Line", unit: isRU ? "л" : "L", text: $vm.m08LiquidLineVolumeLText)
+            NumericQuantityField(label: isRU ? "Линия всасывания" : "Suction Line", unit: isRU ? "л" : "L", text: $vm.m08SuctionLineVolumeLText)
         }
     }
 
@@ -758,13 +899,13 @@ public struct ModuleInputViews: View {
             NumericQuantityField(label: isRU ? "Межсезонье (4360 ч)" : "Shoulder (4360 h)", unit: "°C", text: $vm.m09ShoulderTempText)
             NumericQuantityField(label: isRU ? "Лето (2200 ч)" : "Summer (2200 h)", unit: "°C", text: $vm.m09SummerTempText)
             if vm.mode == .detailed {
-                NumericQuantityField(label: isRU ? "Часы: зима" : "Winter Hours", unit: "h", text: $vm.m09WinterHoursText)
-                NumericQuantityField(label: isRU ? "Часы: межсезонье" : "Shoulder Hours", unit: "h", text: $vm.m09ShoulderHoursText)
-                NumericQuantityField(label: isRU ? "Часы: лето" : "Summer Hours", unit: "h", text: $vm.m09SummerHoursText)
+                NumericQuantityField(label: isRU ? "Часы: зима" : "Winter Hours", unit: isRU ? "ч" : "h", text: $vm.m09WinterHoursText)
+                NumericQuantityField(label: isRU ? "Часы: межсезонье" : "Shoulder Hours", unit: isRU ? "ч" : "h", text: $vm.m09ShoulderHoursText)
+                NumericQuantityField(label: isRU ? "Часы: лето" : "Summer Hours", unit: isRU ? "ч" : "h", text: $vm.m09SummerHoursText)
             }
-            NumericQuantityField(label: isRU ? "Расчётная нагрузка" : "Design Load", unit: "kW", text: $vm.m09DesignLoadKWText)
-            NumericQuantityField(label: isRU ? "Ном. эл. мощность" : "Rated Comp. Power", unit: "kW (el)", text: $vm.m09RatedCompPowerKWText)
-            NumericQuantityField(label: isRU ? "Тариф" : "Tariff", unit: "RUB/kWh", text: $vm.m09TariffRUBPerKWhText)
+            NumericQuantityField(label: isRU ? "Расчётная нагрузка" : "Design Load", unit: isRU ? "кВт" : "kW", text: $vm.m09DesignLoadKWText)
+            NumericQuantityField(label: isRU ? "Ном. эл. мощность" : "Rated Comp. Power", unit: isRU ? "кВт (эл.)" : "kW (el)", text: $vm.m09RatedCompPowerKWText)
+            NumericQuantityField(label: isRU ? "Тариф" : "Tariff", unit: isRU ? "₽/кВт·ч" : "RUB/kWh", text: $vm.m09TariffRUBPerKWhText)
         }
     }
 

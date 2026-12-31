@@ -118,15 +118,21 @@ public struct RetrofitComparisonView: View {
 
         Form {
             Section(isRU ? "Пара хладагентов и совместимость" : "Refrigerant Pair & Compatibility") {
-                Picker(isRU ? "Текущий хладагент" : "Current Refrigerant", selection: $vm.currentRefrigerant) {
-                    ForEach(Refrigerant.allCases, id: \.self) { ref in
-                        Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
+                HStack {
+                    Picker(isRU ? "Текущий хладагент" : "Current Refrigerant", selection: $vm.currentRefrigerant) {
+                        ForEach(Refrigerant.allCases, id: \.self) { ref in
+                            Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
+                        }
                     }
+                    HelpInfoButton(help: EngineeringHelpCatalog.en378Safety, isRU: isRU)
                 }
-                Picker(isRU ? "Целевой хладагент" : "Target Refrigerant", selection: $vm.targetRefrigerant) {
-                    ForEach(Refrigerant.allCases, id: \.self) { ref in
-                        Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
+                HStack {
+                    Picker(isRU ? "Целевой хладагент" : "Target Refrigerant", selection: $vm.targetRefrigerant) {
+                        ForEach(Refrigerant.allCases, id: \.self) { ref in
+                            Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
+                        }
                     }
+                    HelpInfoButton(help: EngineeringHelpCatalog.en378Safety, isRU: isRU)
                 }
                 Picker(isRU ? "Масло (текущее)" : "Baseline Oil", selection: $vm.baselineOil) {
                     ForEach(M08OilType.allCases, id: \.self) { oil in
@@ -147,10 +153,34 @@ public struct RetrofitComparisonView: View {
 
             Section(isRU ? "Режим работы цикла" : "Cycle Operating Point") {
                 TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.targetRefrigerant, isRU: isRU)
-                NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
-                NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
-                NumericQuantityField(label: "SH (dew)", unit: "ΔK", text: $vm.superheatText)
-                NumericQuantityField(label: "SC (bubble)", unit: "ΔK", text: $vm.subcoolingText)
+                NumericQuantityField(
+                    label: "T₀",
+                    unit: "°C",
+                    text: $vm.evapTempText,
+                    help: EngineeringHelpCatalog.evaporatingTemp,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: "Tc",
+                    unit: "°C",
+                    text: $vm.condTempText,
+                    help: EngineeringHelpCatalog.condensingTemp,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: "SH (dew)",
+                    unit: isRU ? "К" : "ΔK",
+                    text: $vm.superheatText,
+                    help: EngineeringHelpCatalog.superheat,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: "SC (bubble)",
+                    unit: isRU ? "К" : "ΔK",
+                    text: $vm.subcoolingText,
+                    help: EngineeringHelpCatalog.subcooling,
+                    isRU: isRU
+                )
 
                 Button {
                     vm.runComparison(env: env)

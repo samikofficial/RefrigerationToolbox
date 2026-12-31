@@ -330,7 +330,7 @@ public struct ScenarioComparisonView: View {
                             Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
                         }
                     }
-                    NumericQuantityField(label: isRU ? "ΔCAPEX (1)" : "ΔCAPEX (1)", unit: "RUB", text: $vm.alt1CapexDeltaText)
+                    NumericQuantityField(label: isRU ? "ΔCAPEX (1)" : "ΔCAPEX (1)", unit: isRU ? "₽" : "RUB", text: $vm.alt1CapexDeltaText, isRU: isRU)
                 }
 
                 Toggle(isRU ? "Альтернатива 2" : "Alternative 2", isOn: $vm.alt2Enabled)
@@ -340,21 +340,70 @@ public struct ScenarioComparisonView: View {
                             Text("\(ref.rawValue) (\(ref.ashraeSafetyClass.rawValue))").tag(ref)
                         }
                     }
-                    NumericQuantityField(label: isRU ? "ΔCAPEX (2)" : "ΔCAPEX (2)", unit: "RUB", text: $vm.alt2CapexDeltaText)
+                    NumericQuantityField(label: isRU ? "ΔCAPEX (2)" : "ΔCAPEX (2)", unit: isRU ? "₽" : "RUB", text: $vm.alt2CapexDeltaText, isRU: isRU)
                 }
             }
 
             Section(isRU ? "Режим и экономические параметры" : "Operating Point & Economics") {
                 TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.baselineRefrigerant, isRU: isRU)
-                NumericQuantityField(label: "Q₀", unit: "kW (th)", text: $vm.coolingLoadKWText)
-                NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
-                NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
-                NumericQuantityField(label: "SH (dew)", unit: "ΔK", text: $vm.superheatText)
-                NumericQuantityField(label: "SC (bubble)", unit: "ΔK", text: $vm.subcoolingText)
-                NumericQuantityField(label: "η_is", unit: "%", text: $vm.isentropicEffText)
-                NumericQuantityField(label: "η_em", unit: "%", text: $vm.electromechanicalEffText)
-                NumericQuantityField(label: isRU ? "Часы работы / год" : "Operating Hours / yr", unit: "h", text: $vm.annualHoursText)
-                NumericQuantityField(label: isRU ? "Тариф э/э" : "Electricity Tariff", unit: "RUB/kWh", text: $vm.tariffRUBPerKWhText)
+                NumericQuantityField(
+                    label: isRU ? "Холодопроизводительность (Q₀)" : "Cooling Capacity (Q₀)",
+                    unit: isRU ? "кВт" : "kW",
+                    text: $vm.coolingLoadKWText,
+                    subtitle: isRU ? "Требуемая нагрузка установки" : "Target plant cooling load",
+                    help: EngineeringHelpCatalog.coolingCapacity,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Кипение (t₀)" : "Evaporating (t₀)",
+                    unit: "°C",
+                    text: $vm.evapTempText,
+                    subtitle: isRU ? "Температура кипения в испарителе" : "Evaporator saturation temperature",
+                    help: EngineeringHelpCatalog.evaporatingTemp,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Конденсация (tc)" : "Condensing (tc)",
+                    unit: "°C",
+                    text: $vm.condTempText,
+                    subtitle: isRU ? "Температура конденсации" : "Condenser saturation temperature",
+                    help: EngineeringHelpCatalog.condensingTemp,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Перегрев (SH)" : "Superheat (SH)",
+                    unit: isRU ? "К" : "ΔK",
+                    text: $vm.superheatText,
+                    subtitle: isRU ? "От насыщенного пара (dew)" : "Referenced to dew point",
+                    help: EngineeringHelpCatalog.superheat,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Переохлаждение (SC)" : "Subcooling (SC)",
+                    unit: isRU ? "К" : "ΔK",
+                    text: $vm.subcoolingText,
+                    subtitle: isRU ? "От насыщенной жидкости (bubble)" : "Referenced to bubble point",
+                    help: EngineeringHelpCatalog.subcooling,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Изоэнтропный КПД (ηᵢ)" : "Isentropic Efficiency (ηᵢ)",
+                    unit: "%",
+                    text: $vm.isentropicEffText,
+                    subtitle: isRU ? "Эффективность сжатия" : "Compression efficiency",
+                    help: EngineeringHelpCatalog.isentropicEfficiency,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Электромех. КПД (ηₑₘ)" : "Electromech. Efficiency (ηₑₘ)",
+                    unit: "%",
+                    text: $vm.electromechanicalEffText,
+                    subtitle: isRU ? "Потери двигателя и механики" : "Motor and mechanical losses",
+                    help: EngineeringHelpCatalog.electromechanicalEfficiency,
+                    isRU: isRU
+                )
+                NumericQuantityField(label: isRU ? "Часы работы / год" : "Operating Hours / yr", unit: isRU ? "ч" : "h", text: $vm.annualHoursText, isRU: isRU)
+                NumericQuantityField(label: isRU ? "Тариф э/э" : "Electricity Tariff", unit: isRU ? "₽/кВт·ч" : "RUB/kWh", text: $vm.tariffRUBPerKWhText, isRU: isRU)
 
                 Button {
                     vm.runComparison(env: env)
@@ -468,12 +517,12 @@ public struct ScenarioComparisonView: View {
                 if res.status != .blocked, let output = res.output {
                     Section(isRU ? "База: \(output.baselineName)" : "Baseline: \(output.baselineName)") {
                         metricRow(
-                            label: "COP (base)",
+                            label: isRU ? "Базовый COP" : "COP (base)",
                             value: EngineeringFormatting.cop(output.baselineCOP, language: lang)
                         )
                         if let base = vm.baselineSnapshot {
                             metricRow(
-                                label: "P_el (base)",
+                                label: isRU ? "Базовая эл. мощность" : "P_el (base)",
                                 value: EngineeringFormatting.electricalPower(base.electricalPower, language: lang)
                             )
                         }
@@ -495,18 +544,18 @@ public struct ScenarioComparisonView: View {
                                 }
 
                                 metricRow(
-                                    label: "ΔCOP",
+                                    label: isRU ? "Изм. COP" : "ΔCOP",
                                     value: "\(signedNumber(delta.copDelta.rawRatio, decimals: 3, lang: lang)) (\(signedNumber(delta.copChangePercent.rawRatio, decimals: 1, lang: lang)) %)"
                                 )
 
                                 if let pSavings = delta.electricalPowerSavings {
                                     metricRow(
-                                        label: "ΔP_el",
+                                        label: isRU ? "Изм. эл. мощности" : "ΔP_el",
                                         value: EngineeringFormatting.electricalPower(pSavings, language: lang)
                                     )
                                 } else {
                                     metricRow(
-                                        label: "ΔP_el",
+                                        label: isRU ? "Изм. эл. мощности" : "ΔP_el",
                                         value: "\(signedNumber(delta.electricalPowerSavingsRatio.rawRatio * 100.0, decimals: 1, lang: lang)) %"
                                     )
                                 }

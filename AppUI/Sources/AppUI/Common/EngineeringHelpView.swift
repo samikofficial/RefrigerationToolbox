@@ -8,6 +8,7 @@ public struct HelpInfoButton: View {
     public let summary: String
     public let typicalRange: String?
     public let engineeringNote: String?
+    public let iconColor: Color?
 
     @Environment(AppEnvironment.self) private var env
     @State private var isPresented: Bool = false
@@ -16,19 +17,22 @@ public struct HelpInfoButton: View {
         title: String,
         summary: String,
         typicalRange: String? = nil,
-        engineeringNote: String? = nil
+        engineeringNote: String? = nil,
+        iconColor: Color? = nil
     ) {
         self.title = title
         self.summary = summary
         self.typicalRange = typicalRange
         self.engineeringNote = engineeringNote
+        self.iconColor = iconColor
     }
 
-    public init(help: ParameterHelp, isRU: Bool) {
+    public init(help: ParameterHelp, isRU: Bool, iconColor: Color? = nil) {
         self.title = help.title(isRU: isRU)
         self.summary = help.summary(isRU: isRU)
         self.typicalRange = help.typicalRange(isRU: isRU)
         self.engineeringNote = help.engineeringNote(isRU: isRU)
+        self.iconColor = iconColor
     }
 
     public var body: some View {
@@ -39,7 +43,7 @@ public struct HelpInfoButton: View {
         } label: {
             Image(systemName: "questionmark.circle")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(iconColor ?? .secondary)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isRU ? "Справка: \(title)" : "Help: \(title)")

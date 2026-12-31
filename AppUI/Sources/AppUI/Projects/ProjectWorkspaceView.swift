@@ -514,11 +514,41 @@ public struct ProjectWorkspaceView: View {
                         Text(ref.rawValue).tag(ref)
                     }
                 }
-                NumericQuantityField(label: isRU ? "Кипение t₀" : "Evap t₀", unit: "°C", text: $vm.plantEvapTempText)
-                NumericQuantityField(label: isRU ? "Конденсация tc" : "Cond tc", unit: "°C", text: $vm.plantCondTempText)
-                NumericQuantityField(label: isRU ? "Мощность Q₀" : "Capacity Q₀", unit: "kW", text: $vm.plantCapacityKWText)
-                NumericQuantityField(label: isRU ? "Перегрев SH" : "Superheat SH", unit: "ΔK", text: $vm.plantSuperheatText)
-                NumericQuantityField(label: isRU ? "Переохлаждение SC" : "Subcooling SC", unit: "ΔK", text: $vm.plantSubcoolingText)
+                NumericQuantityField(
+                    label: isRU ? "Кипение t₀" : "Evap t₀",
+                    unit: "°C",
+                    text: $vm.plantEvapTempText,
+                    help: EngineeringHelpCatalog.evaporatingTemp,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Конденсация tc" : "Cond tc",
+                    unit: "°C",
+                    text: $vm.plantCondTempText,
+                    help: EngineeringHelpCatalog.condensingTemp,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Мощность Q₀" : "Capacity Q₀",
+                    unit: isRU ? "кВт" : "kW",
+                    text: $vm.plantCapacityKWText,
+                    help: EngineeringHelpCatalog.coolingCapacity,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Перегрев SH" : "Superheat SH",
+                    unit: isRU ? "К" : "ΔK",
+                    text: $vm.plantSuperheatText,
+                    help: EngineeringHelpCatalog.superheat,
+                    isRU: isRU
+                )
+                NumericQuantityField(
+                    label: isRU ? "Переохлаждение SC" : "Subcooling SC",
+                    unit: isRU ? "К" : "ΔK",
+                    text: $vm.plantSubcoolingText,
+                    help: EngineeringHelpCatalog.subcooling,
+                    isRU: isRU
+                )
             }
 
             Button {
@@ -570,14 +600,19 @@ public struct ProjectWorkspaceView: View {
             }
 
             if let sha = vm.lastExportedArchiveSHA256, let url = vm.lastExportedArchiveURL {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("archiveSHA256: \(sha.prefix(24))...")
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
                     ShareLink(item: url) {
                         Label(isRU ? "Поделиться .rtproj" : "Share .rtproj", systemImage: "square.and.arrow.up")
                             .font(.caption.weight(.semibold))
                     }
+                    DisclosureGroup(isRU ? "Технические данные архива" : "Archive Technical Info") {
+                        Text("SHA-256: \(sha)")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 2)
             }

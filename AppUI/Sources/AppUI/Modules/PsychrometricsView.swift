@@ -100,10 +100,14 @@ public struct PsychrometricsView: View {
             Section(isRU ? "Параметры влажного воздуха" : "Moist Air Parameters") {
                 NumericQuantityField(label: isRU ? "Сухой термометр (T_db)" : "Dry-Bulb Temp (T_db)", unit: "°C", text: $vm.dryBulbTempText)
                 NumericQuantityField(label: isRU ? "Отн. влажность (RH)" : "Relative Humidity (RH)", unit: "%", text: $vm.relativeHumidityText)
-                LabeledContent(
-                    isRU ? "Атм. давление (P_атм)" : "Atmospheric Ref (P_atm)",
-                    value: EngineeringFormatting.pressureAbsolute(atm.pressure, language: lang, decimals: 5)
-                )
+                LabeledContent {
+                    Text(EngineeringFormatting.pressureAbsolute(atm.pressure, language: lang, decimals: 5))
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(isRU ? "Атм. давление (P_атм)" : "Atmospheric Ref (P_atm)")
+                        HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
+                    }
+                }
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

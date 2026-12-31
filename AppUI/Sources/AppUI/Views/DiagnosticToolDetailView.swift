@@ -159,17 +159,46 @@ public struct DiagnosticToolDetailView: View {
     @ViewBuilder
     private func shscSection(isRU: Bool, lang: ReportLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker(isRU ? "Хладагент" : "Refrigerant", selection: $refrigerant) {
-                ForEach(Refrigerant.allCases, id: \.self) { ref in
-                    Text(ref.rawValue).tag(ref)
+            HStack {
+                Picker(isRU ? "Хладагент" : "Refrigerant", selection: $refrigerant) {
+                    ForEach(Refrigerant.allCases, id: \.self) { ref in
+                        Text(ref.rawValue).tag(ref)
+                    }
                 }
+                .pickerStyle(.menu)
+                HelpInfoButton(help: EngineeringHelpCatalog.en378Safety, isRU: isRU)
             }
-            .pickerStyle(.menu)
 
-            NumericQuantityField(label: isRU ? "P всас." : "P suction", unit: "bar(a)", text: $suctionPressureBarAbsText)
-            NumericQuantityField(label: isRU ? "T всас." : "T suction", unit: "°C", text: $suctionLineTempCText)
-            NumericQuantityField(label: isRU ? "P жидк." : "P liquid", unit: "bar(a)", text: $liquidPressureBarAbsText)
-            NumericQuantityField(label: isRU ? "T жидк." : "T liquid", unit: "°C", text: $liquidLineTempCText)
+            NumericQuantityField(
+                label: isRU ? "P всас." : "P suction",
+                unit: isRU ? "бар (абс.)" : "bar(a)",
+                text: $suctionPressureBarAbsText,
+                subtitle: isRU ? "Абсолютное давление" : "Absolute pressure",
+                help: EngineeringHelpCatalog.pressureScale,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "T всас." : "T suction",
+                unit: "°C",
+                text: $suctionLineTempCText,
+                help: EngineeringHelpCatalog.superheat,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "P жидк." : "P liquid",
+                unit: isRU ? "бар (абс.)" : "bar(a)",
+                text: $liquidPressureBarAbsText,
+                subtitle: isRU ? "Абсолютное давление" : "Absolute pressure",
+                help: EngineeringHelpCatalog.pressureScale,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "T жидк." : "T liquid",
+                unit: "°C",
+                text: $liquidLineTempCText,
+                help: EngineeringHelpCatalog.subcooling,
+                isRU: isRU
+            )
 
             Button {
                 runSHSC()
@@ -217,13 +246,13 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Перегрев (SH, dew)" : "Superheat (SH, dew)",
                         value: EngineeringFormatting.formatNumber(out.superheat.value(in: .kelvinDelta), decimals: 2, language: lang),
-                        unit: "ΔK",
+                        unit: isRU ? "К" : "ΔK",
                         status: res.status
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Переохлаждение (SC, bubble)" : "Subcooling (SC, bubble)",
                         value: EngineeringFormatting.formatNumber(out.subcooling.value(in: .kelvinDelta), decimals: 2, language: lang),
-                        unit: "ΔK",
+                        unit: isRU ? "К" : "ΔK",
                         status: res.status
                     )
                     EngineeringKeyValueRow(
@@ -299,7 +328,7 @@ public struct DiagnosticToolDetailView: View {
                 EngineeringMetricCard(
                     title: isRU ? "Запас до точки росы" : "Dew-Point Margin",
                     value: EngineeringFormatting.formatNumber(out.marginAboveDewPoint.value(in: .kelvinDelta), decimals: 2, language: lang),
-                    unit: "ΔK",
+                    unit: isRU ? "К" : "ΔK",
                     status: res.status,
                     subtitle: out.isFrosting
                         ? (isRU ? "Риск обмерзания / инея" : "Frost / icing risk")
@@ -357,9 +386,9 @@ public struct DiagnosticToolDetailView: View {
             }
             .pickerStyle(.segmented)
 
-            NumericQuantityField(label: isRU ? "Мощность оттайки" : "Defrost Power", unit: "kW", text: $defrostPowerKWText)
-            NumericQuantityField(label: isRU ? "Циклов в сутки" : "Cycles / Day", unit: "1/d", text: $defrostCyclesText)
-            NumericQuantityField(label: isRU ? "Длительность цикла" : "Cycle Duration", unit: "min", text: $defrostCycleMinText)
+            NumericQuantityField(label: isRU ? "Мощность оттайки" : "Defrost Power", unit: isRU ? "кВт" : "kW", text: $defrostPowerKWText)
+            NumericQuantityField(label: isRU ? "Циклов в сутки" : "Cycles / Day", unit: isRU ? "1/сут" : "1/d", text: $defrostCyclesText)
+            NumericQuantityField(label: isRU ? "Длительность цикла" : "Cycle Duration", unit: isRU ? "мин" : "min", text: $defrostCycleMinText)
             NumericQuantityField(label: isRU ? "Потери с дренажом" : "Drain Loss", unit: "%", text: $defrostDrainLossPctText)
 
             Button {
@@ -403,12 +432,12 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Суммарное время / сутки" : "Total Daily Duration",
                         value: EngineeringFormatting.formatNumber(out.totalDailyDuration.value(in: .minute), decimals: 1, language: lang),
-                        unit: "min"
+                        unit: isRU ? "мин" : "min"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Тепло в камеру" : "Heat Added to Room",
                         value: EngineeringFormatting.formatNumber(out.dailyHeatAddedToRoom.value(in: .kilowattHour), decimals: 2, language: lang),
-                        unit: "kWh_th"
+                        unit: isRU ? "кВт·ч (тепл.)" : "kWh_th"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Средняя доп. нагрузка" : "Avg Cooling Load",
@@ -428,14 +457,14 @@ public struct DiagnosticToolDetailView: View {
     @ViewBuilder
     private func heatRecoverySection(isRU: Bool, lang: ReportLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            NumericQuantityField(label: isRU ? "Расход хладагента" : "Ref. Mass Flow", unit: "kg/s", text: $hrMassFlowKgSText)
-            NumericQuantityField(label: "h_in", unit: "kJ/kg", text: $hrInletEnthalpyKJkgText)
-            NumericQuantityField(label: "h_out", unit: "kJ/kg", text: $hrOutletEnthalpyKJkgText)
+            NumericQuantityField(label: isRU ? "Расход хладагента" : "Ref. Mass Flow", unit: isRU ? "кг/с" : "kg/s", text: $hrMassFlowKgSText)
+            NumericQuantityField(label: "h_in", unit: isRU ? "кДж/кг" : "kJ/kg", text: $hrInletEnthalpyKJkgText)
+            NumericQuantityField(label: "h_out", unit: isRU ? "кДж/кг" : "kJ/kg", text: $hrOutletEnthalpyKJkgText)
             NumericQuantityField(label: isRU ? "T входа х/а" : "Ref. Inlet T", unit: "°C", text: $hrRefInletTempCText)
             NumericQuantityField(label: isRU ? "КПД рекуперации" : "Recovery Efficiency", unit: "%", text: $hrEfficiencyPctText)
             NumericQuantityField(label: isRU ? "T воды вход" : "Water Inlet T", unit: "°C", text: $hrWaterInletTempCText)
             NumericQuantityField(label: isRU ? "T воды выход" : "Water Outlet T", unit: "°C", text: $hrWaterOutletTempCText)
-            NumericQuantityField(label: "cp (water)", unit: "kJ/(kg·K)", text: $hrWaterCpKJkgKText)
+            NumericQuantityField(label: "cp (water)", unit: isRU ? "кДж/(кг·К)" : "kJ/(kg·K)", text: $hrWaterCpKJkgKText)
 
             Button {
                 runHeatRecovery()
@@ -488,12 +517,12 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Нагрев воды (ΔT)" : "Water Temp Rise",
                         value: EngineeringFormatting.formatNumber(out.waterTempRise.value(in: .kelvinDelta), decimals: 1, language: lang),
-                        unit: "ΔK"
+                        unit: isRU ? "К" : "ΔK"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Недогрев (горячий конец)" : "Hot-End Approach",
                         value: EngineeringFormatting.formatNumber(out.hotEndApproach.value(in: .kelvinDelta), decimals: 1, language: lang),
-                        unit: "ΔK"
+                        unit: isRU ? "К" : "ΔK"
                     )
                 }
                 .engineeringCard()
@@ -508,14 +537,14 @@ public struct DiagnosticToolDetailView: View {
     @ViewBuilder
     private func tariffSection(isRU: Bool, lang: ReportLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            NumericQuantityField(label: isRU ? "Средняя эл. мощность" : "Avg Electrical Power", unit: "kW (el)", text: $tariffPowerKWText)
+            NumericQuantityField(label: isRU ? "Средняя эл. мощность" : "Avg Electrical Power", unit: isRU ? "кВт (эл.)" : "kW (el)", text: $tariffPowerKWText)
             NumericQuantityField(label: isRU ? "Коэфф. загрузки" : "Duty Cycle", unit: "%", text: $tariffDutyPctText)
             EngineeringDivider(label: isRU ? "Зона «День»" : "Day Zone")
-            NumericQuantityField(label: isRU ? "Часов в сутки" : "Hours / Day", unit: "h", text: $tariffDayHoursText)
-            NumericQuantityField(label: isRU ? "Тариф «День»" : "Day Rate", unit: "RUB/kWh", text: $tariffDayRateText)
+            NumericQuantityField(label: isRU ? "Часов в сутки" : "Hours / Day", unit: isRU ? "ч" : "h", text: $tariffDayHoursText)
+            NumericQuantityField(label: isRU ? "Тариф «День»" : "Day Rate", unit: isRU ? "руб/кВт·ч" : "RUB/kWh", text: $tariffDayRateText)
             EngineeringDivider(label: isRU ? "Зона «Ночь»" : "Night Zone")
-            NumericQuantityField(label: isRU ? "Часов в сутки" : "Hours / Day", unit: "h", text: $tariffNightHoursText)
-            NumericQuantityField(label: isRU ? "Тариф «Ночь»" : "Night Rate", unit: "RUB/kWh", text: $tariffNightRateText)
+            NumericQuantityField(label: isRU ? "Часов в сутки" : "Hours / Day", unit: isRU ? "ч" : "h", text: $tariffNightHoursText)
+            NumericQuantityField(label: isRU ? "Тариф «Ночь»" : "Night Rate", unit: isRU ? "руб/кВт·ч" : "RUB/kWh", text: $tariffNightRateText)
 
             Button {
                 runTariff()
@@ -573,7 +602,7 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Средневзв. тариф" : "Blended Rate",
                         value: EngineeringFormatting.formatNumber(out.effectiveBlendedRate.perKWh, decimals: 2, language: lang),
-                        unit: "\(out.currency.rawValue)/kWh"
+                        unit: isRU ? "\(out.currency.rawValue)/кВт·ч" : "\(out.currency.rawValue)/kWh"
                     )
                 }
                 .engineeringCard()
@@ -594,11 +623,39 @@ public struct DiagnosticToolDetailView: View {
             }
             .pickerStyle(.segmented)
 
-            NumericQuantityField(label: isRU ? "Расход хладагента" : "Ref. Mass Flow", unit: "kg/s", text: $oilMassFlowText)
-            NumericQuantityField(label: isRU ? "Плотность пара" : "Vapor Density", unit: "kg/m³", text: $oilVaporDensityText)
-            NumericQuantityField(label: isRU ? "Внутр. диаметр" : "Inner Diameter", unit: "mm", text: $oilInnerDiaMMText)
-            NumericQuantityField(label: isRU ? "Мин. скорость масла" : "Min Oil-Return v", unit: "m/s", text: $oilMinVelText)
-            NumericQuantityField(label: isRU ? "Макс. скорость (опц.)" : "Max Velocity (opt.)", unit: "m/s", text: $oilMaxVelText)
+            NumericQuantityField(
+                label: isRU ? "Расход хладагента" : "Ref. Mass Flow",
+                unit: isRU ? "кг/с" : "kg/s",
+                text: $oilMassFlowText,
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Плотность пара" : "Vapor Density",
+                unit: isRU ? "кг/м³" : "kg/m³",
+                text: $oilVaporDensityText
+            )
+            NumericQuantityField(
+                label: isRU ? "Внутр. диаметр" : "Inner Diameter",
+                unit: isRU ? "мм" : "mm",
+                text: $oilInnerDiaMMText,
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Мин. скорость масла" : "Min Oil-Return v",
+                unit: isRU ? "м/с" : "m/s",
+                text: $oilMinVelText,
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Макс. скорость (опц.)" : "Max Velocity (opt.)",
+                unit: isRU ? "м/с" : "m/s",
+                text: $oilMaxVelText,
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
 
             Button {
                 runOilReturn()
@@ -651,7 +708,7 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Площадь сечения" : "Cross-Section Area",
                         value: EngineeringFormatting.formatNumber(out.crossSectionArea.value(in: .squareMillimeter), decimals: 1, language: lang),
-                        unit: "mm²"
+                        unit: isRU ? "мм²" : "mm²"
                     )
                     if let exceeds = out.exceedsMaxVelocity {
                         EngineeringKeyValueRow(
@@ -673,18 +730,50 @@ public struct DiagnosticToolDetailView: View {
     @ViewBuilder
     private func flashGasSection(isRU: Bool, lang: ReportLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker(isRU ? "Хладагент" : "Refrigerant", selection: $fgRefrigerant) {
-                ForEach(Refrigerant.allCases, id: \.self) { ref in
-                    Text(ref.rawValue).tag(ref)
+            HStack {
+                Picker(isRU ? "Хладагент" : "Refrigerant", selection: $fgRefrigerant) {
+                    ForEach(Refrigerant.allCases, id: \.self) { ref in
+                        Text(ref.rawValue).tag(ref)
+                    }
                 }
+                .pickerStyle(.menu)
+                HelpInfoButton(help: EngineeringHelpCatalog.en378Safety, isRU: isRU)
             }
-            .pickerStyle(.menu)
 
-            NumericQuantityField(label: isRU ? "P выхода конд." : "Cond. Outlet P", unit: "bar(a)", text: $fgCondPressureBarAText)
-            NumericQuantityField(label: isRU ? "T жидкости у ТРВ" : "Liquid Temp at TXV", unit: "°C", text: $fgLiquidTempCText)
-            NumericQuantityField(label: isRU ? "Плотность жидк." : "Liquid Density", unit: "kg/m³", text: $fgLiquidDensityText)
-            NumericQuantityField(label: isRU ? "Потери на трение" : "Friction ΔP", unit: "kPa", text: $fgFrictionKPaText)
-            NumericQuantityField(label: isRU ? "Вертик. подъём" : "Vertical Rise", unit: "m", text: $fgVerticalRiseMText)
+            NumericQuantityField(
+                label: isRU ? "P выхода конд." : "Cond. Outlet P",
+                unit: isRU ? "бар (абс.)" : "bar(a)",
+                text: $fgCondPressureBarAText,
+                subtitle: isRU ? "Абсолютное давление" : "Absolute pressure",
+                help: EngineeringHelpCatalog.pressureScale,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "T жидкости у ТРВ" : "Liquid Temp at TXV",
+                unit: "°C",
+                text: $fgLiquidTempCText,
+                help: EngineeringHelpCatalog.subcooling,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Плотность жидк." : "Liquid Density",
+                unit: isRU ? "кг/м³" : "kg/m³",
+                text: $fgLiquidDensityText
+            )
+            NumericQuantityField(
+                label: isRU ? "Потери на трение" : "Friction ΔP",
+                unit: isRU ? "кПа" : "kPa",
+                text: $fgFrictionKPaText,
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
+            NumericQuantityField(
+                label: isRU ? "Вертик. подъём" : "Vertical Rise",
+                unit: isRU ? "м" : "m",
+                text: $fgVerticalRiseMText,
+                help: EngineeringHelpCatalog.pipingDeltaP,
+                isRU: isRU
+            )
 
             Button {
                 runFlashGas()
@@ -718,7 +807,7 @@ public struct DiagnosticToolDetailView: View {
                 EngineeringMetricCard(
                     title: isRU ? "Запас переохлаждения у ТРВ" : "Subcooling Margin at TXV",
                     value: EngineeringFormatting.formatNumber(out.subcoolingMarginAtValve.value(in: .kelvinDelta), decimals: 2, language: lang),
-                    unit: "ΔK",
+                    unit: isRU ? "К" : "ΔK",
                     status: res.status,
                     isRU: isRU
                 )
@@ -732,7 +821,7 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "P на входе ТРВ" : "Valve Inlet P",
                         value: EngineeringFormatting.formatNumber(out.valveInletPressure.value(in: .bar), decimals: 2, language: lang),
-                        unit: "bar(a)"
+                        unit: isRU ? "бар (абс.)" : "bar(a)"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "T пузырька у ТРВ" : "Bubble T at Valve",
@@ -742,7 +831,7 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Потери на подъём" : "Static Head ΔP",
                         value: EngineeringFormatting.formatNumber(out.staticHeadPressureDrop.value(in: .kilopascal), decimals: 2, language: lang),
-                        unit: "kPa"
+                        unit: isRU ? "кПа" : "kPa"
                     )
                 }
                 .engineeringCard()
@@ -760,8 +849,8 @@ public struct DiagnosticToolDetailView: View {
             NumericQuantityField(label: isRU ? "T наружного воздуха" : "Ambient Temp", unit: "°C", text: $insAmbTempCText)
             NumericQuantityField(label: isRU ? "Отн. влажность (RH)" : "Relative Humidity", unit: "%", text: $insRHText)
             NumericQuantityField(label: isRU ? "T холодной пов." : "Cold Surface Temp", unit: "°C", text: $insColdTempCText)
-            NumericQuantityField(label: isRU ? "Теплопроводность λ" : "Thermal Cond. λ", unit: "W/(m·K)", text: $insLambdaText)
-            NumericQuantityField(label: isRU ? "Коэфф. теплоотдачи h_out" : "External h_out", unit: "W/(m²·K)", text: $insHOutText)
+            NumericQuantityField(label: isRU ? "Теплопроводность λ" : "Thermal Cond. λ", unit: isRU ? "Вт/(м·К)" : "W/(m·K)", text: $insLambdaText)
+            NumericQuantityField(label: isRU ? "Коэфф. теплоотдачи h_out" : "External h_out", unit: isRU ? "Вт/(м²·К)" : "W/(m²·K)", text: $insHOutText)
 
             Button {
                 runInsulation()
@@ -809,12 +898,12 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Термическое сопр. R" : "Required R",
                         value: EngineeringFormatting.formatNumber(out.requiredThermalResistance.value(in: .squareMeterKelvinPerWatt), decimals: 3, language: lang),
-                        unit: "m²·K/W"
+                        unit: isRU ? "м²·К/Вт" : "m²·K/W"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Коэфф. теплопер. U" : "Overall U at L_min",
                         value: EngineeringFormatting.formatNumber(out.overallHeatTransferCoeffAtMinThickness.value(in: .wPerM2K), decimals: 3, language: lang),
-                        unit: "W/(m²·K)"
+                        unit: isRU ? "Вт/(м²·К)" : "W/(m²·K)"
                     )
                 }
                 .engineeringCard()
@@ -829,12 +918,12 @@ public struct DiagnosticToolDetailView: View {
     @ViewBuilder
     private func pullDownSection(isRU: Bool, lang: ReportLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            NumericQuantityField(label: isRU ? "Масса продукта" : "Product Mass", unit: "kg", text: $pdMassKgText)
-            NumericQuantityField(label: isRU ? "Теплоёмкость cp" : "Specific Heat cp", unit: "kJ/(kg·K)", text: $pdCpKJkgKText)
+            NumericQuantityField(label: isRU ? "Масса продукта" : "Product Mass", unit: isRU ? "кг" : "kg", text: $pdMassKgText)
+            NumericQuantityField(label: isRU ? "Теплоёмкость cp" : "Specific Heat cp", unit: isRU ? "кДж/(кг·К)" : "kJ/(kg·K)", text: $pdCpKJkgKText)
             NumericQuantityField(label: isRU ? "Нач. температура" : "Initial Temp", unit: "°C", text: $pdInitTempCText)
             NumericQuantityField(label: isRU ? "Конеч. температура" : "Target Temp", unit: "°C", text: $pdTargetTempCText)
-            NumericQuantityField(label: isRU ? "Мощность испар." : "Evap. Capacity", unit: "kW", text: $pdEvapKWText)
-            NumericQuantityField(label: isRU ? "Фон. теплоприток" : "Base Heat Load", unit: "kW", text: $pdBaseKWText)
+            NumericQuantityField(label: isRU ? "Мощность испар." : "Evap. Capacity", unit: isRU ? "кВт" : "kW", text: $pdEvapKWText)
+            NumericQuantityField(label: isRU ? "Фон. теплоприток" : "Base Heat Load", unit: isRU ? "кВт" : "kW", text: $pdBaseKWText)
 
             Button {
                 runPullDown()
@@ -882,12 +971,12 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Перепад температур" : "Temp Drop (ΔT)",
                         value: EngineeringFormatting.formatNumber(out.temperatureDrop.value(in: .kelvinDelta), decimals: 1, language: lang),
-                        unit: "ΔK"
+                        unit: isRU ? "К" : "ΔK"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Удельное тепло" : "Specific Energy",
                         value: EngineeringFormatting.formatNumber(out.specificSensibleEnergy.value(in: .kilojoulePerKg), decimals: 1, language: lang),
-                        unit: "kJ/kg"
+                        unit: isRU ? "кДж/кг" : "kJ/kg"
                     )
                 }
                 .engineeringCard()
@@ -902,11 +991,11 @@ public struct DiagnosticToolDetailView: View {
     @ViewBuilder
     private func foulingSection(isRU: Bool, lang: ReportLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            NumericQuantityField(label: isRU ? "Чистый U" : "Clean Overall U", unit: "W/(m²·K)", text: $foulCleanUText)
-            NumericQuantityField(label: isRU ? "Сопр. загрязнения Rf" : "Fouling Rf", unit: "m²·K/W", text: $foulRfText)
-            NumericQuantityField(label: isRU ? "Чистый LMTD" : "Clean LMTD", unit: "ΔK", text: $foulCleanLMTDText)
-            NumericQuantityField(label: isRU ? "Чувств. мощности" : "Power Sensitivity", unit: "%/ΔK", text: $foulSensText)
-            NumericQuantityField(label: isRU ? "Чистая мощность компр." : "Clean Comp. Power", unit: "kW", text: $foulCleanPowerKWText)
+            NumericQuantityField(label: isRU ? "Чистый U" : "Clean Overall U", unit: isRU ? "Вт/(м²·К)" : "W/(m²·K)", text: $foulCleanUText)
+            NumericQuantityField(label: isRU ? "Сопр. загрязнения Rf" : "Fouling Rf", unit: isRU ? "м²·К/Вт" : "m²·K/W", text: $foulRfText)
+            NumericQuantityField(label: isRU ? "Чистый LMTD" : "Clean LMTD", unit: isRU ? "К" : "ΔK", text: $foulCleanLMTDText)
+            NumericQuantityField(label: isRU ? "Чувств. мощности" : "Power Sensitivity", unit: isRU ? "%/К" : "%/ΔK", text: $foulSensText)
+            NumericQuantityField(label: isRU ? "Чистая мощность компр." : "Clean Comp. Power", unit: isRU ? "кВт" : "kW", text: $foulCleanPowerKWText)
 
             Button {
                 runFouling()
@@ -940,7 +1029,7 @@ public struct DiagnosticToolDetailView: View {
                 EngineeringMetricCard(
                     title: isRU ? "Рост T конденсации" : "Condensing Temp Rise",
                     value: EngineeringFormatting.formatNumber(out.condensingTempRise.value(in: .kelvinDelta), decimals: 2, language: lang),
-                    unit: "ΔK",
+                    unit: isRU ? "К" : "ΔK",
                     status: res.status,
                     isRU: isRU
                 )
@@ -949,7 +1038,7 @@ public struct DiagnosticToolDetailView: View {
                     EngineeringKeyValueRow(
                         label: isRU ? "Загрязнённый U" : "Fouled Overall U",
                         value: EngineeringFormatting.formatNumber(out.fouledOverallU.value(in: .wPerM2K), decimals: 1, language: lang),
-                        unit: "W/(m²·K)"
+                        unit: isRU ? "Вт/(м²·К)" : "W/(m²·K)"
                     )
                     EngineeringKeyValueRow(
                         label: isRU ? "Перерасход мощности" : "Power Penalty",

@@ -161,6 +161,23 @@ public struct EngineeringDiagnosticsHubView: View {
                     isRU: isRU
                 )
 
+                HStack(spacing: 12) {
+                    HStack(spacing: 4) {
+                        Text(isRU ? "Давление: бар (абс.) / бар (изб.)" : "Pressure: bar(a) / bar(g)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
+                    }
+                    HStack(spacing: 4) {
+                        Text(isRU ? "ΔP и масло" : "ΔP & oil")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        HelpInfoButton(help: EngineeringHelpCatalog.pipingDeltaP, isRU: isRU)
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 4)
+
                 EngineeringDivider(label: isRU ? "Утилиты" : "Tools")
 
                 ForEach(Self.tools) { tool in

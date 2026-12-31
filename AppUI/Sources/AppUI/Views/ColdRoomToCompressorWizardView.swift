@@ -145,7 +145,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 // Detailed Card
                 if isDetailed {
                     VStack(alignment: .leading, spacing: 14) {
-                        Label(isRU ? "Изоляция, продукт и ΔT" : "Insulation, Product & ΔT", systemImage: "slider.horizontal.3")
+                        Label(isRU ? "Изоляция, продукт и перепады температур" : "Insulation, Product & ΔT", systemImage: "slider.horizontal.3")
                             .font(.headline)
 
                         VStack(alignment: .leading, spacing: 8) {
@@ -186,9 +186,27 @@ public struct ColdRoomToCompressorWizardView: View {
                             inputRow(title: isRU ? "Т поступления продукта" : "Product In Temp", unit: "°C", text: $incomingTempText)
                         }
                         Divider()
-                        inputRow(title: isRU ? "ΔT испарителя" : "Evap ΔT", unit: "ΔK", text: $deltaTEvapText)
+                        inputRow(
+                            title: isRU ? "Разность в испарителе" : "Evap ΔT",
+                            unit: isRU ? "К" : "ΔK",
+                            text: $deltaTEvapText,
+                            helpTitle: isRU ? "Перепад температур в испарителе (ΔT)" : "Evaporator Temperature Difference (ΔT)",
+                            helpSummary: isRU
+                                ? "На сколько градусов температура кипения хладагента t₀ ниже температуры воздуха в камере. Определяет режим: t₀ = t_кам − ΔT."
+                                : "Difference between cold room air temperature and evaporating temperature (t₀ = t_room − ΔT).",
+                            helpRange: isRU ? "Охлаждение: 6–8 К • Заморозка: 7–10 К • Овощи (высокая влажность): 5–6 К" : "Chilled: 6–8 K • Freezer: 7–10 K • High RH produce: 5–6 K"
+                        )
                         Divider()
-                        inputRow(title: isRU ? "ΔT конденсатора" : "Cond ΔT", unit: "ΔK", text: $deltaTCondText)
+                        inputRow(
+                            title: isRU ? "Разность в конденсаторе" : "Cond ΔT",
+                            unit: isRU ? "К" : "ΔK",
+                            text: $deltaTCondText,
+                            helpTitle: isRU ? "Перепад температур в конденсаторе (ΔT)" : "Condenser Temperature Difference (ΔT)",
+                            helpSummary: isRU
+                                ? "На сколько градусов температура конденсации tc выше температуры наружного воздуха. Определяет режим: tc = t_окр + ΔT."
+                                : "Difference between condensing temperature and ambient air temperature (tc = t_amb + ΔT).",
+                            helpRange: isRU ? "Воздушный конденсатор: 10–15 К • Водяной: 5–10 К" : "Air-cooled: 10–15 K • Water-cooled: 5–10 K"
+                        )
                     }
                     .engineeringCard()
                 }
@@ -299,10 +317,20 @@ public struct ColdRoomToCompressorWizardView: View {
     }
 
     @ViewBuilder
-    private func inputRow(title: String, unit: String, text: Binding<String>) -> some View {
-        HStack(spacing: 12) {
+    private func inputRow(
+        title: String,
+        unit: String,
+        text: Binding<String>,
+        helpTitle: String? = nil,
+        helpSummary: String? = nil,
+        helpRange: String? = nil
+    ) -> some View {
+        HStack(spacing: 8) {
             Text(title)
                 .font(.subheadline)
+            if let helpTitle, let helpSummary {
+                HelpInfoButton(title: helpTitle, summary: helpSummary, typicalRange: helpRange)
+            }
             Spacer()
             TextField("0", text: text)
                 .keyboardType(.numbersAndPunctuation)
@@ -353,9 +381,13 @@ public struct ColdRoomToCompressorWizardView: View {
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
                     if let t0 = outcome.t0C, let tc = outcome.tcC {
-                        Text(String(format: "t₀=%.0f° / tc=%.0f° (dew)", t0, tc))
-                            .font(.caption.monospacedDigit().weight(.medium))
-                            .foregroundStyle(.white.opacity(0.9))
+                        Text(
+                            isRU
+                                ? String(format: "t₀ = %.0f °C / tc = %.0f °C (роса)", t0, tc)
+                                : String(format: "t₀=%.0f° / tc=%.0f° (dew)", t0, tc)
+                        )
+                        .font(.caption.monospacedDigit().weight(.medium))
+                        .foregroundStyle(.white.opacity(0.9))
                     }
                 }
                 Text(String(format: "%.2f %@", loadOut.requiredEquipmentCapacity.value(in: .kilowatt), isRU ? "кВт" : "kW"))
@@ -367,6 +399,7 @@ public struct ColdRoomToCompressorWizardView: View {
                     miniStat(label: isRU ? "Продукт" : "Product", value: loadOut.q2ProductCooling.value(in: .kilowatt))
                     miniStat(label: isRU ? "Инфильтр." : "Infiltr.", value: loadOut.q3Infiltration.value(in: .kilowatt))
                     miniStat(label: isRU ? "Внутр." : "Internal", value: loadOut.q4Operational.value(in: .kilowatt))
+                    HelpInfoButton(help: EngineeringHelpCatalog.coldRoomHeatLoad, isRU: isRU, iconColor: .white.opacity(0.9))
                 }
             }
             .padding(AppTheme.cardPadding)
@@ -408,15 +441,24 @@ public struct ColdRoomToCompressorWizardView: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(
+                                isRU
+                                    ? "Подходящие компрессоры (\(outcome.matches.count))"
+                                    : "Candidates Vₕ ≥ V_suc (\(outcome.matches.count))"
+                            )
+                            .font(.headline)
+                            HelpInfoButton(
+                                title: isRU ? "Геометрическая подача и расход пара" : "Displacement (Vₕ) vs Suction Flow (V_suc)",
+                                summary: isRU
+                                    ? "Vₕ (м³/ч) — объём цилиндров компрессора, описываемый поршнями за час. V_suc (м³/ч) — объём пара хладагента, который нужно откачать из испарителя для заданного холода."
+                                    : "Vₕ (m³/h) is the theoretical swept displacement of the compressor. V_suc (m³/h) is the actual refrigerant vapor volume flow required by the cycle.",
+                                typicalRange: isRU ? "Из-за потерь (ηᵥ < 1) подача Vₕ всегда должна превышать V_suc в 1,15–1,45 раза." : "Due to volumetric losses (ηᵥ < 1), Vₕ must exceed V_suc (typically 1.15–1.45×)."
+                            )
+                        }
                         Text(
                             isRU
-                                ? "Кандидаты Vₕ ≥ V_suc (\(outcome.matches.count))"
-                                : "Candidates Vₕ ≥ V_suc (\(outcome.matches.count))"
-                        )
-                        .font(.headline)
-                        Text(
-                            isRU
-                                ? "Необходимое условие Vₕ ≥ V_suc — реальное Q₀ и конверт не проверены (ηᵥ < 1)."
+                                ? "Предварительный отбор: геометрическая подача Vₕ не меньше расхода пара V_suc. Реальную мощность и конверт уточняйте по каталогу."
                                 : "Necessary condition Vₕ ≥ V_suc only — actual Q₀ & envelope not verified (ηᵥ < 1)."
                         )
                         .font(.caption)
@@ -436,7 +478,7 @@ public struct ColdRoomToCompressorWizardView: View {
                     } else if outcome.matches.isEmpty {
                         Text(
                             isRU
-                                ? "Нет одиночной совместимой модели с Vₕ ≥ V_suc."
+                                ? "Нет одиночной совместимой модели с достаточной подачей (Vₕ ≥ V_suc)."
                                 : "No single compatible model satisfies Vₕ ≥ V_suc."
                         )
                         .font(.subheadline)
@@ -445,6 +487,9 @@ public struct ColdRoomToCompressorWizardView: View {
                         .engineeringCard()
                     } else {
                         ForEach(outcome.matches) { item in
+                            let ratioLabel = isRU
+                                ? String(format: "Запас подачи %.2f×", item.ratio).replacingOccurrences(of: ".", with: ",")
+                                : String(format: "Vₕ/Vₛ %.2f×", item.ratio)
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
@@ -455,7 +500,7 @@ public struct ColdRoomToCompressorWizardView: View {
                                             .foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Text(String(format: "Vₕ/Vₛ %.2f×", item.ratio))
+                                    Text(ratioLabel)
                                         .font(.caption.monospacedDigit().weight(.semibold))
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 5)
@@ -464,13 +509,21 @@ public struct ColdRoomToCompressorWizardView: View {
                                         .clipShape(Capsule())
                                 }
                                 HStack(spacing: 14) {
-                                    Text(String(format: "Vₕ: %.1f m³/h", item.displacementM3H))
+                                    Text(
+                                        isRU
+                                            ? String(format: "Подача Vₕ: %.1f м³/ч", item.displacementM3H)
+                                            : String(format: "Vₕ: %.1f m³/h", item.displacementM3H)
+                                    )
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    if let iMax = item.record.maxOperatingCurrent {
+                                        Text(
+                                            isRU
+                                                ? String(format: "Макс. ток: %.1f А", iMax.value(in: .ampere))
+                                                : String(format: "I_max: %.1f A", iMax.value(in: .ampere))
+                                        )
                                         .font(.caption.monospacedDigit())
                                         .foregroundStyle(.secondary)
-                                    if let iMax = item.record.maxOperatingCurrent {
-                                        Text(String(format: "I_max: %.1f A", iMax.value(in: .ampere)))
-                                            .font(.caption.monospacedDigit())
-                                            .foregroundStyle(.secondary)
                                     }
                                     if let oil = item.record.oilType {
                                         Text(oil)
@@ -480,12 +533,19 @@ public struct ColdRoomToCompressorWizardView: View {
                                 }
                                 if let rating = item.bitzerGridRating {
                                     Text(
-                                        String(
-                                            format: "KP-101-2-RUS: Q₀ %.2f kW • P_el %.2f kW • COP %.2f",
-                                            rating.coolingCapacity.value(in: .kilowatt),
-                                            rating.powerInput.value(in: .kilowatt),
-                                            rating.cop.rawValue
-                                        )
+                                        isRU
+                                            ? String(
+                                                format: "KP-101-2-RUS: Холод Q₀ %.2f кВт • Эл. мощность %.2f кВт • COP %.2f",
+                                                rating.coolingCapacity.value(in: .kilowatt),
+                                                rating.powerInput.value(in: .kilowatt),
+                                                rating.cop.rawValue
+                                            )
+                                            : String(
+                                                format: "KP-101-2-RUS: Q₀ %.2f kW • P_el %.2f kW • COP %.2f",
+                                                rating.coolingCapacity.value(in: .kilowatt),
+                                                rating.powerInput.value(in: .kilowatt),
+                                                rating.cop.rawValue
+                                            )
                                     )
                                     .font(.caption.monospacedDigit().weight(.medium))
                                     .foregroundStyle(AppTheme.statusValid)
@@ -741,38 +801,42 @@ public struct ColdRoomToCompressorWizardView: View {
         let dt = max(0, roomTempC - t0C)
         if roomTempC >= 0 {
             return isRU
-                ? String(format: "Класс SC2 (охлаждение): ΔT₁ ≈ %.0f K, шаг ламелей 4–7 мм, оттайка воздухом/ТЭН.", dt)
+                ? String(format: "Класс SC2 (охлаждение): ΔT₁ ≈ %.0f К, шаг ламелей 4–7 мм, оттайка воздухом/ТЭН.", dt)
                 : String(format: "SC2 class (chiller): ΔT₁ ≈ %.0f K, fin pitch 4–7 mm, off-cycle/electric defrost.", dt)
         } else if roomTempC >= -25 {
             return isRU
-                ? String(format: "Класс SC3 (заморозка): ΔT₁ ≈ %.0f K, шаг ламелей 7–10 мм, оттайка ТЭН/гор. газ.", dt)
+                ? String(format: "Класс SC3 (заморозка): ΔT₁ ≈ %.0f К, шаг ламелей 7–10 мм, оттайка ТЭН/гор. газ.", dt)
                 : String(format: "SC3 class (freezer): ΔT₁ ≈ %.0f K, fin pitch 7–10 mm, electric/hot-gas defrost.", dt)
         } else {
             return isRU
-                ? String(format: "Класс SC4 (шоковая): ΔT₁ ≈ %.0f K, шаг ламелей 10–12 мм, оттайка гор. газом/ТЭН.", dt)
+                ? String(format: "Класс SC4 (шоковая): ΔT₁ ≈ %.0f К, шаг ламелей 10–12 мм, оттайка гор. газом/ТЭН.", dt)
                 : String(format: "SC4 class (blast): ΔT₁ ≈ %.0f K, fin pitch 10–12 mm, hot-gas/electric defrost.", dt)
         }
     }
 
     private func wizardShareText(outcome: WizardOutcome, loadOut: M02ColdRoomOutput, isRU: Bool) -> String {
-        let qReq = String(format: "%.2f kW", loadOut.requiredEquipmentCapacity.value(in: .kilowatt))
+        let pUnit = isRU ? "кВт" : "kW"
+        let lenUnit = isRU ? "м" : "m"
+        let flowUnit = isRU ? "м³/ч" : "m³/h"
+        let refTag = isRU ? "роса" : "dew"
+        let qReq = String(format: "%.2f %@", loadOut.requiredEquipmentCapacity.value(in: .kilowatt), pUnit)
         let q1 = String(format: "%.2f", loadOut.q1Transmission.value(in: .kilowatt))
         let q2 = String(format: "%.2f", loadOut.q2ProductCooling.value(in: .kilowatt))
         let q3 = String(format: "%.2f", loadOut.q3Infiltration.value(in: .kilowatt))
         let q4 = String(format: "%.2f", loadOut.q4Operational.value(in: .kilowatt))
         var lines = [
             isRU ? "Refrigeration Toolbox — Подбор камеры" : "Refrigeration Toolbox — Cold Room Sizing",
-            "\(lengthText)×\(widthText)×\(heightText) m | T_cam = \(chamberTempText) °C | T_amb = \(ambientTempText) °C | \(refrigerant.rawValue)",
-            "Q₀ = \(qReq) (Q1=\(q1), Q2=\(q2), Q3=\(q3), Q4=\(q4) kW)"
+            "\(lengthText)×\(widthText)×\(heightText) \(lenUnit) | T_cam = \(chamberTempText) °C | T_amb = \(ambientTempText) °C | \(refrigerant.rawValue)",
+            "Q₀ = \(qReq) (Q1=\(q1), Q2=\(q2), Q3=\(q3), Q4=\(q4) \(pUnit))"
         ]
         if let t0 = outcome.t0C, let tc = outcome.tcC {
-            lines.append(String(format: "t₀ = %.0f °C / tc = %.0f °C (dew)", t0, tc))
+            lines.append(String(format: "t₀ = %.0f °C / tc = %.0f °C (%@)", t0, tc, refTag))
         }
         if !outcome.matches.isEmpty {
-            lines.append(isRU ? "Кандидаты (Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
+            lines.append(isRU ? "Кандидаты (запас подачи Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
             for item in outcome.matches.prefix(5) {
                 let tag = item.envelopeVerified ? (isRU ? "границы подтверждены" : "verified bounds") : (isRU ? "конверт не верифицирован" : "envelope unverified")
-                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) m³/h (\(tag))")
+                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) \(flowUnit) (\(tag))")
             }
         }
         return lines.joined(separator: "\n")

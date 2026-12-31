@@ -98,9 +98,9 @@ public struct CompressorQuickSelectorView: View {
                     title: isRU ? "Как подобрать компрессор" : "How to select a compressor",
                     steps: isRU
                         ? [
-                            "Выберите готовый режим или введите свою холодопроизводительность Q₀.",
-                            "Проверьте температуры кипения t₀ и конденсации tc (по точке росы dew).",
-                            "Нажмите «Подобрать варианты» — приложение проверит совместимость серии и подачу Vₕ ≥ V_suc."
+                            "Выберите готовый режим или введите нужную холодопроизводительность (кВт).",
+                            "Проверьте температуры кипения и конденсации (для смесей — по точке росы).",
+                            "Нажмите «Подобрать варианты» — приложение проверит совместимость серии и запас подачи компрессора."
                         ]
                         : [
                             "Pick a regime preset or enter your target cooling capacity Q₀.",
@@ -149,57 +149,42 @@ public struct CompressorQuickSelectorView: View {
                         title: isRU ? "Мощность Q₀" : "Capacity Q₀",
                         unit: isRU ? "кВт" : "kW",
                         text: $capacityText,
-                        helpTitle: isRU ? "Холодопроизводительность Q₀" : "Cooling Capacity Q₀",
-                        helpSummary: isRU
-                            ? "Сколько теплоты система должна отводить из камеры или объекта за секунду."
-                            : "Heat removal rate required at the evaporator.",
-                        helpRange: isRU ? "Магазинная камера: 2–15 кВт; склад: 20–150 кВт" : "Cold room: 2–15 kW; warehouse: 20–150 kW"
+                        help: EngineeringHelpCatalog.coolingCapacity,
+                        isRU: isRU
                     )
                     Divider()
                     inputRow(
-                        title: isRU ? "Кипение t₀ (dew)" : "Evaporating t₀ (dew)",
+                        title: isRU ? "Кипение t₀ (роса)" : "Evaporating t₀ (dew)",
                         unit: "°C",
                         text: $evapTempText,
-                        helpTitle: isRU ? "Температура кипения t₀ (dew)" : "Evaporating temp t₀ (dew)",
-                        helpSummary: isRU
-                            ? "Температура насыщенного пара в испарителе. Для смесевых хладагентов (R448A, R449A) привязана к точке росы (dew point) по EN 12900."
-                            : "Saturated vapor temperature in the evaporator, referenced to dew point per EN 12900.",
-                        helpRange: isRU ? "Охлаждение: -12…-6 °C; заморозка: -35…-25 °C" : "MT: -12…-6 °C; LT: -35…-25 °C"
+                        help: EngineeringHelpCatalog.evaporatingTemp,
+                        isRU: isRU
                     )
                     Divider()
                     inputRow(
-                        title: isRU ? "Конденс. tc (dew)" : "Cond. tc (dew)",
+                        title: isRU ? "Конденс. tc (роса)" : "Cond. tc (dew)",
                         unit: "°C",
                         text: $condTempText,
-                        helpTitle: isRU ? "Температура конденсации tc (dew)" : "Condensing temp tc (dew)",
-                        helpSummary: isRU
-                            ? "Температура насыщенного пара в конденсаторе (обычно на 10–15 °C выше уличного воздуха)."
-                            : "Saturated vapor temperature in the condenser (typically 10–15 K above ambient air).",
-                        helpRange: isRU ? "Лето РФ: +40…+50 °C; зима/водоохл.: +30…+38 °C" : "Air-cooled: +40…+50 °C"
+                        help: EngineeringHelpCatalog.condensingTemp,
+                        isRU: isRU
                     )
 
                     if isDetailed {
                         Divider()
                         inputRow(
                             title: isRU ? "Перегрев SH" : "Superheat SH",
-                            unit: "ΔK",
+                            unit: isRU ? "К" : "ΔK",
                             text: $superheatText,
-                            helpTitle: isRU ? "Перегрев газа SH" : "Suction Superheat SH",
-                            helpSummary: isRU
-                                ? "На сколько градусов пар на всасывании теплее температуры кипения (защищает компрессор от гидроудара)."
-                                : "Degrees above dew point entering the compressor (protects against liquid floodback).",
-                            helpRange: isRU ? "Обычно 5–10 K (стандарт EN 12900: 10 K)" : "Typically 5–10 K (EN 12900: 10 K)"
+                            help: EngineeringHelpCatalog.superheat,
+                            isRU: isRU
                         )
                         Divider()
                         inputRow(
                             title: isRU ? "Переохлаждение SC" : "Subcooling SC",
-                            unit: "ΔK",
+                            unit: isRU ? "К" : "ΔK",
                             text: $subcoolingText,
-                            helpTitle: isRU ? "Переохлаждение жидкости SC" : "Liquid Subcooling SC",
-                            helpSummary: isRU
-                                ? "На сколько градусов жидкость после конденсатора холоднее точки пузырька. Увеличивает холодопроизводительность."
-                                : "Degrees below bubble point leaving the condenser. Increases net refrigeration effect.",
-                            helpRange: isRU ? "Обычно 0–5 K (стандарт EN 12900: 0 K)" : "Typically 0–5 K (EN 12900: 0 K)"
+                            help: EngineeringHelpCatalog.subcooling,
+                            isRU: isRU
                         )
                         Divider()
                         Picker(isRU ? "Тип" : "Type", selection: $typeFilter) {
@@ -220,8 +205,8 @@ public struct CompressorQuickSelectorView: View {
                             )
                             Spacer()
                             Picker("", selection: $frequencyHz) {
-                                Text("50 Hz").tag(50)
-                                Text("60 Hz").tag(60)
+                                Text(isRU ? "50 Гц" : "50 Hz").tag(50)
+                                Text(isRU ? "60 Гц" : "60 Hz").tag(60)
                             }
                             .pickerStyle(.segmented)
                             .frame(width: 150)
@@ -335,15 +320,14 @@ public struct CompressorQuickSelectorView: View {
         title: String,
         unit: String,
         text: Binding<String>,
-        helpTitle: String? = nil,
-        helpSummary: String? = nil,
-        helpRange: String? = nil
+        help: ParameterHelp? = nil,
+        isRU: Bool = true
     ) -> some View {
         HStack(spacing: 8) {
             Text(title)
                 .font(.subheadline)
-            if let helpTitle, let helpSummary {
-                HelpInfoButton(title: helpTitle, summary: helpSummary, typicalRange: helpRange)
+            if let help {
+                HelpInfoButton(help: help, isRU: isRU)
             }
             Spacer()
             TextField("0", text: text)
@@ -392,12 +376,14 @@ public struct CompressorQuickSelectorView: View {
                 kpiTile(
                     title: isRU ? "Объём пара" : "Suction Flow",
                     value: outcome.suctionFlowM3H.map { String(format: "%.1f", $0) } ?? "—",
-                    unit: "m³/h"
+                    unit: isRU ? "м³/ч" : "m³/h"
                 )
                 kpiTile(
                     title: "COP",
                     value: out.copEffective.map { String(format: "%.2f", $0.rawValue) } ?? "—",
-                    unit: ""
+                    unit: "",
+                    help: EngineeringHelpCatalog.cop,
+                    isRU: isRU
                 )
                 kpiTile(
                     title: isRU ? "Сброс тепла" : "Cond. Heat",
@@ -495,11 +481,22 @@ public struct CompressorQuickSelectorView: View {
     }
 
     @ViewBuilder
-    private func kpiTile(title: String, value: String, unit: String) -> some View {
+    private func kpiTile(
+        title: String,
+        value: String,
+        unit: String,
+        help: ParameterHelp? = nil,
+        isRU: Bool = true
+    ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let help {
+                    HelpInfoButton(help: help, isRU: isRU)
+                }
+            }
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
                     .font(.title3.monospacedDigit().bold())
@@ -525,6 +522,9 @@ public struct CompressorQuickSelectorView: View {
     @ViewBuilder
     private func compressorCard(item: MatchedCompressor, isRU: Bool) -> some View {
         let rec = item.record
+        let ratioLabel = isRU
+            ? String(format: "Запас подачи %.2f×", item.ratio).replacingOccurrences(of: ".", with: ",")
+            : String(format: "Vₕ/Vₛ %.2f×", item.ratio)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -535,7 +535,7 @@ public struct CompressorQuickSelectorView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(String(format: "Vₕ/Vₛ %.2f×", item.ratio))
+                Text(ratioLabel)
                     .font(.caption.monospacedDigit().weight(.semibold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -545,22 +545,37 @@ public struct CompressorQuickSelectorView: View {
             }
 
             HStack(spacing: 14) {
-                specPill(label: isRU ? "Подача Vₕ" : "Swept Vₕ", value: String(format: "%.1f m³/h", item.displacementM3H))
+                specPill(
+                    label: isRU ? "Подача Vₕ" : "Swept Vₕ",
+                    value: isRU ? String(format: "%.1f м³/ч", item.displacementM3H) : String(format: "%.1f m³/h", item.displacementM3H)
+                )
                 if let iMax = rec.maxOperatingCurrent {
-                    specPill(label: "I_max", value: String(format: "%.1f A", iMax.value(in: .ampere)))
+                    specPill(
+                        label: isRU ? "Макс. ток" : "I_max",
+                        value: isRU ? String(format: "%.1f А", iMax.value(in: .ampere)) : String(format: "%.1f A", iMax.value(in: .ampere))
+                    )
                 }
                 if let oil = rec.oilType {
                     specPill(label: isRU ? "Масло" : "Oil", value: oil)
                 }
                 if let wt = rec.weight {
-                    specPill(label: isRU ? "Масса" : "Mass", value: String(format: "%.0f kg", wt.value(in: .kilogram)))
+                    specPill(
+                        label: isRU ? "Масса" : "Mass",
+                        value: isRU ? String(format: "%.0f кг", wt.value(in: .kilogram)) : String(format: "%.0f kg", wt.value(in: .kilogram))
+                    )
                 }
             }
 
             if let rating = item.bitzerGridRating {
                 HStack(spacing: 14) {
-                    specPill(label: "Q₀", value: String(format: "%.2f kW", rating.coolingCapacity.value(in: .kilowatt)))
-                    specPill(label: "P_el", value: String(format: "%.2f kW", rating.powerInput.value(in: .kilowatt)))
+                    specPill(
+                        label: isRU ? "Холод Q₀" : "Q₀",
+                        value: isRU ? String(format: "%.2f кВт", rating.coolingCapacity.value(in: .kilowatt)) : String(format: "%.2f kW", rating.coolingCapacity.value(in: .kilowatt))
+                    )
+                    specPill(
+                        label: isRU ? "Эл. мощность" : "P_el",
+                        value: isRU ? String(format: "%.2f кВт", rating.powerInput.value(in: .kilowatt)) : String(format: "%.2f kW", rating.powerInput.value(in: .kilowatt))
+                    )
                     specPill(label: "COP", value: String(format: "%.2f", rating.cop.rawValue))
                 }
                 Text(
@@ -785,31 +800,42 @@ public struct CompressorQuickSelectorView: View {
     }
 
     private func shareText(outcome: SelectionOutcome, out: M01CycleOutput, isRU: Bool) -> String {
-        let qk = out.condenserHeatRejection.map { String(format: "%.1f kW", $0.value(in: .kilowatt)) } ?? "—"
+        let pUnit = isRU ? "кВт" : "kW"
+        let flowUnit = isRU ? "м³/ч" : "m³/h"
+        let freqUnit = isRU ? "Гц" : "Hz"
+        let qk = out.condenserHeatRejection.map { String(format: "%.1f %@", $0.value(in: .kilowatt), pUnit) } ?? "—"
         let cop = out.copEffective.map { String(format: "%.2f", $0.rawValue) } ?? "—"
-        let flow = outcome.suctionFlowM3H.map { String(format: "%.1f m³/h", $0) } ?? "—"
+        let flow = outcome.suctionFlowM3H.map { String(format: "%.1f %@", $0, flowUnit) } ?? "—"
         let header = isRU ? "Refrigeration Toolbox — Подбор компрессора" : "Refrigeration Toolbox — Compressor Selection"
+        let refTag = isRU ? "роса" : "dew"
         var lines = [
             header,
-            "\(refrigerant.rawValue) | Q₀ = \(capacityText) kW | t₀ = \(evapTempText) °C (dew) | tc = \(condTempText) °C (dew)",
-            "\(frequencyHz) Hz | \(parallelCount)x | V_suc = \(flow) | COP = \(cop) | Qk = \(qk)"
+            "\(refrigerant.rawValue) | Q₀ = \(capacityText) \(pUnit) | t₀ = \(evapTempText) °C (\(refTag)) | tc = \(condTempText) °C (\(refTag))",
+            "\(frequencyHz) \(freqUnit) | \(parallelCount)x | V_suc = \(flow) | COP = \(cop) | Qk = \(qk)"
         ]
         if !outcome.matches.isEmpty {
-            lines.append(isRU ? "Кандидаты (Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
+            lines.append(isRU ? "Кандидаты (запас подачи Vₕ ≥ V_suc):" : "Matched candidates (Vₕ ≥ V_suc):")
             for item in outcome.matches.prefix(5) {
                 let tag = item.envelopeVerified ? (isRU ? "границы подтверждены" : "verified bounds") : (isRU ? "конверт не верифицирован" : "envelope unverified")
                 let ratingSuffix: String
                 if let r = item.bitzerGridRating {
-                    ratingSuffix = String(
-                        format: " | Q₀ %.2f kW, P_el %.2f kW, COP %.2f",
-                        r.coolingCapacity.value(in: .kilowatt),
-                        r.powerInput.value(in: .kilowatt),
-                        r.cop.rawValue
-                    )
+                    ratingSuffix = isRU
+                        ? String(
+                            format: " | Холод Q₀ %.2f кВт, Эл. мощность %.2f кВт, COP %.2f",
+                            r.coolingCapacity.value(in: .kilowatt),
+                            r.powerInput.value(in: .kilowatt),
+                            r.cop.rawValue
+                        )
+                        : String(
+                            format: " | Q₀ %.2f kW, P_el %.2f kW, COP %.2f",
+                            r.coolingCapacity.value(in: .kilowatt),
+                            r.powerInput.value(in: .kilowatt),
+                            r.cop.rawValue
+                        )
                 } else {
                     ratingSuffix = ""
                 }
-                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) m³/h (\(tag))\(ratingSuffix)")
+                lines.append("• \(item.record.manufacturer.rawValue) \(item.record.model) — Vₕ \(String(format: "%.1f", item.displacementM3H)) \(flowUnit) (\(tag))\(ratingSuffix)")
             }
         }
         return lines.joined(separator: "\n")
