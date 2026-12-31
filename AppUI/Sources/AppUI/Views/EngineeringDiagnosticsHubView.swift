@@ -416,6 +416,7 @@ public struct EngineeringDiagnosticsHubView: View {
                         ForEach(DiagnosticCategory.allCases) { category in
                             let isSelected = (category == selectedCategory)
                             Button {
+                                AppHaptics.selection()
                                 selectedCategory = category
                             } label: {
                                 Text(category.title(isRU: isRU))

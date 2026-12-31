@@ -2,8 +2,27 @@ import CalculationCore
 import CoreUnits
 import Foundation
 import Observation
+import ReportEngine
 import SwiftUI
 import ThermoEngine
+
+/// Explicit EN 12900 / ASHRAE retrofit operating-point preset.
+/// Populates form fields only when tapped by the user (zero silent substitution).
+public struct RetrofitPreset: Identifiable, Sendable {
+    public let id: String
+    public let titleRU: String
+    public let titleEN: String
+    public let currentRefrigerant: Refrigerant
+    public let targetRefrigerant: Refrigerant
+    public let baselineOil: M08OilType
+    public let candidateOil: M08OilType
+    public let pipingMaterial: M08PipingMaterial
+    public let tempReference: TemperatureReference
+    public let evapTempText: String
+    public let condTempText: String
+    public let superheatText: String
+    public let subcoolingText: String
+}
 
 /// `@MainActor @Observable` coordinator for side-by-side refrigerant & retrofit comparison.
 /// Delegates 100% of physics and compatibility checks to `M08ChargeAndRetrofitCalculator` / `M01CycleCalculator`
@@ -28,6 +47,21 @@ public final class RetrofitComparisonViewModel {
     public var errorMessage: String?
 
     public init() {}
+
+    public func applyPreset(_ preset: RetrofitPreset) {
+        currentRefrigerant = preset.currentRefrigerant
+        targetRefrigerant = preset.targetRefrigerant
+        baselineOil = preset.baselineOil
+        candidateOil = preset.candidateOil
+        pipingMaterial = preset.pipingMaterial
+        tempReference = preset.tempReference
+        evapTempText = preset.evapTempText
+        condTempText = preset.condTempText
+        superheatText = preset.superheatText
+        subcoolingText = preset.subcoolingText
+        result = nil
+        errorMessage = nil
+    }
 
     private struct Snapshot: Sendable {
         let currentRefrigerant: Refrigerant
@@ -104,6 +138,113 @@ public final class RetrofitComparisonViewModel {
 
 /// Side-by-side refrigerant & retrofit comparison screen linked from `M08` / `M11`.
 public struct RetrofitComparisonView: View {
+    public static let quickPresets: [RetrofitPreset] = [
+        RetrofitPreset(
+            id: "r404a-r448a-mt",
+            titleRU: "R404A → R448A (СТ)",
+            titleEN: "R404A → R448A (MT)",
+            currentRefrigerant: .R404A,
+            targetRefrigerant: .R448A,
+            baselineOil: .poe,
+            candidateOil: .poe,
+            pipingMaterial: .copper,
+            tempReference: .dewPoint,
+            evapTempText: "-10.0",
+            condTempText: "40.0",
+            superheatText: "10.0",
+            subcoolingText: "2.0"
+        ),
+        RetrofitPreset(
+            id: "r404a-r449a-lt",
+            titleRU: "R404A → R449A (НТ)",
+            titleEN: "R404A → R449A (LT)",
+            currentRefrigerant: .R404A,
+            targetRefrigerant: .R449A,
+            baselineOil: .poe,
+            candidateOil: .poe,
+            pipingMaterial: .copper,
+            tempReference: .dewPoint,
+            evapTempText: "-35.0",
+            condTempText: "40.0",
+            superheatText: "10.0",
+            subcoolingText: "2.0"
+        ),
+        RetrofitPreset(
+            id: "r410a-r32-ac",
+            titleRU: "R410A → R32 (Конд.)",
+            titleEN: "R410A → R32 (AC)",
+            currentRefrigerant: .R410A,
+            targetRefrigerant: .R32,
+            baselineOil: .poe,
+            candidateOil: .poe,
+            pipingMaterial: .copper,
+            tempReference: .dewPoint,
+            evapTempText: "5.0",
+            condTempText: "45.0",
+            superheatText: "10.0",
+            subcoolingText: "2.0"
+        ),
+        RetrofitPreset(
+            id: "r404a-r290-mt",
+            titleRU: "R404A → R290 (СТ)",
+            titleEN: "R404A → R290 (MT)",
+            currentRefrigerant: .R404A,
+            targetRefrigerant: .R290,
+            baselineOil: .poe,
+            candidateOil: .poe,
+            pipingMaterial: .copper,
+            tempReference: .dewPoint,
+            evapTempText: "-10.0",
+            condTempText: "40.0",
+            superheatText: "10.0",
+            subcoolingText: "2.0"
+        ),
+    ]
+
+    public static func formatShareText(
+        result: CalculationResult<M08Output>,
+        pressureScale: PressureDisplayScale,
+        atmosphericReference: AtmosphericReference,
+        language: ReportLanguage,
+        isRU: Bool
+    ) -> String? {
+        guard result.status != .blocked, let retro = result.output?.retrofit else {
+            return nil
+        }
+        let header = isRU
+            ? "Refrigeration Toolbox — Сравнение и ретрофит"
+            : "Refrigeration Toolbox — Retrofit Comparison"
+        var lines: [String] = [
+            header,
+            "\(retro.baselineRefrigerant.rawValue) → \(retro.candidateRefrigerant.rawValue)",
+            "",
+            "• P_evap: \(EngineeringFormatting.pressure(.absolute(retro.baselineCycle.evapSaturation.pressure), preferredScale: pressureScale, atmosphericReference: atmosphericReference, language: language)) → \(EngineeringFormatting.pressure(.absolute(retro.candidateCycle.evapSaturation.pressure), preferredScale: pressureScale, atmosphericReference: atmosphericReference, language: language))",
+            "• P_cond: \(EngineeringFormatting.pressure(.absolute(retro.baselineCycle.condSaturation.pressure), preferredScale: pressureScale, atmosphericReference: atmosphericReference, language: language)) → \(EngineeringFormatting.pressure(.absolute(retro.candidateCycle.condSaturation.pressure), preferredScale: pressureScale, atmosphericReference: atmosphericReference, language: language))",
+            "• \(isRU ? "Глайд T₀" : "Evap Glide"): \(EngineeringFormatting.temperatureDelta(retro.baselineEvapGlide, language: language)) → \(EngineeringFormatting.temperatureDelta(retro.candidateEvapGlide, language: language))",
+            "• T₂ (discharge): \(EngineeringFormatting.temperature(retro.baselineCycle.actualDischargeState.temperature, language: language)) → \(EngineeringFormatting.temperature(retro.candidateCycle.actualDischargeState.temperature, language: language))",
+            "• COP_theo: \(EngineeringFormatting.cop(retro.baselineCycle.copTheoretical, language: language)) → \(EngineeringFormatting.cop(retro.candidateCycle.copTheoretical, language: language))",
+            "• \(isRU ? "Δ Объемн. Q₀" : "Δ Volumetric Q₀"): \(retro.volumetricCapacityChangeFraction.rawRatio >= 0 ? "+" : "")\(EngineeringFormatting.formatNumber(retro.volumetricCapacityChangeFraction.rawRatio * 100.0, decimals: 1, language: language)) %",
+            "• Δ COP_theo: \(retro.copChangeFraction.rawRatio >= 0 ? "+" : "")\(EngineeringFormatting.formatNumber(retro.copChangeFraction.rawRatio * 100.0, decimals: 1, language: language)) %",
+            "• \(isRU ? "Масло совместимо" : "Oil Compatible"): \(retro.oilCompatible ? (isRU ? "Норма" : "PASS") : (isRU ? "Проверить / заменить" : "CHECK / CHANGE"))",
+            "• \(isRU ? "Медь совместима" : "Copper Compatible"): \(retro.copperCompatible ? (isRU ? "Норма" : "PASS") : (isRU ? "Запрещено" : "PROHIBITED"))"
+        ]
+        if !result.warnings.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Предупреждения:" : "Warnings:")
+            for w in result.warnings {
+                lines.append("• [\(w.code)] \(w.message)")
+            }
+        }
+        if !result.trace.sources.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Источники:" : "Sources:")
+            for src in result.trace.sources {
+                lines.append("• \(src.documentCode) [\(src.sourceId)]")
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
+
     @Environment(AppEnvironment.self) private var env
     @State private var vm = RetrofitComparisonViewModel()
     @State private var showTraceSheet: Bool = false
@@ -117,6 +258,34 @@ public struct RetrofitComparisonView: View {
         let atm = env.unitPreferences.atmosphericReference
 
         Form {
+            Section(isRU ? "Типовые сценарии ретрофита (EN 12900)" : "Common Retrofit Scenarios (EN 12900)") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Self.quickPresets) { preset in
+                            Button {
+                                AppHaptics.selection()
+                                vm.applyPreset(preset)
+                            } label: {
+                                Text(isRU ? preset.titleRU : preset.titleEN)
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(AppTheme.pageBackground)
+                                    .foregroundStyle(.primary)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+            }
+
             Section(isRU ? "Пара хладагентов и совместимость" : "Refrigerant Pair & Compatibility") {
                 HStack {
                     Picker(isRU ? "Текущий хладагент" : "Current Refrigerant", selection: $vm.currentRefrigerant) {
@@ -280,12 +449,12 @@ public struct RetrofitComparisonView: View {
                             isRU ? "Масло совместимо" : "Oil Compatible",
                             value: retro.oilCompatible ? (isRU ? "Норма" : "PASS") : (isRU ? "Проверить / заменить" : "CHECK / CHANGE")
                         )
-                        .foregroundStyle(retro.oilCompatible ? .green : .orange)
+                        .foregroundStyle(retro.oilCompatible ? AppTheme.statusValid : AppTheme.statusWarning)
                         LabeledContent(
                             isRU ? "Медь совместима" : "Copper Compatible",
                             value: retro.copperCompatible ? (isRU ? "Норма" : "PASS") : (isRU ? "Запрещено" : "PROHIBITED")
                         )
-                        .foregroundStyle(retro.copperCompatible ? .green : .red)
+                        .foregroundStyle(retro.copperCompatible ? AppTheme.statusValid : AppTheme.statusBlocked)
                     }
 
                     Section(isRU ? "Источники данных" : "Source Citations") {
@@ -302,6 +471,22 @@ public struct RetrofitComparisonView: View {
         }
         .navigationTitle(isRU ? "Сравнение и ретрофит" : "Retrofit Comparison")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let res = vm.result,
+               let shareText = Self.formatShareText(
+                   result: res,
+                   pressureScale: scale,
+                   atmosphericReference: atm,
+                   language: lang,
+                   isRU: isRU
+               ) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: shareText) {
+                        Label(isRU ? "Поделиться" : "Share", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $showTraceSheet) {
             if let trace = vm.result?.trace {
                 CalculationTraceSheet(trace: trace, isRU: isRU)
@@ -325,5 +510,6 @@ public struct RetrofitComparisonView: View {
             Text(right)
                 .font(.caption.monospacedDigit().weight(.semibold))
         }
+        .accessibilityElement(children: .combine)
     }
 }

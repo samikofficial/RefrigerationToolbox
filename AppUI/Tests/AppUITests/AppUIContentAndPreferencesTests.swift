@@ -745,5 +745,44 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
             """
         )
     }
+
+    func testRetrofitComparisonPresetsAndShareTextRespectBlockedZeroNumberGuard() throws {
+        let presets = RetrofitComparisonView.quickPresets
+        XCTAssertEqual(presets.count, 4)
+        XCTAssertEqual(Set(presets.map(\.id)).count, 4)
+        for preset in presets {
+            XCTAssertNotEqual(preset.currentRefrigerant, preset.targetRefrigerant)
+        }
+
+        let blocker = CalculationWarning(severity: .blocker, code: "TEST_BLOCK", message: "Blocked")
+        let blocked = CalculationResult<M08Output>(
+            output: nil,
+            status: .blocked,
+            warnings: [],
+            blockers: [blocker],
+            trace: CalculationTrace(
+                moduleId: .m08,
+                mode: .fast,
+                blockers: [blocker]
+            )
+        )
+        XCTAssertNil(
+            RetrofitComparisonView.formatShareText(
+                result: blocked,
+                pressureScale: .absoluteBar,
+                atmosphericReference: .standardSeaLevel,
+                language: .ru,
+                isRU: true
+            )
+        )
+
+        let vm = RetrofitComparisonViewModel()
+        vm.applyPreset(presets[1])
+        XCTAssertEqual(vm.currentRefrigerant, .R404A)
+        XCTAssertEqual(vm.targetRefrigerant, .R449A)
+        XCTAssertEqual(vm.evapTempText, "-35.0")
+        XCTAssertNil(vm.result)
+        XCTAssertNil(vm.errorMessage)
+    }
 }
 #endif

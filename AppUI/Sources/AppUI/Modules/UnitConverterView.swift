@@ -193,19 +193,18 @@ public struct UnitConverterView: View {
     @ViewBuilder
     private func outputRows(isRU: Bool, atm: AtmosphericReference, lang: ReportLanguage) -> some View {
         if let raw = parseFinite(inputText) {
-            switch category {
-            case .pressure:
-                pressureOutput(raw: raw, atm: atm, lang: lang, isRU: isRU)
-            case .temperature:
-                temperatureOutput(raw: raw, lang: lang, isRU: isRU)
-            case .temperatureDelta:
-                deltaOutput(raw: raw, lang: lang, isRU: isRU)
-            case .thermalPower:
-                thermalPowerOutput(raw: raw, lang: lang, isRU: isRU)
-            case .massFlow:
-                massFlowOutput(raw: raw, lang: lang, isRU: isRU)
-            case .volumeFlow:
-                volumeFlowOutput(raw: raw, lang: lang, isRU: isRU)
+            switch convertedPayload(raw: raw, isRU: isRU, atm: atm, lang: lang) {
+            case .success(let payload):
+                ForEach(payload.rows, id: \.unit) { row in
+                    valueRow(row.unit, row.value)
+                }
+            case .failure(let error):
+                Label(
+                    EngineeringFormatting.localizedError(error, isRU: isRU),
+                    systemImage: "xmark.octagon.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(AppTheme.statusBlocked)
             }
         } else {
             Label(
@@ -217,123 +216,122 @@ public struct UnitConverterView: View {
         }
     }
 
-    @ViewBuilder
-    private func pressureOutput(raw: Double, atm: AtmosphericReference, lang: ReportLanguage, isRU: Bool) -> some View {
-        let converted: Result<AbsolutePressure, Error> = {
-            do {
+    private struct ConvertedPayload {
+        let inputSummary: String
+        let rows: [(unit: String, value: String)]
+        let referenceNote: String?
+    }
+
+    private func convertedPayload(
+        raw: Double,
+        isRU: Bool,
+        atm: AtmosphericReference,
+        lang: ReportLanguage
+    ) -> Result<ConvertedPayload, Error> {
+        let formattedInput = EngineeringFormatting.formatNumber(raw, decimals: 3, language: lang)
+        do {
+            switch category {
+            case .pressure:
+                let absP: AbsolutePressure
                 switch pressureUnit {
                 case .barAbs:
-                    return .success(try AbsolutePressure(value: raw, unit: .bar))
+                    absP = try AbsolutePressure(value: raw, unit: .bar)
                 case .kPaAbs:
-                    return .success(try AbsolutePressure(value: raw, unit: .kilopascal))
+                    absP = try AbsolutePressure(value: raw, unit: .kilopascal)
                 case .psiAbs:
-                    return .success(try AbsolutePressure(value: raw, unit: .psi))
+                    absP = try AbsolutePressure(value: raw, unit: .psi)
                 case .barGauge:
-                    return .success(try GaugePressure(value: raw, unit: .bar, reference: atm).absolute)
+                    absP = try GaugePressure(value: raw, unit: .bar, reference: atm).absolute
                 case .psiGauge:
-                    return .success(try GaugePressure(value: raw, unit: .psi, reference: atm).absolute)
+                    absP = try GaugePressure(value: raw, unit: .psi, reference: atm).absolute
                 }
-            } catch {
-                return .failure(error)
+                let gaugeP = absP.gauge(relativeTo: atm)
+                let rows: [(unit: String, value: String)] = [
+                    (isRU ? "бар (абс.)" : "bar(a)", EngineeringFormatting.formatNumber(absP.value(in: .bar), decimals: 4, language: lang)),
+                    (isRU ? "бар (изб.)" : "bar(g)", EngineeringFormatting.formatNumber(gaugeP.value(in: .bar), decimals: 4, language: lang)),
+                    (isRU ? "кПа (абс.)" : "kPa(a)", EngineeringFormatting.formatNumber(absP.value(in: .kilopascal), decimals: 2, language: lang)),
+                    (isRU ? "psi (абс.)" : "psi(a)", EngineeringFormatting.formatNumber(absP.value(in: .psi), decimals: 3, language: lang)),
+                    (isRU ? "psi (изб.)" : "psi(g)", EngineeringFormatting.formatNumber(gaugeP.value(in: .psi), decimals: 3, language: lang))
+                ]
+                let refNote = isRU
+                    ? "P_атм = \(EngineeringFormatting.pressureAbsolute(atm.pressure, language: lang, decimals: 5))"
+                    : "P_atm = \(EngineeringFormatting.pressureAbsolute(atm.pressure, language: lang, decimals: 5))"
+                return .success(ConvertedPayload(
+                    inputSummary: "\(formattedInput) \(pressureUnit.label(isRU: isRU))",
+                    rows: rows,
+                    referenceNote: refNote
+                ))
+
+            case .temperature:
+                let temp = try Temperature(value: raw, unit: temperatureUnit)
+                let rows: [(unit: String, value: String)] = [
+                    ("°C", EngineeringFormatting.formatNumber(temp.value(in: .celsius), decimals: 2, language: lang)),
+                    ("K", EngineeringFormatting.formatNumber(temp.value(in: .kelvin), decimals: 2, language: lang)),
+                    ("°F", EngineeringFormatting.formatNumber(temp.value(in: .fahrenheit), decimals: 2, language: lang))
+                ]
+                return .success(ConvertedPayload(
+                    inputSummary: "\(formattedInput) \(temperatureUnit.symbol)",
+                    rows: rows,
+                    referenceNote: nil
+                ))
+
+            case .temperatureDelta:
+                let delta = try TemperatureDelta(value: raw, unit: deltaUnit)
+                let rows: [(unit: String, value: String)] = [
+                    (isRU ? "К" : "ΔK", EngineeringFormatting.formatNumber(delta.value(in: .kelvinDelta), decimals: 3, language: lang)),
+                    (isRU ? "°C (разн.)" : "Δ°C", EngineeringFormatting.formatNumber(delta.value(in: .celsiusDelta), decimals: 3, language: lang)),
+                    (isRU ? "°F (разн.)" : "Δ°F", EngineeringFormatting.formatNumber(delta.value(in: .fahrenheitDelta), decimals: 3, language: lang))
+                ]
+                return .success(ConvertedPayload(
+                    inputSummary: "\(formattedInput) \(deltaUnit.symbol)",
+                    rows: rows,
+                    referenceNote: nil
+                ))
+
+            case .thermalPower:
+                let power = try ThermalPower(value: raw, unit: thermalPowerUnit)
+                let rows: [(unit: String, value: String)] = [
+                    (isRU ? "Вт" : "W", EngineeringFormatting.formatNumber(power.value(in: .watt), decimals: 1, language: lang)),
+                    (isRU ? "кВт" : "kW", EngineeringFormatting.formatNumber(power.value(in: .kilowatt), decimals: 4, language: lang)),
+                    (isRU ? "МВт" : "MW", EngineeringFormatting.formatNumber(power.value(in: .megawatt), decimals: 6, language: lang)),
+                    (isRU ? "ккал/ч" : "kcal/h", EngineeringFormatting.formatNumber(power.value(in: .kcalPerHour), decimals: 1, language: lang)),
+                    ("TR", EngineeringFormatting.formatNumber(power.value(in: .tonOfRefrigeration), decimals: 4, language: lang))
+                ]
+                return .success(ConvertedPayload(
+                    inputSummary: "\(formattedInput) \(thermalPowerUnit.symbol)",
+                    rows: rows,
+                    referenceNote: nil
+                ))
+
+            case .massFlow:
+                let flow = try MassFlow(value: raw, unit: massFlowUnit)
+                let rows: [(unit: String, value: String)] = [
+                    (isRU ? "кг/с" : "kg/s", EngineeringFormatting.formatNumber(flow.value(in: .kgPerSecond), decimals: 5, language: lang)),
+                    (isRU ? "кг/ч" : "kg/h", EngineeringFormatting.formatNumber(flow.value(in: .kgPerHour), decimals: 2, language: lang)),
+                    ("lb/h", EngineeringFormatting.formatNumber(flow.value(in: .lbPerHour), decimals: 2, language: lang))
+                ]
+                return .success(ConvertedPayload(
+                    inputSummary: "\(formattedInput) \(massFlowUnit.symbol)",
+                    rows: rows,
+                    referenceNote: nil
+                ))
+
+            case .volumeFlow:
+                let flow = try VolumeFlow(value: raw, unit: volumeFlowUnit)
+                let rows: [(unit: String, value: String)] = [
+                    (isRU ? "м³/с" : "m³/s", EngineeringFormatting.formatNumber(flow.value(in: .cubicMetersPerSecond), decimals: 6, language: lang)),
+                    (isRU ? "м³/ч" : "m³/h", EngineeringFormatting.formatNumber(flow.value(in: .cubicMetersPerHour), decimals: 3, language: lang)),
+                    (isRU ? "л/мин" : "L/min", EngineeringFormatting.formatNumber(flow.value(in: .litersPerMinute), decimals: 2, language: lang)),
+                    ("ft³/min", EngineeringFormatting.formatNumber(flow.value(in: .cfm), decimals: 3, language: lang))
+                ]
+                return .success(ConvertedPayload(
+                    inputSummary: "\(formattedInput) \(volumeFlowUnit.symbol)",
+                    rows: rows,
+                    referenceNote: nil
+                ))
             }
-        }()
-
-        switch converted {
-        case .success(let absP):
-            let gaugeP = absP.gauge(relativeTo: atm)
-            valueRow(isRU ? "бар (абс.)" : "bar(a)", EngineeringFormatting.formatNumber(absP.value(in: .bar), decimals: 4, language: lang))
-            valueRow(isRU ? "бар (изб.)" : "bar(g)", EngineeringFormatting.formatNumber(gaugeP.value(in: .bar), decimals: 4, language: lang))
-            valueRow(isRU ? "кПа (абс.)" : "kPa(a)", EngineeringFormatting.formatNumber(absP.value(in: .kilopascal), decimals: 2, language: lang))
-            valueRow(isRU ? "psi (абс.)" : "psi(a)", EngineeringFormatting.formatNumber(absP.value(in: .psi), decimals: 3, language: lang))
-            valueRow(isRU ? "psi (изб.)" : "psi(g)", EngineeringFormatting.formatNumber(gaugeP.value(in: .psi), decimals: 3, language: lang))
-        case .failure(let error):
-            Label(
-                EngineeringFormatting.localizedError(error, isRU: isRU),
-                systemImage: "xmark.octagon.fill"
-            )
-            .font(.caption)
-            .foregroundStyle(AppTheme.statusBlocked)
-        }
-    }
-
-    @ViewBuilder
-    private func temperatureOutput(raw: Double, lang: ReportLanguage, isRU: Bool) -> some View {
-        let converted = Result { try Temperature(value: raw, unit: temperatureUnit) }
-        switch converted {
-        case .success(let temp):
-            valueRow("°C", EngineeringFormatting.formatNumber(temp.value(in: .celsius), decimals: 2, language: lang))
-            valueRow("K", EngineeringFormatting.formatNumber(temp.value(in: .kelvin), decimals: 2, language: lang))
-            valueRow("°F", EngineeringFormatting.formatNumber(temp.value(in: .fahrenheit), decimals: 2, language: lang))
-        case .failure(let error):
-            Label(
-                EngineeringFormatting.localizedError(error, isRU: isRU),
-                systemImage: "xmark.octagon.fill"
-            )
-            .font(.caption)
-            .foregroundStyle(AppTheme.statusBlocked)
-        }
-    }
-
-    @ViewBuilder
-    private func deltaOutput(raw: Double, lang: ReportLanguage, isRU: Bool) -> some View {
-        let converted = Result { try TemperatureDelta(value: raw, unit: deltaUnit) }
-        switch converted {
-        case .success(let delta):
-            valueRow(isRU ? "К" : "ΔK", EngineeringFormatting.formatNumber(delta.value(in: .kelvinDelta), decimals: 3, language: lang))
-            valueRow(isRU ? "°C (разн.)" : "Δ°C", EngineeringFormatting.formatNumber(delta.value(in: .celsiusDelta), decimals: 3, language: lang))
-            valueRow(isRU ? "°F (разн.)" : "Δ°F", EngineeringFormatting.formatNumber(delta.value(in: .fahrenheitDelta), decimals: 3, language: lang))
-        case .failure(let error):
-            Label(EngineeringFormatting.localizedError(error, isRU: isRU), systemImage: "xmark.octagon.fill")
-                .font(.caption)
-                .foregroundStyle(AppTheme.statusBlocked)
-        }
-    }
-
-    @ViewBuilder
-    private func thermalPowerOutput(raw: Double, lang: ReportLanguage, isRU: Bool) -> some View {
-        let converted = Result { try ThermalPower(value: raw, unit: thermalPowerUnit) }
-        switch converted {
-        case .success(let power):
-            valueRow(isRU ? "Вт" : "W", EngineeringFormatting.formatNumber(power.value(in: .watt), decimals: 1, language: lang))
-            valueRow(isRU ? "кВт" : "kW", EngineeringFormatting.formatNumber(power.value(in: .kilowatt), decimals: 4, language: lang))
-            valueRow(isRU ? "МВт" : "MW", EngineeringFormatting.formatNumber(power.value(in: .megawatt), decimals: 6, language: lang))
-            valueRow(isRU ? "ккал/ч" : "kcal/h", EngineeringFormatting.formatNumber(power.value(in: .kcalPerHour), decimals: 1, language: lang))
-            valueRow("TR", EngineeringFormatting.formatNumber(power.value(in: .tonOfRefrigeration), decimals: 4, language: lang))
-        case .failure(let error):
-            Label(EngineeringFormatting.localizedError(error, isRU: isRU), systemImage: "xmark.octagon.fill")
-                .font(.caption)
-                .foregroundStyle(AppTheme.statusBlocked)
-        }
-    }
-
-    @ViewBuilder
-    private func massFlowOutput(raw: Double, lang: ReportLanguage, isRU: Bool) -> some View {
-        let converted = Result { try MassFlow(value: raw, unit: massFlowUnit) }
-        switch converted {
-        case .success(let flow):
-            valueRow(isRU ? "кг/с" : "kg/s", EngineeringFormatting.formatNumber(flow.value(in: .kgPerSecond), decimals: 5, language: lang))
-            valueRow(isRU ? "кг/ч" : "kg/h", EngineeringFormatting.formatNumber(flow.value(in: .kgPerHour), decimals: 2, language: lang))
-            valueRow("lb/h", EngineeringFormatting.formatNumber(flow.value(in: .lbPerHour), decimals: 2, language: lang))
-        case .failure(let error):
-            Label(EngineeringFormatting.localizedError(error, isRU: isRU), systemImage: "xmark.octagon.fill")
-                .font(.caption)
-                .foregroundStyle(AppTheme.statusBlocked)
-        }
-    }
-
-    @ViewBuilder
-    private func volumeFlowOutput(raw: Double, lang: ReportLanguage, isRU: Bool) -> some View {
-        let converted = Result { try VolumeFlow(value: raw, unit: volumeFlowUnit) }
-        switch converted {
-        case .success(let flow):
-            valueRow(isRU ? "м³/с" : "m³/s", EngineeringFormatting.formatNumber(flow.value(in: .cubicMetersPerSecond), decimals: 6, language: lang))
-            valueRow(isRU ? "м³/ч" : "m³/h", EngineeringFormatting.formatNumber(flow.value(in: .cubicMetersPerHour), decimals: 3, language: lang))
-            valueRow(isRU ? "л/мин" : "L/min", EngineeringFormatting.formatNumber(flow.value(in: .litersPerMinute), decimals: 2, language: lang))
-            valueRow("ft³/min", EngineeringFormatting.formatNumber(flow.value(in: .cfm), decimals: 3, language: lang))
-        case .failure(let error):
-            Label(EngineeringFormatting.localizedError(error, isRU: isRU), systemImage: "xmark.octagon.fill")
-                .font(.caption)
-                .foregroundStyle(AppTheme.statusBlocked)
+        } catch {
+            return .failure(error)
         }
     }
 
@@ -371,126 +369,17 @@ public struct UnitConverterView: View {
     }
 
     private func currentShareText(isRU: Bool, atm: AtmosphericReference, lang: ReportLanguage) -> String? {
-        guard let raw = parseFinite(inputText) else { return nil }
-        let formattedInput = EngineeringFormatting.formatNumber(raw, decimals: 3, language: lang)
-        let title = category.label(isRU: isRU)
-
-        switch category {
-        case .pressure:
-            let absP: AbsolutePressure
-            do {
-                switch pressureUnit {
-                case .barAbs:
-                    absP = try AbsolutePressure(value: raw, unit: .bar)
-                case .kPaAbs:
-                    absP = try AbsolutePressure(value: raw, unit: .kilopascal)
-                case .psiAbs:
-                    absP = try AbsolutePressure(value: raw, unit: .psi)
-                case .barGauge:
-                    absP = try GaugePressure(value: raw, unit: .bar, reference: atm).absolute
-                case .psiGauge:
-                    absP = try GaugePressure(value: raw, unit: .psi, reference: atm).absolute
-                }
-            } catch {
-                return nil
-            }
-            let gaugeP = absP.gauge(relativeTo: atm)
-            let rows: [(unit: String, value: String)] = [
-                (isRU ? "бар (абс.)" : "bar(a)", EngineeringFormatting.formatNumber(absP.value(in: .bar), decimals: 4, language: lang)),
-                (isRU ? "бар (изб.)" : "bar(g)", EngineeringFormatting.formatNumber(gaugeP.value(in: .bar), decimals: 4, language: lang)),
-                (isRU ? "кПа (абс.)" : "kPa(a)", EngineeringFormatting.formatNumber(absP.value(in: .kilopascal), decimals: 2, language: lang)),
-                (isRU ? "psi (абс.)" : "psi(a)", EngineeringFormatting.formatNumber(absP.value(in: .psi), decimals: 3, language: lang)),
-                (isRU ? "psi (изб.)" : "psi(g)", EngineeringFormatting.formatNumber(gaugeP.value(in: .psi), decimals: 3, language: lang))
-            ]
-            let refNote = isRU
-                ? "P_атм = \(EngineeringFormatting.pressureAbsolute(atm.pressure, language: lang, decimals: 5))"
-                : "P_atm = \(EngineeringFormatting.pressureAbsolute(atm.pressure, language: lang, decimals: 5))"
-            return Self.formatShareText(
-                categoryTitle: title,
-                inputSummary: "\(formattedInput) \(pressureUnit.label(isRU: isRU))",
-                rows: rows,
-                referenceNote: refNote,
-                isRU: isRU
-            )
-
-        case .temperature:
-            guard let temp = try? Temperature(value: raw, unit: temperatureUnit) else { return nil }
-            let rows: [(unit: String, value: String)] = [
-                ("°C", EngineeringFormatting.formatNumber(temp.value(in: .celsius), decimals: 2, language: lang)),
-                ("K", EngineeringFormatting.formatNumber(temp.value(in: .kelvin), decimals: 2, language: lang)),
-                ("°F", EngineeringFormatting.formatNumber(temp.value(in: .fahrenheit), decimals: 2, language: lang))
-            ]
-            return Self.formatShareText(
-                categoryTitle: title,
-                inputSummary: "\(formattedInput) \(temperatureUnit.symbol)",
-                rows: rows,
-                referenceNote: nil,
-                isRU: isRU
-            )
-
-        case .temperatureDelta:
-            guard let delta = try? TemperatureDelta(value: raw, unit: deltaUnit) else { return nil }
-            let rows: [(unit: String, value: String)] = [
-                (isRU ? "К" : "ΔK", EngineeringFormatting.formatNumber(delta.value(in: .kelvinDelta), decimals: 3, language: lang)),
-                (isRU ? "°C (разн.)" : "Δ°C", EngineeringFormatting.formatNumber(delta.value(in: .celsiusDelta), decimals: 3, language: lang)),
-                (isRU ? "°F (разн.)" : "Δ°F", EngineeringFormatting.formatNumber(delta.value(in: .fahrenheitDelta), decimals: 3, language: lang))
-            ]
-            return Self.formatShareText(
-                categoryTitle: title,
-                inputSummary: "\(formattedInput) \(deltaUnit.symbol)",
-                rows: rows,
-                referenceNote: nil,
-                isRU: isRU
-            )
-
-        case .thermalPower:
-            guard let power = try? ThermalPower(value: raw, unit: thermalPowerUnit) else { return nil }
-            let rows: [(unit: String, value: String)] = [
-                (isRU ? "Вт" : "W", EngineeringFormatting.formatNumber(power.value(in: .watt), decimals: 1, language: lang)),
-                (isRU ? "кВт" : "kW", EngineeringFormatting.formatNumber(power.value(in: .kilowatt), decimals: 4, language: lang)),
-                (isRU ? "МВт" : "MW", EngineeringFormatting.formatNumber(power.value(in: .megawatt), decimals: 6, language: lang)),
-                (isRU ? "ккал/ч" : "kcal/h", EngineeringFormatting.formatNumber(power.value(in: .kcalPerHour), decimals: 1, language: lang)),
-                ("TR", EngineeringFormatting.formatNumber(power.value(in: .tonOfRefrigeration), decimals: 4, language: lang))
-            ]
-            return Self.formatShareText(
-                categoryTitle: title,
-                inputSummary: "\(formattedInput) \(thermalPowerUnit.symbol)",
-                rows: rows,
-                referenceNote: nil,
-                isRU: isRU
-            )
-
-        case .massFlow:
-            guard let flow = try? MassFlow(value: raw, unit: massFlowUnit) else { return nil }
-            let rows: [(unit: String, value: String)] = [
-                (isRU ? "кг/с" : "kg/s", EngineeringFormatting.formatNumber(flow.value(in: .kgPerSecond), decimals: 5, language: lang)),
-                (isRU ? "кг/ч" : "kg/h", EngineeringFormatting.formatNumber(flow.value(in: .kgPerHour), decimals: 2, language: lang)),
-                ("lb/h", EngineeringFormatting.formatNumber(flow.value(in: .lbPerHour), decimals: 2, language: lang))
-            ]
-            return Self.formatShareText(
-                categoryTitle: title,
-                inputSummary: "\(formattedInput) \(massFlowUnit.symbol)",
-                rows: rows,
-                referenceNote: nil,
-                isRU: isRU
-            )
-
-        case .volumeFlow:
-            guard let flow = try? VolumeFlow(value: raw, unit: volumeFlowUnit) else { return nil }
-            let rows: [(unit: String, value: String)] = [
-                (isRU ? "м³/с" : "m³/s", EngineeringFormatting.formatNumber(flow.value(in: .cubicMetersPerSecond), decimals: 6, language: lang)),
-                (isRU ? "м³/ч" : "m³/h", EngineeringFormatting.formatNumber(flow.value(in: .cubicMetersPerHour), decimals: 3, language: lang)),
-                (isRU ? "л/мин" : "L/min", EngineeringFormatting.formatNumber(flow.value(in: .litersPerMinute), decimals: 2, language: lang)),
-                ("ft³/min", EngineeringFormatting.formatNumber(flow.value(in: .cfm), decimals: 3, language: lang))
-            ]
-            return Self.formatShareText(
-                categoryTitle: title,
-                inputSummary: "\(formattedInput) \(volumeFlowUnit.symbol)",
-                rows: rows,
-                referenceNote: nil,
-                isRU: isRU
-            )
+        guard let raw = parseFinite(inputText),
+              case .success(let payload) = convertedPayload(raw: raw, isRU: isRU, atm: atm, lang: lang) else {
+            return nil
         }
+        return Self.formatShareText(
+            categoryTitle: category.label(isRU: isRU),
+            inputSummary: payload.inputSummary,
+            rows: payload.rows,
+            referenceNote: payload.referenceNote,
+            isRU: isRU
+        )
     }
 
     private func parseFinite(_ text: String) -> Double? {
