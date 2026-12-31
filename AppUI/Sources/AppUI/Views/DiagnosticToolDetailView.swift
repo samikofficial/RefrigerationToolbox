@@ -2719,10 +2719,10 @@ public struct DiagnosticToolDetailView: View {
             }
 
             Button {
-                let nextIndex = divRooms.count + 1
+                let nextName = Self.nextDefaultRoomName(existing: divRooms, isRU: isRU)
                 divRooms.append(
                     DiversityRoomRow(
-                        name: isRU ? "Камера \(nextIndex)" : "Room \(nextIndex)",
+                        name: nextName,
                         peakLoadKWText: "10.0"
                     )
                 )
@@ -2812,17 +2812,22 @@ public struct DiagnosticToolDetailView: View {
         }
     }
 
+    public static func nextDefaultRoomName(existing: [DiversityRoomRow], isRU: Bool) -> String {
+        let used = Set(existing.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        var n = 1
+        while used.contains("камера \(n)") || used.contains("room \(n)") {
+            n += 1
+        }
+        return isRU ? "Камера \(n)" : "Room \(n)"
+    }
+
     public static func buildDiversityEntries(from rows: [DiversityRoomRow], isRU: Bool) throws -> [RoomCoolingLoadEntry] {
         try rows.enumerated().map { idx, row in
             let fallbackName = isRU ? "Камера \(idx + 1)" : "Room \(idx + 1)"
             let trimmed = row.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let resolvedName = trimmed.isEmpty ? fallbackName : trimmed
             let label = isRU ? "\(resolvedName) — нагрузка (кВт)" : "\(resolvedName) load (kW)"
-            let normalized = row.peakLoadKWText.trimmingCharacters(in: .whitespacesAndNewlines)
-                .replacingOccurrences(of: ",", with: ".")
-            guard let kw = Double(normalized), kw.isFinite else {
-                throw UnitError.nonFiniteValue(quantity: label)
-            }
+            let kw = try Self.parseFiniteStatic(row.peakLoadKWText, label: label)
             return RoomCoolingLoadEntry(
                 roomId: "r\(idx + 1)",
                 roomName: resolvedName,
@@ -2982,6 +2987,10 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func parseFinite(_ text: String, label: String) throws -> Double {
+        try Self.parseFiniteStatic(text, label: label)
+    }
+
+    private static func parseFiniteStatic(_ text: String, label: String) throws -> Double {
         let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: ",", with: ".")
         guard let value = Double(normalized), value.isFinite else {

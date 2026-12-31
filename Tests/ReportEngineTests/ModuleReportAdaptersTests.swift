@@ -309,4 +309,48 @@ final class ModuleReportAdaptersTests: XCTestCase {
         XCTAssertEqual(blockedSec.status, .blocked)
         XCTAssertTrue(blockedSec.typedResults.isEmpty)
     }
+
+    func testAdaptM01QuickSelectorSectionBuildsFinalReportAndExportsHTML() throws {
+        let thermo = try loadRealCoolProp()
+        let m01Res = M01CycleCalculator.calculate(
+            input: M01CycleInput(
+                mode: .fast,
+                refrigerant: .R448A,
+                evaporationSpec: .temperature(try .celsius(-10.0), reference: .dewPoint),
+                condensationSpec: .temperature(try .celsius(45.0), reference: .dewPoint),
+                usefulSuperheat: try TemperatureDelta.kelvinDelta(7.0),
+                subcooling: try TemperatureDelta.kelvinDelta(3.0),
+                targetCoolingCapacity: try ThermalPower.kW(10.0)
+            ),
+            thermo: thermo
+        )
+        let sec = try ReportSectionAdapter.adaptM01(
+            m01Res,
+            sectionId: "sec-quick-selector-m01",
+            title: "Compressor Screening — M01 Cycle"
+        )
+        XCTAssertEqual(sec.sectionId, "sec-quick-selector-m01")
+        let bundle = ReportSourceBundle(
+            projectId: nil,
+            projectName: sec.title,
+            generatedAtISO: "2026-12-31T00:00:00Z",
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            catalog: ReportCatalogIdentity(
+                catalogVersion: "v1.0-test",
+                catalogSHA256: String(repeating: "a", count: 64),
+                channel: "dev"
+            ),
+            requestedKind: .final,
+            language: .en,
+            sections: [sec]
+        )
+        let doc = try ReportDocumentBuilder.build(from: bundle)
+        XCTAssertEqual(doc.reportKind, .final)
+        let html = try XCTUnwrap(String(data: HTMLReportExporter.export(doc), encoding: .utf8))
+        XCTAssertTrue(html.contains("Compressor Screening"))
+        let jsonData = try CanonicalJSONReportExporter.export(doc, pretty: true)
+        XCTAssertFalse(jsonData.isEmpty)
+        _ = try JSONSerialization.jsonObject(with: jsonData)
+    }
 }

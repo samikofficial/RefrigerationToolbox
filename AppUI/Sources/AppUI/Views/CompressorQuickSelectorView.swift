@@ -1,6 +1,7 @@
 import CalculationCore
 import CoreUnits
 import EquipmentDatabase
+import ReportEngine
 import SwiftUI
 import ThermoEngine
 
@@ -83,6 +84,8 @@ public struct CompressorQuickSelectorView: View {
     @State private var parallelCount: Int = 1
 
     @State private var outcome: SelectionOutcome?
+    @State private var exportedSection: ReportSourceSection?
+    @State private var showReportExportSheet: Bool = false
     private let autoEvaluate: Bool
 
     public init(autoEvaluate: Bool = false) {
@@ -320,6 +323,23 @@ public struct CompressorQuickSelectorView: View {
                 )
             }
         }
+        .sheet(isPresented: $showReportExportSheet) {
+            if let sec = exportedSection {
+                DiagnosticReportExportSheet(section: sec)
+            }
+        }
+    }
+
+    private func buildM01ReportSection(
+        from cycleResult: CalculationResult<M01CycleOutput>,
+        isRU: Bool
+    ) -> ReportSourceSection? {
+        try? ReportSectionAdapter.adaptM01(
+            cycleResult,
+            sectionId: "sec-quick-selector-m01",
+            title: isRU ? "Подбор компрессора — цикл M01" : "Compressor Screening — M01 Cycle",
+            atmosphericReference: env.unitPreferences.atmosphericReference
+        )
     }
 
     @ViewBuilder
@@ -463,6 +483,25 @@ public struct CompressorQuickSelectorView: View {
                         compressorCard(item: item, isRU: isRU)
                     }
                 }
+            }
+
+            if let cycleResult = outcome.cycleResult {
+                Button {
+                    if let sec = buildM01ReportSection(from: cycleResult, isRU: isRU) {
+                        exportedSection = sec
+                        showReportExportSheet = true
+                    }
+                } label: {
+                    Label(
+                        isRU ? "Экспорт отчёта (PDF / HTML / JSON)" : "Export Report (PDF / HTML / JSON)",
+                        systemImage: "doc.richtext"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.accent)
             }
 
             // Share Calculation Summary

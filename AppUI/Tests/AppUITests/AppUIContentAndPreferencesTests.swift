@@ -281,5 +281,22 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
             )
         )
     }
+
+    func testNextDefaultRoomNameAvoidsDuplicatesAfterDeletion() {
+        let withGap = [
+            DiversityRoomRow(name: "Камера 1", peakLoadKWText: "10.0"),
+            DiversityRoomRow(name: "Камера 3", peakLoadKWText: "12.0")
+        ]
+        XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: withGap, isRU: true), "Камера 2")
+        XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: withGap, isRU: false), "Room 2")
+
+        let contiguous = [
+            DiversityRoomRow(name: "Камера 1", peakLoadKWText: "10.0"),
+            DiversityRoomRow(name: "Камера 2", peakLoadKWText: "12.0"),
+            DiversityRoomRow(name: "Камера 3", peakLoadKWText: "9.0")
+        ]
+        XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: contiguous, isRU: true), "Камера 4")
+        XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: contiguous, isRU: false), "Room 4")
+    }
 }
 #endif
