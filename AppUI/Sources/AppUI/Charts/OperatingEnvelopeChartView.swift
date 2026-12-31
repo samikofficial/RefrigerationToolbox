@@ -38,7 +38,7 @@ public struct OperatingEnvelopeChartView: View {
         for zone in zones {
             guard let first = zone.vertices.first else { continue }
             let closed = zone.vertices + [first]
-            let zoneColor = color(for: zone.kind)
+            let zoneColor = color(for: zone.zoneKind)
             for (idx, v) in closed.enumerated() {
                 result.append(
                     PlotVertex(
