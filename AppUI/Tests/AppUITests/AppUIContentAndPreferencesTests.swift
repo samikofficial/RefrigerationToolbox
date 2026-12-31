@@ -298,5 +298,74 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: contiguous, isRU: true), "Камера 4")
         XCTAssertEqual(DiagnosticToolDetailView.nextDefaultRoomName(existing: contiguous, isRU: false), "Room 4")
     }
+
+    func testMultiSectionDiagnosticReportBundleBuilderPreservesAllSectionsAndBlockedDowngrade() throws {
+        let catalog = ReportCatalogIdentity(
+            catalogVersion: "v1.0-test",
+            catalogSHA256: String(repeating: "a", count: 64),
+            channel: "dev"
+        )
+        let m02Sec = ReportSourceSection(
+            sectionId: "sec-wizard-m02",
+            moduleId: .m02,
+            title: "Cold Room — Heat Load M02",
+            runId: "r-m02",
+            runResultDigest: String(repeating: "b", count: 64),
+            status: .valid,
+            trace: CalculationTrace(moduleId: .m02, mode: .fast)
+        )
+        let m01Sec = ReportSourceSection(
+            sectionId: "sec-wizard-m01",
+            moduleId: .m01,
+            title: "Cold Room — Cycle M01",
+            runId: "r-m01",
+            runResultDigest: String(repeating: "c", count: 64),
+            status: .valid,
+            trace: CalculationTrace(moduleId: .m01, mode: .fast)
+        )
+        let validDoc = try ReportDocumentBuilder.build(
+            from: DiagnosticToolDetailView.buildDiagnosticReportBundle(
+                sections: [m02Sec, m01Sec],
+                reportTitle: "Cold Room Dossier",
+                requestedKind: .final,
+                language: .en,
+                appVersion: "1.0.0",
+                coreVersion: "1.0.0",
+                catalog: catalog,
+                generatedAtISO: "2026-12-31T00:00:00Z"
+            )
+        )
+        XCTAssertEqual(validDoc.reportKind, .final)
+        XCTAssertNil(validDoc.header.draftWatermark)
+        XCTAssertEqual(validDoc.sections.count, 2)
+
+        let blockedM01 = ReportSourceSection(
+            sectionId: "sec-wizard-m01",
+            moduleId: .m01,
+            title: "Cold Room — Cycle M01",
+            runId: "r-m01-bad",
+            runResultDigest: String(repeating: "d", count: 64),
+            status: .blocked,
+            trace: CalculationTrace(
+                moduleId: .m01,
+                mode: .fast,
+                blockers: [CalculationWarning(severity: .blocker, code: "BLOCKED", message: "Bad input")]
+            )
+        )
+        let mixedDoc = try ReportDocumentBuilder.build(
+            from: DiagnosticToolDetailView.buildDiagnosticReportBundle(
+                sections: [m02Sec, blockedM01],
+                reportTitle: "Cold Room Dossier",
+                requestedKind: .final,
+                language: .ru,
+                appVersion: "1.0.0",
+                coreVersion: "1.0.0",
+                catalog: catalog,
+                generatedAtISO: "2026-12-31T00:00:00Z"
+            )
+        )
+        XCTAssertEqual(mixedDoc.reportKind, .draft)
+        XCTAssertNotNil(mixedDoc.header.draftWatermark)
+    }
 }
 #endif

@@ -2891,7 +2891,8 @@ public struct DiagnosticToolDetailView: View {
     }
 
     public static func buildDiagnosticReportBundle(
-        section: ReportSourceSection,
+        sections: [ReportSourceSection],
+        reportTitle: String,
         requestedKind: ReportDocumentKind,
         language: ReportLanguage,
         appVersion: String,
@@ -2901,14 +2902,35 @@ public struct DiagnosticToolDetailView: View {
     ) -> ReportSourceBundle {
         ReportSourceBundle(
             projectId: nil,
-            projectName: section.title,
+            projectName: reportTitle,
             generatedAtISO: generatedAtISO,
             appVersion: appVersion,
             coreVersion: coreVersion,
             catalog: catalog,
             requestedKind: requestedKind,
             language: language,
-            sections: [section]
+            sections: sections
+        )
+    }
+
+    public static func buildDiagnosticReportBundle(
+        section: ReportSourceSection,
+        requestedKind: ReportDocumentKind,
+        language: ReportLanguage,
+        appVersion: String,
+        coreVersion: String,
+        catalog: ReportCatalogIdentity?,
+        generatedAtISO: String
+    ) -> ReportSourceBundle {
+        buildDiagnosticReportBundle(
+            sections: [section],
+            reportTitle: section.title,
+            requestedKind: requestedKind,
+            language: language,
+            appVersion: appVersion,
+            coreVersion: coreVersion,
+            catalog: catalog,
+            generatedAtISO: generatedAtISO
         )
     }
 
@@ -3017,19 +3039,31 @@ public struct DiversityRoomRow: Identifiable, Hashable, Sendable {
 /// Mirrors `ReportExportSheet` and enforces `RV-05` / `RV-07` `.draft` watermarking
 /// for blocked results or non-Pro accounts.
 public struct DiagnosticReportExportSheet: View {
-    public let section: ReportSourceSection
+    public let sections: [ReportSourceSection]
+    public let reportTitle: String
+    public let fileIdentifier: String
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     @State private var requestedKind: ReportDocumentKind = .draft
     @State private var showPaywall: Bool = false
 
     public init(section: ReportSourceSection) {
-        self.section = section
+        self.init(
+            sections: [section],
+            reportTitle: section.title,
+            fileIdentifier: section.sectionId
+        )
+    }
+
+    public init(sections: [ReportSourceSection], reportTitle: String, fileIdentifier: String) {
+        self.sections = sections
+        self.reportTitle = reportTitle
+        self.fileIdentifier = fileIdentifier
     }
 
     public var body: some View {
         let isRU = env.unitPreferences.isRU
-        let isBlocked = (section.status == .blocked)
+        let isBlocked = sections.isEmpty || sections.contains(where: { $0.status == .blocked })
         let canFinal = !isBlocked && FeatureGate.canExportBrandedFinalPDF(tier: env.activeTier)
         let catalog = ReportCatalogIdentity(
             catalogVersion: env.activeCatalogPointer.catalogVersion,
@@ -3037,7 +3071,8 @@ public struct DiagnosticReportExportSheet: View {
             channel: env.activeCatalogPointer.channel
         )
         let bundle = DiagnosticToolDetailView.buildDiagnosticReportBundle(
-            section: section,
+            sections: sections,
+            reportTitle: reportTitle,
             requestedKind: canFinal ? requestedKind : .draft,
             language: env.unitPreferences.language,
             appVersion: env.appVersion,
@@ -3084,8 +3119,8 @@ public struct DiagnosticReportExportSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .padding(.horizontal)
 
-                    let safeId = Self.sanitizedFilenameComponent(section.sectionId)
-                    let baseName = "Diagnostic_\(safeId)_\(doc.reportKind.rawValue)"
+                    let safeId = Self.sanitizedFilenameComponent(fileIdentifier)
+                    let baseName = "Report_\(safeId)_\(doc.reportKind.rawValue)"
 
                     HStack(spacing: 12) {
                         if let pdfURL = writeTempFile(data: pdfData, filename: "\(baseName).pdf") {
@@ -3116,7 +3151,7 @@ public struct DiagnosticReportExportSheet: View {
                     EngineeringBannerView(
                         status: .blocked,
                         title: isRU ? "Не удалось сформировать отчёт" : "Failed to Build Report",
-                        message: section.title,
+                        message: reportTitle,
                         isRU: isRU
                     )
                     .padding(.horizontal)

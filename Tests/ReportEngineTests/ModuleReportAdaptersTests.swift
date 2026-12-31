@@ -353,4 +353,107 @@ final class ModuleReportAdaptersTests: XCTestCase {
         XCTAssertFalse(jsonData.isEmpty)
         _ = try JSONSerialization.jsonObject(with: jsonData)
     }
+
+    func testWizardMultiSectionM02AndM01ReportBundleExportsHTMLAndDowngradesWhenBlocked() throws {
+        let thermo = try loadRealCoolProp()
+        let meatSpec = ProductThermalSpec(
+            name: "Meat (chilled)",
+            specificHeatAboveFreezing: try SpecificHeatCapacity(value: 3.18, unit: .kilojoulePerKgK),
+            sourceId: "ashrae_handbook_2022"
+        )
+        let m02Res = M02ColdRoomLoadCalculator.calculate(
+            input: M02ColdRoomInput(
+                mode: .fast,
+                length: try Length(value: 6.0, unit: .meter),
+                width: try Length(value: 5.0, unit: .meter),
+                height: try Length(value: 3.6, unit: .meter),
+                chamberAirTemp: try .celsius(5.0),
+                chamberRelativeHumidity: try Percentage(percent: 80),
+                ambientTemp: try .celsius(32.0),
+                ambientRelativeHumidity: try Percentage(percent: 55),
+                floorAmbientTemp: try .celsius(10.0),
+                insulatedFloor: true,
+                insulationThickness: try Length(value: 100, unit: .millimeter),
+                productDailyTurnover: try Mass(value: 4000, unit: .kilogram),
+                storedProductMass: try Mass(value: 20_000, unit: .kilogram),
+                productIncomingTemp: try .celsius(10.0),
+                productTargetTemp: try .celsius(5.0),
+                productSpec: meatSpec,
+                lightingPower: try .watt(240),
+                evaporatorFanPower: try .watt(210),
+                peopleCount: 2,
+                compressorRuntimeHoursPerDay: try TimeDuration(value: 17.3, unit: .hour)
+            )
+        )
+        let m01Res = M01CycleCalculator.calculate(
+            input: M01CycleInput(
+                mode: .fast,
+                refrigerant: .R448A,
+                evaporationSpec: .temperature(try .celsius(-10.0), reference: .dewPoint),
+                condensationSpec: .temperature(try .celsius(45.0), reference: .dewPoint),
+                usefulSuperheat: try TemperatureDelta.kelvinDelta(7.0),
+                subcooling: try TemperatureDelta.kelvinDelta(3.0),
+                targetCoolingCapacity: try ThermalPower.kW(10.0)
+            ),
+            thermo: thermo
+        )
+        let secM02 = try ReportSectionAdapter.adaptM02(m02Res, sectionId: "sec-wizard-m02", title: "Cold Room — Heat Load M02")
+        let secM01 = try ReportSectionAdapter.adaptM01(m01Res, sectionId: "sec-wizard-m01", title: "Cold Room — Cycle M01")
+
+        let catalog = ReportCatalogIdentity(
+            catalogVersion: "v1.0-test",
+            catalogSHA256: String(repeating: "a", count: 64),
+            channel: "dev"
+        )
+        let validDoc = try ReportDocumentBuilder.build(
+            from: ReportSourceBundle(
+                projectId: nil,
+                projectName: "Cold Room Sizing Dossier (M02 + M01)",
+                generatedAtISO: "2026-12-31T00:00:00Z",
+                appVersion: "1.0.0",
+                coreVersion: "1.0.0",
+                catalog: catalog,
+                requestedKind: .final,
+                language: .en,
+                sections: [secM02, secM01]
+            )
+        )
+        XCTAssertEqual(validDoc.reportKind, .final)
+        XCTAssertNil(validDoc.header.draftWatermark)
+        XCTAssertEqual(validDoc.sections.count, 2)
+        let html = try XCTUnwrap(String(data: HTMLReportExporter.export(validDoc), encoding: .utf8))
+        XCTAssertTrue(html.contains("Cold Room — Heat Load M02"))
+        XCTAssertTrue(html.contains("Cold Room — Cycle M01"))
+        let jsonData = try CanonicalJSONReportExporter.export(validDoc, pretty: true)
+        _ = try JSONSerialization.jsonObject(with: jsonData)
+
+        let blockedM01 = ReportSourceSection(
+            sectionId: "sec-wizard-m01",
+            moduleId: .m01,
+            title: "Cold Room — Cycle M01",
+            runId: "r-blocked",
+            runResultDigest: String(repeating: "f", count: 64),
+            status: .blocked,
+            trace: CalculationTrace(
+                moduleId: .m01,
+                mode: .fast,
+                blockers: [CalculationWarning(severity: .blocker, code: "CYCLE_BLOCKED", message: "Invalid evaporating pressure")]
+            )
+        )
+        let mixedDoc = try ReportDocumentBuilder.build(
+            from: ReportSourceBundle(
+                projectId: nil,
+                projectName: "Cold Room Sizing Dossier (M02 + M01)",
+                generatedAtISO: "2026-12-31T00:00:00Z",
+                appVersion: "1.0.0",
+                coreVersion: "1.0.0",
+                catalog: catalog,
+                requestedKind: .final,
+                language: .en,
+                sections: [secM02, blockedM01]
+            )
+        )
+        XCTAssertEqual(mixedDoc.reportKind, .draft)
+        XCTAssertNotNil(mixedDoc.header.draftWatermark)
+    }
 }

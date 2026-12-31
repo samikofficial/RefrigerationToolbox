@@ -1,6 +1,7 @@
 import CalculationCore
 import CoreUnits
 import EquipmentDatabase
+import ReportEngine
 import SwiftUI
 import ThermoEngine
 
@@ -45,6 +46,8 @@ public struct ColdRoomToCompressorWizardView: View {
     @State private var deltaTCondText: String = "12"
 
     @State private var outcome: WizardOutcome?
+    @State private var exportedSections: [ReportSourceSection] = []
+    @State private var showReportExportSheet: Bool = false
     private let autoEvaluate: Bool
 
     public init(autoEvaluate: Bool = false) {
@@ -307,6 +310,37 @@ public struct ColdRoomToCompressorWizardView: View {
                 )
             }
         }
+        .sheet(isPresented: $showReportExportSheet) {
+            if !exportedSections.isEmpty {
+                DiagnosticReportExportSheet(
+                    sections: exportedSections,
+                    reportTitle: isRU ? "Расчёт холодильной камеры (M02 + M01)" : "Cold Room Sizing Dossier (M02 + M01)",
+                    fileIdentifier: "cold-room-wizard"
+                )
+            }
+        }
+    }
+
+    private func buildWizardReportSections(outcome: WizardOutcome, isRU: Bool) -> [ReportSourceSection] {
+        var result: [ReportSourceSection] = []
+        if let loadRes = outcome.loadResult,
+           let m02 = try? ReportSectionAdapter.adaptM02(
+               loadRes,
+               sectionId: "sec-wizard-m02",
+               title: isRU ? "Холодильная камера — теплопритоки M02" : "Cold Room — Heat Load M02"
+           ) {
+            result.append(m02)
+        }
+        if let cycleRes = outcome.cycleResult,
+           let m01 = try? ReportSectionAdapter.adaptM01(
+               cycleRes,
+               sectionId: "sec-wizard-m01",
+               title: isRU ? "Холодильная камера — цикл M01" : "Cold Room — Cycle M01",
+               atmosphericReference: env.unitPreferences.atmosphericReference
+           ) {
+            result.append(m01)
+        }
+        return result
     }
 
     @ViewBuilder
@@ -686,6 +720,24 @@ public struct ColdRoomToCompressorWizardView: View {
                         }
                         .engineeringCard()
                     }
+
+                    Button {
+                        let sections = buildWizardReportSections(outcome: outcome, isRU: isRU)
+                        if !sections.isEmpty {
+                            exportedSections = sections
+                            showReportExportSheet = true
+                        }
+                    } label: {
+                        Label(
+                            isRU ? "Экспорт отчёта (PDF / HTML / JSON)" : "Export Report (PDF / HTML / JSON)",
+                            systemImage: "doc.richtext"
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
 
                     // Share Cold Room Summary
                     ShareLink(
