@@ -15,7 +15,8 @@ final class VisualSnapshotTests: XCTestCase {
         _ view: V,
         name: String,
         env: AppEnvironment,
-        wrapInNavigationStack: Bool = false
+        wrapInNavigationStack: Bool = false,
+        colorScheme: UIUserInterfaceStyle = .light
     ) throws {
         let rootContent: AnyView
         if wrapInNavigationStack {
@@ -24,13 +25,18 @@ final class VisualSnapshotTests: XCTestCase {
                     view
                 }
                 .environment(env)
+                .environment(\.colorScheme, colorScheme == .dark ? .dark : .light)
             )
         } else {
-            rootContent = AnyView(view.environment(env))
+            rootContent = AnyView(
+                view
+                    .environment(env)
+                    .environment(\.colorScheme, colorScheme == .dark ? .dark : .light)
+            )
         }
 
         let host = UIHostingController(rootView: rootContent)
-        host.overrideUserInterfaceStyle = .light
+        host.overrideUserInterfaceStyle = colorScheme
         host.view.frame = CGRect(origin: .zero, size: viewportSize)
         host.view.backgroundColor = .systemGroupedBackground
 
@@ -82,6 +88,11 @@ final class VisualSnapshotTests: XCTestCase {
         try capture(ProjectWorkspaceView(), name: "10_project_workspace.png", env: env)
         try capture(EngineeringGlossaryView(), name: "11_glossary.png", env: env, wrapInNavigationStack: true)
         try capture(UnitConverterView(), name: "12_unit_converter.png", env: env, wrapInNavigationStack: true)
+
+        // Dark Mode visual verification (contrast, surfaces, badges)
+        try capture(TenModulesDashboardView(), name: "13_dark_dashboard.png", env: env, colorScheme: .dark)
+        try capture(CompressorQuickSelectorView(autoEvaluate: true), name: "14_dark_compressor_selector.png", env: env, wrapInNavigationStack: true, colorScheme: .dark)
+        try capture(EngineeringDiagnosticsHubView(), name: "15_dark_diagnostics_hub.png", env: env, wrapInNavigationStack: true, colorScheme: .dark)
     }
 }
 #endif
