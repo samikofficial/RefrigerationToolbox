@@ -302,6 +302,7 @@ public struct M13Output: Sendable, Hashable, Codable {
     public let peakInrushCurrent: ElectricCurrent
     public let cableResult: M13CableResult?
     public let pressureSetpoints: M13PressureSwitchSetpoints?
+    public let switchgearSelection: M13SwitchgearSelection?
 
     public init(
         loadEvaluations: [M13LoadElectricalResult],
@@ -309,7 +310,8 @@ public struct M13Output: Sendable, Hashable, Codable {
         totalElectricalPower: ElectricalPower,
         peakInrushCurrent: ElectricCurrent,
         cableResult: M13CableResult? = nil,
-        pressureSetpoints: M13PressureSwitchSetpoints? = nil
+        pressureSetpoints: M13PressureSwitchSetpoints? = nil,
+        switchgearSelection: M13SwitchgearSelection? = nil
     ) {
         self.loadEvaluations = loadEvaluations
         self.totalRunningCurrent = totalRunningCurrent
@@ -317,6 +319,7 @@ public struct M13Output: Sendable, Hashable, Codable {
         self.peakInrushCurrent = peakInrushCurrent
         self.cableResult = cableResult
         self.pressureSetpoints = pressureSetpoints
+        self.switchgearSelection = switchgearSelection
     }
 }
 
@@ -778,6 +781,32 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
             }
         }
 
+        // Siemens & ABB switchgear selection for primary load
+        let switchgearSelection = M13ElectricalApparatusSelector.select(
+            load: input.loads[0],
+            result: loadResults[0],
+            phaseCount: input.supply.phaseCount
+        )
+        trace.addSource(M13ElectricalApparatusCatalog.siemensMSPCitation)
+        trace.addSource(M13ElectricalApparatusCatalog.siemensContactorCitation)
+        trace.addSource(M13ElectricalApparatusCatalog.siemensRCBOCitation)
+        trace.addSource(M13ElectricalApparatusCatalog.abbMSPCitation)
+        trace.addSource(M13ElectricalApparatusCatalog.abbContactorCitation)
+        trace.addSource(M13ElectricalApparatusCatalog.abbRCBOCitation)
+        trace.addStep(
+            id: "M13-SWITCHGEAR-SELECTION",
+            description: "Siemens & ABB MSP, AC-3 contactor, and RCBO selection for primary load '\(input.loads[0].id)'",
+            equation: "MSP: I_min <= I_run <= I_max; Contactor: I_e(AC-3) >= I_cont_req; RCBO: Type A prohibited on VFD",
+            result: String(
+                format: "Siemens=%@/%@, ABB=%@/%@",
+                switchgearSelection.siemens.motorStarterProtector?.orderNumber ?? "n/a",
+                switchgearSelection.siemens.contactor?.orderNumber ?? "n/a",
+                switchgearSelection.abb.motorStarterProtector?.orderNumber ?? "n/a",
+                switchgearSelection.abb.contactor?.orderNumber ?? "n/a"
+            ),
+            sourceRef: "Siemens SIRIUS IC 10 / SENTRON LV 10; ABB MS / AF / DS"
+        )
+
         trace.addStep(
             id: "M13-ELECTRICAL-SUMMARY",
             description: "Total electrical load, inrush, and cable/automation evaluation",
@@ -793,7 +822,8 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                 totalElectricalPower: try ElectricalPower(value: totalPowerW, unit: .watt),
                 peakInrushCurrent: try ElectricCurrent.amperes(peakInrushA),
                 cableResult: cableResult,
-                pressureSetpoints: pressureSetpoints
+                pressureSetpoints: pressureSetpoints,
+                switchgearSelection: switchgearSelection
             )
             return trace.build(output: output)
         } catch {

@@ -213,4 +213,15 @@ public enum EngineeringHelpCatalog {
         engineeringNoteRU: "Для R717 (аммиак) категорически запрещены медь и латунь — только сталь и алюминий. Для A2L/A3 действуют строгие лимиты заправки по объёму помещения.",
         engineeringNoteEN: "Copper and brass are strictly prohibited with R717 (ammonia). A2L/A3 refrigerants carry strict charge limits per room volume."
     )
+
+    public static let switchgearSiemensABB = ParameterHelp(
+        titleRU: "Автоматы, контакторы и дифавтоматы (Siemens / ABB)",
+        titleEN: "MSPs, Contactors & RCBOs (Siemens / ABB)",
+        summaryRU: "Подбор коммутационной аппаратуры щита выполняется по расчётному рабочему току (MRA/FLA), пусковому току (LRA) и способу пуска. Автомат защиты двигателя (MSP / ГВЗД) совмещает тепловую уставку под ток мотора и электромагнитную отсечку от КЗ — в отличие от обычного автомата, его уставка точно настраивается под I_ном.",
+        summaryEN: "Switchgear is selected from running current (MRA/FLA), locked-rotor current (LRA), and starting method. A Motor Starter Protector (MSP) combines an adjustable thermal overload dial with an instantaneous magnetic short-circuit release.",
+        typicalRangeRU: "Siemens: 3RV20 (напр. 3RV2041-4JA10, 45–63 А — замена 3RV1041-4JA10), 3RT20 (AC-3), 5SU1 (1P+N, 30 мА, тип A, C) • ABB: MS132/MS165, AF09–AF96, DS201/DS203NC.",
+        typicalRangeEN: "Siemens: 3RV20 (e.g. 3RV2041-4JA10, 45–63 A — successor to 3RV1041-4JA10), 3RT20 (AC-3), 5SU1 (1P+N, 30 mA, Type A, C) • ABB: MS132/MS165, AF09–AF96, DS201/DS203NC.",
+        engineeringNoteRU: "Для пуска PW нужны 2 контактора ≥ 60 % MRA; для Y-Δ — 3 контактора (I/√3). Дифавтоматы типа A (30 мА) ставят на ТЭНы оттайки, обогрев картера/слива и свет во влажных зонах. Для линий с частотным преобразователем (VFD) тип A ЗАПРЕЩЁН — требуется УЗО типа B (из-за сглаженного постоянного тока утечки).",
+        engineeringNoteEN: "PW starting requires 2 contactors ≥ 60% MRA; Y-Δ requires 3 contactors (I/√3). Type A 30 mA RCBOs protect defrost/drain/frame heaters and wet-zone lighting. On VFD/inverter circuits, Type A is prohibited — use Type B RCD (smooth DC fault currents)."
+    )
 }

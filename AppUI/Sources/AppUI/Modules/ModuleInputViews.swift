@@ -455,7 +455,7 @@ public struct ModuleInputViews: View {
     // MARK: - M13 Electrical
     @ViewBuilder
     private func m13Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Сеть, двигатель и кабель ПУЭ-7" : "Grid, Motor & PUE-7 Cable") {
+        Section {
             if let pue7 = env.pue7CablesDataset {
                 Text(
                     isRU
@@ -532,6 +532,12 @@ public struct ModuleInputViews: View {
                 NumericQuantityField(label: "cos φ", unit: "", text: $vm.m13PowerFactorText)
                 NumericQuantityField(label: isRU ? "Макс. падение ΔU" : "Max Voltage Drop", unit: "%", text: $vm.m13MaxVoltageDropPctText)
                 NumericQuantityField(label: isRU ? "T среды для кабеля" : "Cable Ambient T", unit: "°C", text: $vm.m13CableAmbientTempText)
+            }
+        } header: {
+            HStack {
+                Text(isRU ? "Сеть, двигатель, кабель ПУЭ-7 и Siemens/ABB" : "Grid, Motor, PUE-7 Cable & Siemens/ABB")
+                Spacer()
+                HelpInfoButton(help: EngineeringHelpCatalog.switchgearSiemensABB, isRU: isRU)
             }
         }
     }

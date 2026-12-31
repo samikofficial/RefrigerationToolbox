@@ -556,6 +556,18 @@ public struct ModuleWorkspaceView: View {
                         LabeledContent(isRU ? "Сечение кабеля" : "Cable Cross-Section", value: String(format: isRU ? "%.1f мм² (ΔU=%.2f%%)" : "%.1f mm² (ΔU=%.2f%%)", cable.selectedCrossSection.value(in: .squareMillimeter), cable.voltageDropPercent.percent)).monospacedDigit()
                     }
                 }
+                if let sw = out.switchgearSelection {
+                    Section {
+                        switchgearBrandCard(rec: sw.siemens, isRU: isRU)
+                        switchgearBrandCard(rec: sw.abb, isRU: isRU)
+                    } header: {
+                        HStack {
+                            Text(isRU ? "Подбор аппаратуры: Siemens & ABB" : "Switchgear Selection: Siemens & ABB")
+                            Spacer()
+                            HelpInfoButton(help: EngineeringHelpCatalog.switchgearSiemensABB, isRU: isRU)
+                        }
+                    }
+                }
             }
 
         case .m14(let res):
@@ -581,6 +593,130 @@ public struct ModuleWorkspaceView: View {
         default:
             EmptyView()
         }
+    }
+
+    @ViewBuilder
+    private func switchgearBrandCard(rec: M13BrandSwitchgearRecommendation, isRU: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(rec.brand == .siemens ? "Siemens SIRIUS / SENTRON" : "ABB MS / AF / DS")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(rec.brand.rawValue)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(rec.brand == .siemens ? Color.teal.opacity(0.16) : Color.red.opacity(0.14))
+                    .foregroundStyle(rec.brand == .siemens ? .teal : .red)
+                    .clipShape(Capsule())
+            }
+
+            // Motor Starter Protector (MSP)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isRU ? "Автомат защиты двигателя (MSP)" : "Motor Starter Protector (MSP)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                if let msp = rec.motorStarterProtector {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(msp.orderNumber)
+                            .font(.subheadline.monospaced().weight(.bold))
+                        Text(msp.frameSize)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        if let legacy = msp.legacyOrderNumber {
+                            Text(isRU ? "замена \(legacy)" : "replaces \(legacy)")
+                                .font(.caption2.weight(.medium))
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Color.secondary.opacity(0.14))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    let rangeStr = String(
+                        format: isRU ? "%.2f–%.2f А" : "%.2f–%.2f A",
+                        msp.overloadMin.value(in: .ampere),
+                        msp.overloadMax.value(in: .ampere)
+                    )
+                    let settingStr = rec.mspRecommendedSetting.map {
+                        String(format: isRU ? " • уставка %.1f А" : " • dial %.1f A", $0.value(in: .ampere))
+                    } ?? ""
+                    let magStr = msp.magneticTripCurrent.map {
+                        String(format: isRU ? " • отсечка %.0f А" : " • mag %.0f A", $0.value(in: .ampere))
+                    } ?? ""
+                    Text(rangeStr + settingStr + magStr)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                } else if let note = rec.mspNote {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+
+            // AC-3 Contactor
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isRU ? "Контактор (AC-3, 400 В)" : "Contactor (AC-3, 400 V)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                if let cont = rec.contactor {
+                    HStack(spacing: 6) {
+                        Text("\(cont.orderNumber) × \(rec.contactorCount)")
+                            .font(.subheadline.monospaced().weight(.bold))
+                        Text(String(format: isRU ? "%.0f А AC-3" : "%.0f A AC-3", cont.ratedAC3Current400V.value(in: .ampere)))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    if let note = rec.contactorNote {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                } else if let note = rec.contactorNote {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+
+            // RCBO (30 mA, Type A, Curve C)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isRU ? "Дифавтомат (RCBO 30 мА, тип A, C)" : "RCBO (30 mA, Type A, Curve C)")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                if rec.rcbo1PN == nil && rec.rcbo3PN == nil {
+                    if let note = rec.rcboNote {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    }
+                } else {
+                    if let r1 = rec.rcbo1PN {
+                        Text("1P+N: \(r1.typeDesignation) (\(r1.orderNumber))")
+                            .font(.caption.monospaced())
+                    }
+                    if let r3 = rec.rcbo3PN {
+                        Text("3P+N: \(r3.typeDesignation) (\(r3.orderNumber))")
+                            .font(.caption.monospaced())
+                    }
+                    if let note = rec.rcboNote {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            if !rec.warnings.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(rec.warnings, id: \.self) { warning in
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder

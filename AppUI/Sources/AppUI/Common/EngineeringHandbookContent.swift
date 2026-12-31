@@ -354,6 +354,45 @@ public enum EngineeringHandbookContent {
                 )
             ],
             normativeBasis: "ПУЭ-7 / ТР ТС 032/2013 / BITZER KP-101-2-RUS"
+        ),
+        // 10. Siemens & ABB Switchgear
+        HandbookArticle(
+            id: "siemens-abb-switchgear-guide",
+            icon: "bolt.shield",
+            categoryRU: "Электрика",
+            categoryEN: "Electrical",
+            titleRU: "Электрика щита: Siemens и ABB (3RV/MS, 3RT/AF, дифавтоматы)",
+            titleEN: "Panel Switchgear: Siemens & ABB (3RV/MS, 3RT/AF, RCBO)",
+            subtitleRU: "Расшифровка 3RV1041-4JA10 → 3RV2041-4JA10, подбор контакторов AC-3 для DOL/PW/Y-Δ и правила выбора дифавтоматов 30 мА",
+            subtitleEN: "Decoding 3RV1041-4JA10 → 3RV2041-4JA10, AC-3 contactor sizing for DOL/PW/Y-Δ, and 30 mA RCBO rules",
+            readTimeMinutes: 4,
+            sections: [
+                HandbookSection(
+                    id: "sw1",
+                    headingRU: "Автоматы защиты двигателя: 3RV1041 → 3RV2041 и ABB MS",
+                    headingEN: "Motor Starter Protectors: 3RV1041 → 3RV2041 & ABB MS",
+                    bodyRU: "Старая серия Siemens 3RV1041 (например, 3RV1041-4JA10, типоразмер S3, 45–63 А, отсечка 819 А, класс расцепления 10) полностью заменена на актуальную серию 3RV2041-4JA10 с теми же уставками. В линейке ABB аналогичные задачи закрывают автоматы MS132 (0,1–32 А) и MS165 (30–80 А).",
+                    bodyEN: "Legacy Siemens 3RV1041 (e.g. 3RV1041-4JA10, frame S3, 45–63 A, magnetic trip 819 A, Class 10) is succeeded by 3RV2041-4JA10 with identical overload range. ABB equivalents are MS132 (0.1–32 A) and MS165 (30–80 A).",
+                    keyTakeawayRU: "Тепловая уставка на шкале автомата выставляется точно по рабочему току I_ном / MRA двигателя.",
+                    keyTakeawayEN: "Set the thermal dial directly to the motor running current (FLA / MRA)."
+                ),
+                HandbookSection(
+                    id: "sw2",
+                    headingRU: "Контакторы AC-3 (Siemens 3RT20 и ABB AF)",
+                    headingEN: "AC-3 Contactors (Siemens 3RT20 & ABB AF)",
+                    bodyRU: "Для компрессоров и двигателей контакторы выбирают строго по категории AC-3 при 400 В. При прямом пуске (DOL) нужен 1 контактор ≥ I_раб. При пуске по схеме разделённых обмоток (Part-Winding) — 2 контактора, каждый ≥ 60 % MRA. При пуске звезда-треугольник (Y-Δ) — 3 контактора (линейный и треугольника ≥ I / √3).",
+                    bodyEN: "Compressor and motor contactors must be sized for AC-3 at 400 V. DOL needs 1 contactor ≥ I_run. Part-Winding needs 2 contactors each ≥ 60% MRA. Star-Delta (Y-Δ) needs 3 contactors (main/delta ≥ I / √3).",
+                    formula: "DOL: 1 × I_e ≥ I_раб   |   PW: 2 × I_e ≥ 0,6 · MRA   |   Y-Δ: 3 × I_e ≥ I_раб / √3"
+                ),
+                HandbookSection(
+                    id: "sw3",
+                    headingRU: "Дифавтоматы (RCBO 30 мА, тип A, C) и запрет на VFD",
+                    headingEN: "RCBOs (30 mA, Type A, C) and VFD Type B rule",
+                    bodyRU: "Дифавтоматы 30 мА типа A с характеристикой C (Siemens 5SU1 1P+N, ABB DS201 1P+N и DS203NC 3P+N) применяются для защиты линий ТЭНов оттайки, обогрева поддона/рамки, освещения и розеток во влажных зонах. Для линий с частотным преобразователем (VFD) тип A НЕПРИГОДЕН — возможная постоянная составляющая тока утечки «ослепляет» расцепитель; применяйте УЗО типа B либо фиксированное подключение согласно IEC 61800-5-1 и ПУЭ-7.",
+                    bodyEN: "30 mA Type A Curve C RCBOs (Siemens 5SU1 1P+N, ABB DS201 1P+N / DS203NC 3P+N) protect defrost heaters, drain/frame heaters, lighting, and wet-zone auxiliaries. Never use Type A on VFD circuits (smooth DC fault currents can blind it); use Type B RCD or fixed wiring per IEC 61800-5-1 / PUE-7."
+                )
+            ],
+            normativeBasis: "Siemens IC 10 / LV 10 • ABB MS/AF/DS • IEC 60947-4-1 • IEC 61800-5-1 • ПУЭ-7"
         )
     ]
 
