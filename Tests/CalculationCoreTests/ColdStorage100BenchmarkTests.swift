@@ -157,7 +157,7 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         XCTAssertLessThan(reqKW, s.expectedMaxKW, "\(s.id) required capacity \(reqKW) kW above expected max \(s.expectedMaxKW)")
 
         // Analytical check on runtime multiplier (24 / tau_run)
-        XCTAssertEqual(out.runtimeRatioKrv.rawValue, 24.0 / s.runtimeH, accuracy: 1e-4, "\(s.id) runtime ratio mismatch")
+        XCTAssertEqual(out.runtimeRatioKrv.rawRatio, 24.0 / s.runtimeH, accuracy: 1e-4, "\(s.id) runtime ratio mismatch")
         return out
     }
 
@@ -254,7 +254,7 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         for c in ruHX {
             let out = try runHX(id: c.0, role: c.1, refrigerant: c.2, tSatC: c.3, ref: c.4, dutyKW: c.5, fluidInC: c.6, fluidOutC: c.7, cleanU: c.8, fouling: c.9, altitudeM: c.10, thermo: thermo)
             if c.10 > 0 {
-                XCTAssertLessThan(out.airDensityCorrectionRatio.rawValue, 1.0, "\(c.0) altitude 1000 m must derate air density")
+                XCTAssertLessThan(out.airDensityCorrectionRatio.rawRatio, 1.0, "\(c.0) altitude 1000 m must derate air density")
             }
             executed += 1
         }
