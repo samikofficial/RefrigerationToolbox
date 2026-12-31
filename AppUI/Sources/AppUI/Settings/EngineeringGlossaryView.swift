@@ -21,8 +21,8 @@ public struct EngineeringGlossaryView: View {
             term: "bar(a) vs bar(g) / бар(а) и бар(и)",
             categoryRU: "Единицы измерения",
             categoryEN: "Units",
-            explanationRU: "bar(a) — абсолютное давление (от вакуума, всегда > 0). bar(g) — манометрическое (относительно атмосферного P_атм, по умолчанию 1,01325 бар(а)). Все расчёты ThermoEngine выполняются строго в AbsolutePressure.",
-            explanationEN: "bar(a) is absolute pressure (relative to vacuum, always > 0). bar(g) is gauge pressure relative to active AtmosphericReference (default 1.01325 bar(a)). ThermoEngine strictly accepts AbsolutePressure."
+            explanationRU: "bar(a) — абсолютное давление (от вакуума, всегда > 0). bar(g) — манометрическое (относительно атмосферного P_атм, по умолчанию 1,01325 бар(а)). Все внутренние расчёты выполняются строго в абсолютном давлении bar(a).",
+            explanationEN: "bar(a) is absolute pressure (relative to vacuum, always > 0). bar(g) is gauge pressure relative to active atmospheric pressure (default 1.01325 bar(a)). All internal calculations strictly use absolute pressure bar(a)."
         ),
         GlossaryItem(
             id: "bubble-dew-glide",

@@ -373,7 +373,7 @@ public struct ProjectWorkspaceView: View {
                         ScenarioComparisonView()
                     } label: {
                         Label(
-                            isRU ? "Сравнение сценариев (M01 + COP/Payback)" : "Scenario Comparison (M01 + COP/Payback)",
+                            isRU ? "Сравнение сценариев" : "Scenario Comparison",
                             systemImage: "arrow.left.arrow.right.circle"
                         )
                     }

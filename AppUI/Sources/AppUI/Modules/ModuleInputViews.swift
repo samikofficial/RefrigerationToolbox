@@ -144,7 +144,7 @@ public struct ModuleInputViews: View {
                     }
                 )) {
                     ForEach(climate.stations, id: \.cityRU) { st in
-                        Text("\(isRU ? st.cityRU : st.cityEN) (\(String(format: "%.1f", st.tExt098.value(in: .celsius))) °C)").tag(st.cityRU)
+                        Text(isRU ? st.cityRU : st.cityEN).tag(st.cityRU)
                     }
                 }
                 if let activeStation = climate.stations.first(where: { $0.cityRU == vm.selectedRFCityRU }) {

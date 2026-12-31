@@ -610,13 +610,13 @@ public struct CompressorQuickSelectorView: View {
                 "Точка привязки насыщения: dew point (для зеотропных смесей учитывается глайд).",
                 "Принято в быстром режиме M01: η_is = 70 %, η_em = 90 %, SH = \(shVal) ΔK, SC = \(scVal) ΔK.",
                 "Допуски серий и границы загружены из compressor_series_approvals_v1.json.",
-                "Отбор выполнен строго по геометрической подаче Vₕ ≥ V_suc (50 Гц) без подстановки произвольного ηᵥ.",
+                "Отбор выполнен строго по геометрической подаче Vₕ ≥ V_suc (\(frequencyHz) Гц\(parallelCount > 1 ? ", \(parallelCount) компр. в параллели" : "")) без подстановки произвольного ηᵥ.",
                 "Финальную точку и рабочий конверт подтверждайте полиномами производителя."
             ] : [
                 "Saturation reference: dew point (glide accounted for in zeotropic blends).",
                 "M01 fast-mode parameters: η_is = 70%, η_em = 90%, SH = \(shVal) ΔK, SC = \(scVal) ΔK.",
                 "Series approvals and bounds loaded from compressor_series_approvals_v1.json.",
-                "Screened strictly by geometric displacement Vₕ ≥ V_suc (50 Hz) without invented ηᵥ.",
+                "Screened strictly by geometric displacement Vₕ ≥ V_suc (\(frequencyHz) Hz\(parallelCount > 1 ? ", \(parallelCount) parallel units" : "")) without invented ηᵥ.",
                 "Always confirm final duty and operating envelope with manufacturer polynomials."
             ]
             return SelectionOutcome(
