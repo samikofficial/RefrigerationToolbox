@@ -129,6 +129,39 @@ public struct EngineeringDiagnosticsHubView: View {
             systemImage: "aqi.medium",
             summaryRU: "Оценка роста температуры конденсации и перерасхода мощности при загрязнении.",
             summaryEN: "Evaluates condensing temperature rise and compressor power penalty from fouling."
+        ),
+        DiagnosticToolItem(
+            id: "txv-eev-kv",
+            titleRU: "Подбор Kv ТРВ / ЭРВ",
+            titleEN: "TXV / EEV Orifice Kv",
+            estimatorType: "EvaporatorSuperheatValveSizingEstimator",
+            standardRef: "IEC 60534-2-1 • EN 12284",
+            verificationLevel: .candidate,
+            systemImage: "dial.medium",
+            summaryRU: "Расчёт коэффициента пропускной способности Kv (м³/ч) для дросселирующих клапанов.",
+            summaryEN: "Calculates incompressible liquid flow coefficient Kv (m³/h) for TXV/EEV sizing."
+        ),
+        DiagnosticToolItem(
+            id: "prv-sizing",
+            titleRU: "Предохранительный клапан (ППК)",
+            titleEN: "Pressure Relief Valve (PRV)",
+            estimatorType: "PressureReliefValveSizingEstimator",
+            standardRef: "EN 13136 • ASHRAE 15",
+            verificationLevel: .candidate,
+            systemImage: "exclamationmark.shield",
+            summaryRU: "Минимальная пропускная способность ППК сосуда Q_m = f · D · L по явному коэффициенту f.",
+            summaryEN: "Minimum vessel PRV discharge mass flow Q_m = f · D · L from explicit factor f."
+        ),
+        DiagnosticToolItem(
+            id: "vfd-altitude-derating",
+            titleRU: "ЧРП и высотная коррекция",
+            titleEN: "VFD & Altitude Derating",
+            estimatorType: "CompressorPowerDeratingEstimator",
+            standardRef: "ISO 2533 • IEC 60034-1",
+            verificationLevel: .candidate,
+            systemImage: "waveform.path.ecg",
+            summaryRU: "Пересчёт мощности по частоте ЧРП и проверка охлаждения двигателя по высоте над уровнем моря.",
+            summaryEN: "VFD frequency scaling and ISO 2533 altitude air-density motor cooling limit check."
         )
     ]
 

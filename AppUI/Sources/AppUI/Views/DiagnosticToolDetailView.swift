@@ -98,6 +98,30 @@ public struct DiagnosticToolDetailView: View {
     @State private var foulCleanPowerKWText: String = "15.0"
     @State private var foulResult: CalculationResult<CondenserFoulingImpactOutput>?
 
+    // TXV / EEV Orifice Kv Estimator inputs
+    @State private var txvMassFlowText: String = "0.08"
+    @State private var txvLiquidDensityText: String = "1020.0"
+    @State private var txvInletPBarAText: String = "17.5"
+    @State private var txvOutletPBarAText: String = "3.8"
+    @State private var txvResult: CalculationResult<EvaporatorValveSizingOutput>?
+
+    // PRV Sizing Estimator inputs (EN 13136 / ASHRAE 15)
+    @State private var prvRefrigerant: Refrigerant = .R448A
+    @State private var prvDiameterMText: String = "0.35"
+    @State private var prvLengthMText: String = "1.20"
+    @State private var prvFactorText: String = "0.011"
+    @State private var prvResult: CalculationResult<PressureReliefValveSizingOutput>?
+
+    // VFD & Altitude Derating Estimator inputs (ISO 2533 / IEC 60034-1)
+    @State private var derateNominalPowerKWText: String = "11.0"
+    @State private var derateNominalHzText: String = "50.0"
+    @State private var derateActualHzText: String = "60.0"
+    @State private var derateMinHzText: String = "25.0"
+    @State private var derateMaxHzText: String = "70.0"
+    @State private var derateAltitudeMText: String = "1200.0"
+    @State private var derateAmbientCText: String = "35.0"
+    @State private var derateResult: CalculationResult<CompressorPowerDeratingOutput>?
+
     @State private var inputError: String?
 
     public init(tool: EngineeringDiagnosticsHubView.DiagnosticToolItem) {
@@ -140,6 +164,12 @@ public struct DiagnosticToolDetailView: View {
                     pullDownSection(isRU: isRU, lang: lang)
                 case "condenser-fouling":
                     foulingSection(isRU: isRU, lang: lang)
+                case "txv-eev-kv":
+                    txvSizingSection(isRU: isRU, lang: lang)
+                case "prv-sizing":
+                    prvSizingSection(isRU: isRU, lang: lang)
+                case "vfd-altitude-derating":
+                    vfdDeratingSection(isRU: isRU, lang: lang)
                 default:
                     EngineeringBannerView(
                         status: .warning,
@@ -1351,6 +1381,289 @@ public struct DiagnosticToolDetailView: View {
             foulResult = CondenserFoulingImpactEstimator().estimate(input: input)
         case .failure(let error):
             foulResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - TXV / EEV Orifice Kv
+
+    @ViewBuilder
+    private func txvSizingSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Массовый расход" : "Mass Flow", unit: isRU ? "кг/с" : "kg/s", text: $txvMassFlowText)
+            NumericQuantityField(label: isRU ? "Плотность жидкости" : "Liquid Density", unit: isRU ? "кг/м³" : "kg/m³", text: $txvLiquidDensityText)
+            NumericQuantityField(label: isRU ? "Давление на входе" : "Inlet Pressure", unit: isRU ? "бар (абс.)" : "bar(a)", text: $txvInletPBarAText)
+            NumericQuantityField(label: isRU ? "Давление на выходе" : "Outlet Pressure", unit: isRU ? "бар (абс.)" : "bar(a)", text: $txvOutletPBarAText)
+
+            Button {
+                runTXV()
+            } label: {
+                Text(isRU ? "Рассчитать Kv" : "Calculate Kv")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = txvResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Коэффициент расхода Kv" : "Flow Coefficient Kv",
+                    value: String(format: "%.3f", out.kv.rawValue),
+                    unit: isRU ? "м³/ч" : "m³/h",
+                    status: res.status,
+                    subtitle: "IEC 60534-2-1",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Перепад давления ΔP" : "Pressure Drop ΔP",
+                        value: String(format: isRU ? "%.2f бар" : "%.2f bar", out.pressureDrop.value(in: .bar))
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Объёмный расход жидкости" : "Liquid Volumetric Flow",
+                        value: String(format: isRU ? "%.3f м³/ч" : "%.3f m³/h", out.volumetricFlow.value(in: .cubicMetersPerHour))
+                    )
+                }
+                .engineeringCard()
+            }
+            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runTXV() {
+        inputError = nil
+        let built = Result<EvaporatorValveSizingInput, Error> {
+            let mDot = try MassFlow.kgPerSecond(try parseFinite(txvMassFlowText, label: "Mass flow (kg/s)"))
+            let rho = try Density(value: try parseFinite(txvLiquidDensityText, label: "Liquid density (kg/m³)"), unit: .kgPerCubicMeter)
+            let pIn = try AbsolutePressure.bar(try parseFinite(txvInletPBarAText, label: "Inlet pressure (bar(a))"))
+            let pOut = try AbsolutePressure.bar(try parseFinite(txvOutletPBarAText, label: "Outlet pressure (bar(a))"))
+            return EvaporatorValveSizingInput(
+                mode: .detailed,
+                massFlow: mDot,
+                liquidDensity: rho,
+                inletPressure: pIn,
+                outletPressure: pOut
+            )
+        }
+        switch built {
+        case .success(let input):
+            txvResult = EvaporatorSuperheatValveSizingEstimator().estimate(input: input)
+        case .failure(let error):
+            txvResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - PRV Sizing (EN 13136 / ASHRAE 15)
+
+    @ViewBuilder
+    private func prvSizingSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(isRU ? "Хладагент" : "Refrigerant", selection: $prvRefrigerant) {
+                ForEach(Refrigerant.allCases, id: \.self) { ref in
+                    Text(ref.rawValue).tag(ref)
+                }
+            }
+            NumericQuantityField(label: isRU ? "Наружный диаметр D" : "Vessel Diameter D", unit: isRU ? "м" : "m", text: $prvDiameterMText)
+            NumericQuantityField(label: isRU ? "Длина сосуда L" : "Vessel Length L", unit: isRU ? "м" : "m", text: $prvLengthMText)
+            NumericQuantityField(label: isRU ? "Коэффициент f (EN 13136)" : "Discharge Factor f", unit: isRU ? "кг/(с·м²)" : "kg/(s·m²)", text: $prvFactorText)
+            Text(
+                isRU
+                    ? "Явный коэффициент f задаётся по таблице EN 13136 / ASHRAE 15 для выбранного хладагента (без скрытых подстановок)."
+                    : "Enter explicit factor f from EN 13136 / ASHRAE 15 table for the selected refrigerant (zero hidden defaults)."
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+
+            Button {
+                runPRV()
+            } label: {
+                Text(isRU ? "Рассчитать ППК" : "Size PRV")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = prvResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Мин. расход сброса Q_m" : "Min. Discharge Flow Q_m",
+                    value: String(format: "%.4f", out.minimumRequiredMassFlow.value(in: .kgPerSecond)),
+                    unit: isRU ? "кг/с" : "kg/s",
+                    status: res.status,
+                    subtitle: "Q_m = f · D · L (\(out.refrigerant.rawValue))",
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Проекция D·L" : "Projected Area D·L",
+                        value: String(format: isRU ? "%.3f м²" : "%.3f m²", out.projectedAreaDL.value(in: .squareMeter))
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Наружная площадь цилиндра" : "External Cylinder Area",
+                        value: String(format: isRU ? "%.3f м²" : "%.3f m²", out.externalCylindricalArea.value(in: .squareMeter))
+                    )
+                }
+                .engineeringCard()
+            }
+            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runPRV() {
+        inputError = nil
+        let built = Result<PressureReliefValveSizingInput, Error> {
+            let d = try Length.meter(try parseFinite(prvDiameterMText, label: "Vessel diameter D (m)"))
+            let l = try Length.meter(try parseFinite(prvLengthMText, label: "Vessel length L (m)"))
+            let f = try PRVDischargeFactor(kgPerSM2: try parseFinite(prvFactorText, label: "Discharge factor f"))
+            return PressureReliefValveSizingInput(
+                mode: .detailed,
+                refrigerant: prvRefrigerant,
+                vesselDiameter: d,
+                vesselLength: l,
+                dischargeFactor: f
+            )
+        }
+        switch built {
+        case .success(let input):
+            prvResult = PressureReliefValveSizingEstimator().estimate(input: input)
+        case .failure(let error):
+            prvResult = nil
+            inputError = error.localizedDescription
+        }
+    }
+
+    // MARK: - VFD & Altitude Derating (ISO 2533 / IEC 60034-1)
+
+    @ViewBuilder
+    private func vfdDeratingSection(isRU: Bool, lang: ReportLanguage) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NumericQuantityField(label: isRU ? "Номинальная мощность" : "Nominal Power", unit: isRU ? "кВт" : "kW", text: $derateNominalPowerKWText)
+            NumericQuantityField(label: isRU ? "Номинальная частота" : "Nominal Frequency", unit: isRU ? "Гц" : "Hz", text: $derateNominalHzText)
+            NumericQuantityField(label: isRU ? "Рабочая частота ЧРП" : "Actual VFD Frequency", unit: isRU ? "Гц" : "Hz", text: $derateActualHzText)
+            NumericQuantityField(label: isRU ? "Мин. частота ЧРП" : "Min VFD Frequency", unit: isRU ? "Гц" : "Hz", text: $derateMinHzText)
+            NumericQuantityField(label: isRU ? "Макс. частота ЧРП" : "Max VFD Frequency", unit: isRU ? "Гц" : "Hz", text: $derateMaxHzText)
+            NumericQuantityField(label: isRU ? "Высота площадки" : "Site Altitude", unit: isRU ? "м" : "m", text: $derateAltitudeMText)
+            NumericQuantityField(label: isRU ? "Температура воздуха" : "Ambient Temp", unit: "°C", text: $derateAmbientCText)
+
+            Button {
+                runVFDDerating()
+            } label: {
+                Text(isRU ? "Проверить ЧРП и высоту" : "Check VFD & Altitude")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(AppTheme.accent)
+        }
+        .engineeringCard()
+
+        if let inputError {
+            EngineeringBannerView(status: .blocked, title: isRU ? "Ошибка ввода" : "Input Error", message: inputError, isRU: isRU)
+        }
+
+        if let res = derateResult {
+            EngineeringDivider(label: isRU ? "Результат" : "Result")
+            if res.status == .blocked || res.output == nil {
+                EngineeringBannerView(
+                    status: .blocked,
+                    title: isRU ? "Расчёт заблокирован" : "Calculation Blocked",
+                    message: res.blockers.first?.message,
+                    code: res.blockers.first?.code,
+                    isRU: isRU
+                )
+            } else if let out = res.output {
+                EngineeringMetricCard(
+                    title: isRU ? "Мощность при частоте ЧРП" : "Frequency-Scaled Power",
+                    value: String(format: "%.2f", out.frequencyScaledPower.value(in: .kilowatt)),
+                    unit: isRU ? "кВт" : "kW",
+                    status: out.isWithinDeratedMotorLimit ? .valid : .warning,
+                    subtitle: out.isWithinDeratedMotorLimit
+                        ? (isRU ? "В пределах лимита охлаждения двигателя" : "Within derated motor cooling limit")
+                        : (isRU ? "Превышен лимит охлаждения двигателя!" : "Exceeds derated motor cooling limit!"),
+                    isRU: isRU
+                )
+                VStack(spacing: 6) {
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Атмосферное давление" : "Site P_atm",
+                        value: String(format: isRU ? "%.4f бар (абс.)" : "%.4f bar(a)", out.siteAtmosphericPressure.value(in: .bar))
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Коэфф. плотности воздуха" : "Air Density Ratio",
+                        value: String(format: "%.3f", out.airDensityRatio.rawRatio)
+                    )
+                    EngineeringKeyValueRow(
+                        label: isRU ? "Допуст. мощность (высота)" : "Derated Motor Limit",
+                        value: String(format: isRU ? "%.2f кВт" : "%.2f kW", out.deratedMotorPowerLimit.value(in: .kilowatt))
+                    )
+                }
+                .engineeringCard()
+            }
+            EngineeringTraceSection(trace: res.trace, status: res.status, isRU: isRU)
+        }
+    }
+
+    private func runVFDDerating() {
+        inputError = nil
+        let built = Result<CompressorPowerDeratingInput, Error> {
+            let pNom = try ElectricalPower.kW(try parseFinite(derateNominalPowerKWText, label: "Nominal power (kW)"))
+            let fNom = try Frequency.hz(try parseFinite(derateNominalHzText, label: "Nominal frequency (Hz)"))
+            let fAct = try Frequency.hz(try parseFinite(derateActualHzText, label: "Actual frequency (Hz)"))
+            let fMin = try Frequency.hz(try parseFinite(derateMinHzText, label: "Min frequency (Hz)"))
+            let fMax = try Frequency.hz(try parseFinite(derateMaxHzText, label: "Max frequency (Hz)"))
+            let alt = try Length.meter(try parseFinite(derateAltitudeMText, label: "Site altitude (m)"))
+            let tAmb = try Temperature.celsius(try parseFinite(derateAmbientCText, label: "Ambient temp (°C)"))
+            return CompressorPowerDeratingInput(
+                mode: .detailed,
+                nominalPower: pNom,
+                nominalFrequency: fNom,
+                actualFrequency: fAct,
+                minAllowedFrequency: fMin,
+                maxAllowedFrequency: fMax,
+                siteAltitude: alt,
+                ambientTemp: tAmb
+            )
+        }
+        switch built {
+        case .success(let input):
+            derateResult = CompressorPowerDeratingEstimator().estimate(input: input)
+        case .failure(let error):
+            derateResult = nil
             inputError = error.localizedDescription
         }
     }
