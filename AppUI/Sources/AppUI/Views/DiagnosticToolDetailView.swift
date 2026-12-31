@@ -196,9 +196,11 @@ public struct DiagnosticToolDetailView: View {
     @State private var cwResult: CalculationResult<CoolingWaterBlowdownOutput>?
 
     // Multi-Room Load Diversity inputs (ASHRAE Ch. 16 / SP 60)
-    @State private var divRoom1KWText: String = "18.0"
-    @State private var divRoom2KWText: String = "12.0"
-    @State private var divRoom3KWText: String = "9.5"
+    @State private var divRooms: [DiversityRoomRow] = [
+        DiversityRoomRow(name: "Камера 1", peakLoadKWText: "18.0"),
+        DiversityRoomRow(name: "Камера 2", peakLoadKWText: "12.0"),
+        DiversityRoomRow(name: "Камера 3", peakLoadKWText: "9.5")
+    ]
     @State private var divFactorText: String = "0.85"
     @State private var divResult: CalculationResult<CoolingLoadDiversityOutput>?
 
@@ -2685,14 +2687,59 @@ public struct DiagnosticToolDetailView: View {
     @ViewBuilder
     private func coolingLoadDiversitySection(isRU: Bool, lang: ReportLanguage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            NumericQuantityField(label: isRU ? "Камера 1 (пик)" : "Room 1 Peak Load", unit: isRU ? "кВт (тепл.)" : "kW (th)", text: $divRoom1KWText)
-            NumericQuantityField(label: isRU ? "Камера 2 (пик)" : "Room 2 Peak Load", unit: isRU ? "кВт (тепл.)" : "kW (th)", text: $divRoom2KWText)
-            NumericQuantityField(label: isRU ? "Камера 3 (пик)" : "Room 3 Peak Load", unit: isRU ? "кВт (тепл.)" : "kW (th)", text: $divRoom3KWText)
+            ForEach($divRooms) { $room in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        TextField(
+                            isRU ? "Название камеры" : "Room name",
+                            text: $room.name
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        .font(.subheadline.weight(.medium))
+
+                        if divRooms.count > 1 {
+                            Button(role: .destructive) {
+                                let targetID = room.id
+                                divRooms.removeAll { $0.id == targetID }
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.subheadline)
+                            }
+                            .accessibilityLabel(isRU ? "Удалить камеру" : "Remove room")
+                        }
+                    }
+
+                    NumericQuantityField(
+                        label: isRU ? "Пиковая нагрузка" : "Peak Load",
+                        unit: isRU ? "кВт (тепл.)" : "kW (th)",
+                        text: $room.peakLoadKWText
+                    )
+                }
+                .padding(.vertical, 4)
+            }
+
+            Button {
+                let nextIndex = divRooms.count + 1
+                divRooms.append(
+                    DiversityRoomRow(
+                        name: isRU ? "Камера \(nextIndex)" : "Room \(nextIndex)",
+                        peakLoadKWText: "10.0"
+                    )
+                )
+            } label: {
+                Label(
+                    isRU ? "Добавить камеру" : "Add Room",
+                    systemImage: "plus.circle"
+                )
+                .font(.subheadline.weight(.medium))
+            }
+            .disabled(divRooms.count >= 16)
+
             NumericQuantityField(label: isRU ? "Коэфф. одновременности (0…1]" : "Diversity Factor (0…1]", unit: "", text: $divFactorText)
             Text(
                 isRU
-                    ? "Коэффициент одновременности задаётся пользователем явно (без скрытых значений)."
-                    : "Diversity factor is an explicit user input (zero hidden defaults)."
+                    ? "Коэффициент одновременности задаётся пользователем явно (без скрытых значений). Поддерживается от 1 до 16 камер."
+                    : "Diversity factor is an explicit user input (zero hidden defaults). Supports 1 to 16 rooms."
             )
             .font(.caption2)
             .foregroundStyle(.secondary)
@@ -2748,6 +2795,16 @@ public struct DiagnosticToolDetailView: View {
                         label: isRU ? "Наиболее нагруженная камера" : "Peak Load Room",
                         value: out.peakRoom.roomName
                     )
+                    if !out.roomBreakdowns.isEmpty {
+                        Divider()
+                        ForEach(out.roomBreakdowns, id: \.roomId) { rb in
+                            EngineeringKeyValueRow(
+                                label: rb.roomName,
+                                value: "\(EngineeringFormatting.formatNumber(rb.peakLoad.value(in: .kilowatt), decimals: 2, language: lang)) (\(EngineeringFormatting.formatNumber(rb.shareOfSum.percent, decimals: 1, language: lang))%)",
+                                unit: isRU ? "кВт (тепл.)" : "kW (th)"
+                            )
+                        }
+                    }
                 }
                 .engineeringCard()
             }
@@ -2755,29 +2812,39 @@ public struct DiagnosticToolDetailView: View {
         }
     }
 
+    public static func buildDiversityEntries(from rows: [DiversityRoomRow], isRU: Bool) throws -> [RoomCoolingLoadEntry] {
+        try rows.enumerated().map { idx, row in
+            let fallbackName = isRU ? "Камера \(idx + 1)" : "Room \(idx + 1)"
+            let trimmed = row.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolvedName = trimmed.isEmpty ? fallbackName : trimmed
+            let label = isRU ? "\(resolvedName) — нагрузка (кВт)" : "\(resolvedName) load (kW)"
+            let normalized = row.peakLoadKWText.trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: ",", with: ".")
+            guard let kw = Double(normalized), kw.isFinite else {
+                throw UnitError.nonFiniteValue(quantity: label)
+            }
+            return RoomCoolingLoadEntry(
+                roomId: "r\(idx + 1)",
+                roomName: resolvedName,
+                peakLoad: try ThermalPower.kW(kw)
+            )
+        }
+    }
+
     private func runCoolingLoadDiversity() {
         inputError = nil
         let isRU = env.unitPreferences.isRU
         let built = Result<CoolingLoadDiversityInput, Error> {
-            let r1 = RoomCoolingLoadEntry(
-                roomId: "r1",
-                roomName: isRU ? "Камера 1" : "Room 1",
-                peakLoad: try ThermalPower.kW(try parseFinite(divRoom1KWText, label: "Room 1 load (kW)"))
+            let entries = try Self.buildDiversityEntries(from: divRooms, isRU: isRU)
+            let factor = try DimensionlessRatio(
+                rawRatio: try parseFinite(
+                    divFactorText,
+                    label: isRU ? "Коэфф. одновременности" : "Diversity factor"
+                )
             )
-            let r2 = RoomCoolingLoadEntry(
-                roomId: "r2",
-                roomName: isRU ? "Камера 2" : "Room 2",
-                peakLoad: try ThermalPower.kW(try parseFinite(divRoom2KWText, label: "Room 2 load (kW)"))
-            )
-            let r3 = RoomCoolingLoadEntry(
-                roomId: "r3",
-                roomName: isRU ? "Камера 3" : "Room 3",
-                peakLoad: try ThermalPower.kW(try parseFinite(divRoom3KWText, label: "Room 3 load (kW)"))
-            )
-            let factor = try DimensionlessRatio(rawRatio: try parseFinite(divFactorText, label: "Diversity factor"))
             return CoolingLoadDiversityInput(
                 mode: .detailed,
-                rooms: [r1, r2, r3],
+                rooms: entries,
                 diversityFactor: factor
             )
         }
@@ -2921,6 +2988,19 @@ public struct DiagnosticToolDetailView: View {
             throw UnitError.nonFiniteValue(quantity: label)
         }
         return value
+    }
+}
+
+/// Editable room entry row for the Multi-Room Load Diversity diagnostic tool.
+public struct DiversityRoomRow: Identifiable, Hashable, Sendable {
+    public let id: UUID
+    public var name: String
+    public var peakLoadKWText: String
+
+    public init(id: UUID = UUID(), name: String, peakLoadKWText: String) {
+        self.id = id
+        self.name = name
+        self.peakLoadKWText = peakLoadKWText
     }
 }
 

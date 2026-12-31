@@ -256,5 +256,30 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertEqual(blockedDoc.reportKind, .draft)
         XCTAssertNotNil(blockedDoc.header.draftWatermark)
     }
+
+    func testDiversityRoomRowsBuilderHandlesCustomNamesBlankFallbackAndInvalidInput() throws {
+        let rows = [
+            DiversityRoomRow(name: "Молочка", peakLoadKWText: "18.0"),
+            DiversityRoomRow(name: "   ", peakLoadKWText: "12,5")
+        ]
+        let ruEntries = try DiagnosticToolDetailView.buildDiversityEntries(from: rows, isRU: true)
+        XCTAssertEqual(ruEntries.count, 2)
+        XCTAssertEqual(ruEntries[0].roomId, "r1")
+        XCTAssertEqual(ruEntries[0].roomName, "Молочка")
+        XCTAssertEqual(ruEntries[0].peakLoad.value(in: .kilowatt), 18.0, accuracy: 1e-9)
+        XCTAssertEqual(ruEntries[1].roomId, "r2")
+        XCTAssertEqual(ruEntries[1].roomName, "Камера 2")
+        XCTAssertEqual(ruEntries[1].peakLoad.value(in: .kilowatt), 12.5, accuracy: 1e-9)
+
+        let enEntries = try DiagnosticToolDetailView.buildDiversityEntries(from: rows, isRU: false)
+        XCTAssertEqual(enEntries[1].roomName, "Room 2")
+
+        XCTAssertThrowsError(
+            try DiagnosticToolDetailView.buildDiversityEntries(
+                from: [DiversityRoomRow(name: "Bad", peakLoadKWText: "abc")],
+                isRU: false
+            )
+        )
+    }
 }
 #endif
