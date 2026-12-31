@@ -113,12 +113,12 @@ public struct VerificationStatusView: View {
                 Spacer()
                 Text(count ?? (isRU ? "не загружено" : "missing"))
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(count == nil ? .red : .secondary)
+                    .foregroundStyle(count == nil ? AppTheme.statusBlocked : .secondary)
             }
             if let status {
                 Label(status, systemImage: status == "verified" ? "checkmark.circle.fill" : "doc.badge.clock")
                     .font(.caption2.monospaced())
-                    .foregroundStyle(status == "verified" ? .green : .orange)
+                    .foregroundStyle(status == "verified" ? AppTheme.statusValid : AppTheme.statusWarning)
             }
         }
         .padding(.vertical, 2)

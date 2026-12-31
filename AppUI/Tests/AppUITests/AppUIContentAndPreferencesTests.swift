@@ -633,6 +633,24 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         let svgRU = EngineeringFormatting.localizedError(svgErr, isRU: true)
         XCTAssertTrue(svgRU.contains("R448A"))
         XCTAssertTrue(svgRU.contains("R134a"))
+
+        let midpointErr = ThermoError.midpointConvergenceFailed(
+            targetTemp: try Temperature.celsius(-10.0),
+            iterations: 50
+        )
+        let midpointRU = EngineeringFormatting.localizedError(midpointErr, isRU: true)
+        XCTAssertTrue(midpointRU.contains("-10,00 °C"))
+        XCTAssertTrue(midpointRU.contains("50 итераций"))
+
+        let transportErr = ThermoError.missingTransportProperty(
+            refrigerant: .R448A,
+            property: "viscosity",
+            detail: "table gap"
+        )
+        let transportRU = EngineeringFormatting.localizedError(transportErr, isRU: true)
+        XCTAssertTrue(transportRU.contains("viscosity"))
+        XCTAssertTrue(transportRU.contains("R448A"))
+        XCTAssertTrue(transportRU.contains("table gap"))
     }
 }
 #endif

@@ -494,7 +494,7 @@ public struct ProjectWorkspaceView: View {
                         if !slot.reasons.isEmpty {
                             Text(isRU ? "Устарел (требуется пересчёт)" : "Stale (recalc required)")
                                 .font(.caption2)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(AppTheme.statusWarning)
                         } else if slot.currentRunId == nil {
                             Text(isRU ? "Не рассчитан" : "Not calculated yet")
                                 .font(.caption2)
@@ -502,7 +502,7 @@ public struct ProjectWorkspaceView: View {
                         } else {
                             Text(isRU ? "Актуален" : "Up to date")
                                 .font(.caption2)
-                                .foregroundStyle(.green)
+                                .foregroundStyle(AppTheme.statusValid)
                         }
                     }
                     Spacer()
@@ -511,8 +511,8 @@ public struct ProjectWorkspaceView: View {
                             .font(.caption2.weight(.bold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(Color.orange.opacity(0.18))
-                            .foregroundStyle(.orange)
+                            .background(AppTheme.statusWarning.opacity(0.18))
+                            .foregroundStyle(AppTheme.statusWarning)
                             .clipShape(Capsule())
                     }
                 }
@@ -1065,7 +1065,7 @@ public struct ProPaywallSheet: View {
 
                 if let statusText {
                     Section {
-                        Text(statusText).font(.caption).foregroundStyle(.red)
+                        Text(statusText).font(.caption).foregroundStyle(AppTheme.statusBlocked)
                     }
                 }
             }

@@ -160,8 +160,8 @@ public struct TemperatureReferencePicker: View {
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
-                        .background(Color.orange.opacity(0.15))
-                        .foregroundStyle(.orange)
+                        .background(AppTheme.statusWarning.opacity(0.15))
+                        .foregroundStyle(AppTheme.statusWarning)
                         .clipShape(Capsule())
                 }
             }

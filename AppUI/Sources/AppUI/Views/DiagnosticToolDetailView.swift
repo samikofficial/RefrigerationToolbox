@@ -1323,7 +1323,7 @@ public struct DiagnosticToolDetailView: View {
             defrostResult = DefrostEnergyEstimator().estimate(input: input)
         case .failure(let error):
             defrostResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1355,7 +1355,7 @@ public struct DiagnosticToolDetailView: View {
             hrResult = HeatRecoveryEstimator().estimate(input: input)
         case .failure(let error):
             hrResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1385,7 +1385,7 @@ public struct DiagnosticToolDetailView: View {
             tariffResult = EnergyTariffEstimator().estimate(input: input)
         case .failure(let error):
             tariffResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1411,7 +1411,7 @@ public struct DiagnosticToolDetailView: View {
             shscResult = SuperheatSubcoolingAdvisor().diagnose(input: input, thermo: env.thermo)
         case .failure(let error):
             shscResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1436,7 +1436,7 @@ public struct DiagnosticToolDetailView: View {
             condensationResult = MoistureCondensationChecker().check(input: input)
         case .failure(let error):
             condensationResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1464,7 +1464,7 @@ public struct DiagnosticToolDetailView: View {
             oilResult = OilReturnVelocityChecker().check(input: input)
         case .failure(let error):
             oilResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1493,7 +1493,7 @@ public struct DiagnosticToolDetailView: View {
             fgResult = LiquidLineFlashGasChecker().check(input: input, thermo: env.thermo)
         case .failure(let error):
             fgResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1521,7 +1521,7 @@ public struct DiagnosticToolDetailView: View {
             insResult = InsulationThicknessEstimator().estimate(input: input)
         case .failure(let error):
             insResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1549,7 +1549,7 @@ public struct DiagnosticToolDetailView: View {
             pdResult = ColdRoomPullDownTimeEstimator().estimate(input: input)
         case .failure(let error):
             pdResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1575,7 +1575,7 @@ public struct DiagnosticToolDetailView: View {
             foulResult = CondenserFoulingImpactEstimator().estimate(input: input)
         case .failure(let error):
             foulResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1663,7 +1663,7 @@ public struct DiagnosticToolDetailView: View {
             txvResult = EvaporatorSuperheatValveSizingEstimator().estimate(input: input)
         case .failure(let error):
             txvResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1761,7 +1761,7 @@ public struct DiagnosticToolDetailView: View {
             prvResult = PressureReliefValveSizingEstimator().estimate(input: input)
         case .failure(let error):
             prvResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1864,7 +1864,7 @@ public struct DiagnosticToolDetailView: View {
             derateResult = CompressorPowerDeratingEstimator().estimate(input: input)
         case .failure(let error):
             derateResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -1965,7 +1965,7 @@ public struct DiagnosticToolDetailView: View {
             ctResult = CoolingTowerApproachEstimator().estimate(input: input)
         case .failure(let error):
             ctResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -2095,7 +2095,7 @@ public struct DiagnosticToolDetailView: View {
             chgResult = RefrigerantChargeEstimator().estimate(input: input)
         case .failure(let error):
             chgResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -2188,7 +2188,7 @@ public struct DiagnosticToolDetailView: View {
             pumpResult = PumpHydraulicPowerEstimator().estimate(input: input)
         case .failure(let error):
             pumpResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -2284,7 +2284,7 @@ public struct DiagnosticToolDetailView: View {
             scResult = SubcoolerEffectivenessEstimator().estimate(input: input)
         case .failure(let error):
             scResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -2378,7 +2378,7 @@ public struct DiagnosticToolDetailView: View {
             teResult = ThermalExpansionVolumeEstimator().estimate(input: input)
         case .failure(let error):
             teResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -2480,7 +2480,7 @@ public struct DiagnosticToolDetailView: View {
             phgResult = PipeHeatGainEstimator().estimate(input: input)
         case .failure(let error):
             phgResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -2578,7 +2578,7 @@ public struct DiagnosticToolDetailView: View {
             ventResult = VentilationCoolingLoadEstimator().estimate(input: input)
         case .failure(let error):
             ventResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -2678,7 +2678,7 @@ public struct DiagnosticToolDetailView: View {
             cwResult = CoolingWaterBlowdownEstimator().estimate(input: input)
         case .failure(let error):
             cwResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 
@@ -2858,7 +2858,7 @@ public struct DiagnosticToolDetailView: View {
             divResult = CoolingLoadDiversityEstimator().estimate(input: input)
         case .failure(let error):
             divResult = nil
-            inputError = error.localizedDescription
+            inputError = EngineeringFormatting.localizedError(error, isRU: env.unitPreferences.isRU)
         }
     }
 

@@ -440,7 +440,7 @@ public struct ModuleInputViews: View {
                         .foregroundStyle(.teal)
                         Label(foods.header.verificationStatus, systemImage: "doc.badge.clock")
                             .font(.caption2.monospaced())
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(AppTheme.statusWarning)
                     }
                 }
             }
@@ -731,7 +731,7 @@ public struct ModuleInputViews: View {
                         : "secondary_fluids_coolprop_v1.json is not loaded."
                 )
                 .font(.caption2)
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.statusBlocked)
             }
 
             NumericQuantityField(
@@ -872,14 +872,14 @@ public struct ModuleInputViews: View {
             if let err = vm.m05PipeSizingError {
                 Label(err, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AppTheme.statusBlocked)
             }
 
             if let res = vm.m05PipeSizingResult {
                 ForEach(res.blockers.indices, id: \.self) { idx in
                     Text("[\(res.blockers[idx].code)] \(res.blockers[idx].message)")
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.statusBlocked)
                 }
 
                 // ZERO-NUMBER GUARD: show size/velocity/ΔP only when not blocked
@@ -891,7 +891,7 @@ public struct ModuleInputViews: View {
                                 : "Recommended Size: \(rec.recommendedSize.nominalInch) (OD \(String(format: "%.2f", rec.recommendedSize.outerDiameter.value(in: .millimeter))) × \(String(format: "%.2f", rec.recommendedSize.wallThickness.value(in: .millimeter))) mm)"
                         )
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(AppTheme.statusValid)
 
                         if let v = rec.recommendedEvaluation.velocityFullLoad {
                             Text(isRU ? "Скорость: \(String(format: "%.2f", v.value(in: .metersPerSecond))) м/с" : "Velocity: \(String(format: "%.2f", v.value(in: .metersPerSecond))) m/s")
