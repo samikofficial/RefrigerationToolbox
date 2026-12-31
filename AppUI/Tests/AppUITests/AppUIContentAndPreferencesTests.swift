@@ -377,5 +377,62 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertEqual(mixedDoc.reportKind, .draft)
         XCTAssertNotNil(mixedDoc.header.draftWatermark)
     }
+
+    func testCalculationTraceSheetFormatShareTextIncludesStepsAssumptionsSourcesAndBlockers() {
+        let traceId = UUID(uuidString: "12345678-1234-1234-1234-1234567890AB")!
+        let trace = CalculationTrace(
+            traceId: traceId,
+            moduleId: .m01,
+            mode: .fast,
+            thermoBackend: "TabulatedThermoBackend",
+            inputs: [TracedInput(key: "t0", label: "Evap temp", valueDisplay: "-10 °C")],
+            assumptions: [
+                CalculationAssumption(
+                    parameter: "eta_is",
+                    assumedValueDisplay: "0.70",
+                    justification: "Standard fast mode",
+                    normativeBasis: "EN 12900"
+                )
+            ],
+            steps: [
+                TraceStep(
+                    formulaId: "cop-1",
+                    description: "Cycle COP",
+                    equation: "Q0 / P",
+                    resultDisplay: "2.85"
+                )
+            ],
+            warnings: [
+                CalculationWarning(severity: .warning, code: "FAST_MODE", message: "Assumptions applied")
+            ],
+            blockers: [
+                CalculationWarning(severity: .blocker, code: "TEST_BLOCK", message: "Check limit")
+            ],
+            sources: [
+                SourceCitation(sourceId: "src-1", documentCode: "EN 12900", sectionOrPage: "§5.2")
+            ]
+        )
+
+        let en = CalculationTraceSheet.formatShareText(trace: trace, isRU: false)
+        XCTAssertTrue(en.contains("Calculation Trace — M01 (fast)"))
+        XCTAssertTrue(en.contains("TabulatedThermoBackend"))
+        XCTAssertTrue(en.contains("[TEST_BLOCK] Check limit"))
+        XCTAssertTrue(en.contains("[FAST_MODE] Assumptions applied"))
+        XCTAssertTrue(en.contains("Evap temp: -10 °C"))
+        XCTAssertTrue(en.contains("1. Cycle COP | Q0 / P → 2.85"))
+        XCTAssertTrue(en.contains("eta_is = 0.70 (EN 12900)"))
+        XCTAssertTrue(en.contains("EN 12900 [src-1], §5.2"))
+        XCTAssertTrue(en.contains("Trace ID: \(traceId.uuidString)"))
+
+        let ru = CalculationTraceSheet.formatShareText(trace: trace, isRU: true)
+        XCTAssertTrue(ru.contains("Трассировка расчёта — M01 (fast)"))
+        XCTAssertTrue(ru.contains("Блокировки:"))
+        XCTAssertTrue(ru.contains("Предупреждения:"))
+        XCTAssertTrue(ru.contains("Исходные данные:"))
+        XCTAssertTrue(ru.contains("Шаги расчёта:"))
+        XCTAssertTrue(ru.contains("Допущения режима:"))
+        XCTAssertTrue(ru.contains("Источники:"))
+        XCTAssertTrue(ru.contains("Trace ID: \(traceId.uuidString)"))
+    }
 }
 #endif

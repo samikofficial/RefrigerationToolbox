@@ -25,7 +25,7 @@ public struct CalculationTraceSheet: View {
                                     .font(.subheadline.weight(.medium))
                                 Text(b.code)
                                     .font(.caption2.monospaced())
-                                    .foregroundStyle(.red)
+                                    .foregroundStyle(AppTheme.statusBlocked)
                             }
                         }
                     }
@@ -40,7 +40,7 @@ public struct CalculationTraceSheet: View {
                                     .font(.subheadline)
                                 Text(w.code)
                                     .font(.caption2.monospaced())
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(AppTheme.statusWarning)
                             }
                         }
                     }
@@ -131,10 +131,77 @@ public struct CalculationTraceSheet: View {
             .navigationTitle(isRU ? "Как это посчитано" : "Calculation Breakdown")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    ShareLink(item: Self.formatShareText(trace: trace, isRU: isRU)) {
+                        Label(isRU ? "Поделиться" : "Share", systemImage: "square.and.arrow.up")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isRU ? "Готово" : "Done") { dismiss() }
                 }
             }
         }
+    }
+
+    /// Formats the calculation audit trail as deterministic RU/EN plain text for one-tap sharing.
+    public static func formatShareText(trace: CalculationTrace, isRU: Bool) -> String {
+        var lines: [String] = []
+        lines.append(
+            isRU
+                ? "Трассировка расчёта — \(trace.moduleId.rawValue) (\(trace.mode.rawValue))"
+                : "Calculation Trace — \(trace.moduleId.rawValue) (\(trace.mode.rawValue))"
+        )
+        if let backend = trace.thermoBackend {
+            lines.append((isRU ? "Движок свойств: " : "Thermo Backend: ") + backend)
+        }
+        if !trace.blockers.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Блокировки:" : "Blockers:")
+            for b in trace.blockers {
+                lines.append("• [\(b.code)] \(b.message)")
+            }
+        }
+        if !trace.warnings.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Предупреждения:" : "Warnings:")
+            for w in trace.warnings {
+                lines.append("• [\(w.code)] \(w.message)")
+            }
+        }
+        if !trace.inputs.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Исходные данные:" : "Inputs:")
+            for item in trace.inputs {
+                lines.append("• \(item.label): \(item.valueDisplay)")
+            }
+        }
+        if !trace.steps.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Шаги расчёта:" : "Calculation Steps:")
+            for (idx, step) in trace.steps.enumerated() {
+                lines.append("\(idx + 1). \(step.description) | \(step.equation) → \(step.resultDisplay)")
+            }
+        }
+        if !trace.assumptions.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Допущения режима:" : "Assumptions:")
+            for a in trace.assumptions {
+                lines.append("• \(a.parameter) = \(a.assumedValueDisplay) (\(a.normativeBasis))")
+            }
+        }
+        if !trace.sources.isEmpty {
+            lines.append("")
+            lines.append(isRU ? "Источники:" : "Sources:")
+            for src in trace.sources {
+                if let section = src.sectionOrPage, !section.isEmpty {
+                    lines.append("• \(src.documentCode) [\(src.sourceId)], \(section)")
+                } else {
+                    lines.append("• \(src.documentCode) [\(src.sourceId)]")
+                }
+            }
+        }
+        lines.append("")
+        lines.append("Trace ID: \(trace.traceId.uuidString)")
+        return lines.joined(separator: "\n")
     }
 }

@@ -445,7 +445,7 @@ public struct ScenarioComparisonView: View {
                             res.status.rawValue.uppercased(),
                             systemImage: res.status == .blocked ? "xmark.octagon.fill" : (res.status == .warning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         )
-                        .foregroundStyle(res.status == .blocked ? .red : (res.status == .warning ? .orange : .green))
+                        .foregroundStyle(AppTheme.color(for: res.status))
                         .font(.subheadline.weight(.semibold))
                         Spacer()
                         Button(isRU ? "Источники" : "Sources") {
@@ -458,14 +458,14 @@ public struct ScenarioComparisonView: View {
                         let b = res.blockers[idx]
                         Text("[\(b.code)] \(b.message)")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.statusBlocked)
                     }
 
                     ForEach(res.warnings.indices, id: \.self) { idx in
                         let w = res.warnings[idx]
                         Text("[\(w.code)] \(w.message)")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(AppTheme.statusWarning)
                     }
 
                     if res.status != .blocked, res.output != nil {
@@ -492,12 +492,12 @@ public struct ScenarioComparisonView: View {
                             }
                         }
                         if let csvURL = writeTempFile(
-                            data: ScenarioComparisonCSVExporter.export(res, dialect: .excelRU),
-                            filename: "ScenarioComparison_ru.csv"
+                            data: ScenarioComparisonCSVExporter.export(res, dialect: isRU ? .excelRU : .rfc4180),
+                            filename: isRU ? "ScenarioComparison_ru.csv" : "ScenarioComparison.csv"
                         ) {
                             ShareLink(item: csvURL) {
                                 Label(
-                                    isRU ? "Поделиться сравнением (CSV Excel-RU)" : "Share Comparison (CSV Excel-RU)",
+                                    isRU ? "Поделиться сравнением (CSV Excel-RU)" : "Share Comparison (CSV)",
                                     systemImage: "tablecells"
                                 )
                                 .font(.subheadline)
