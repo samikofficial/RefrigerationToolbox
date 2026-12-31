@@ -131,6 +131,17 @@ public enum ReportSectionAdapter {
             if let area = out.requiredArea {
                 rows.append(.init(key: "required_area", label: "Required Area", typedValue: .area(area)))
             }
+            if let rating = out.standardRatingAssessment {
+                rows.append(.init(key: "en_standard_condition", label: "EN 328/327 Standard", typedValue: .text(rating.condition.rawValue)))
+                rows.append(.init(key: "equivalent_nominal_capacity", label: "Equivalent Nominal Capacity", typedValue: .thermalPower(rating.equivalentNominalCapacity)))
+                if let fin = rating.recommendedFinSpacingMm {
+                    rows.append(.init(key: "recommended_fin_spacing", label: "Recommended Fin Spacing", typedValue: .text(fin)))
+                }
+                let seriesList = rating.matchingSeries.isEmpty
+                    ? "None in bundled catalog for \(out.refrigerant.rawValue)"
+                    : rating.matchingSeries.map { "\($0.manufacturer.rawValue) \($0.seriesCode)" }.joined(separator: ", ")
+                rows.append(.init(key: "matching_hx_series", label: "Matching Verified Series", typedValue: .text(seriesList)))
+            }
         }
         return try makeSection(result, moduleId: .m04, sectionId: sectionId, title: title, runId: runId, rows: rows)
     }

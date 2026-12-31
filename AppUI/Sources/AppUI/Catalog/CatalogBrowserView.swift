@@ -33,11 +33,13 @@ public struct CatalogBrowserView: View {
     @State private var rulesError: String?
     @State private var switchgearBrandFilter: M13SwitchgearBrand? = nil
     @State private var switchgearKindFilter: Int = 0 // 0: All, 1: MSP, 2: Contactor, 3: RCBO
+    @State private var hxRoleFilter: M04ExchangerRole? = nil
 
     public enum CatalogSectionTab: String, CaseIterable, Identifiable {
         case handbook = "Handbook"
         case globalSearch = "Search"
         case bitzerCompressors = "BITZER"
+        case heatExchangers = "HX"
         case switchgear = "Switchgear"
         case r410aRating = "R410A"
         case rules = "Rules"
@@ -69,6 +71,7 @@ public struct CatalogBrowserView: View {
                             catalogTabPill(isRU ? "Учебник" : "Handbook", tab: .handbook)
                             catalogTabPill(isRU ? "Поиск" : "Search", tab: .globalSearch)
                             catalogTabPill(isRU ? "Компрессоры" : "Compressors", tab: .bitzerCompressors)
+                            catalogTabPill(isRU ? "Теплообменники" : "Heat Exchangers", tab: .heatExchangers)
                             catalogTabPill(isRU ? "Электрика" : "Switchgear", tab: .switchgear)
                             catalogTabPill("R410A", tab: .r410aRating)
                             catalogTabPill(isRU ? "Масло и ЧРП" : "Oil & VFD", tab: .rules)
@@ -86,6 +89,8 @@ public struct CatalogBrowserView: View {
                     globalSearchSection(isRU: isRU)
                 case .bitzerCompressors:
                     bitzerCompressorsSections(isRU: isRU)
+                case .heatExchangers:
+                    heatExchangersSection(isRU: isRU)
                 case .switchgear:
                     switchgearSection(isRU: isRU)
                 case .r410aRating:
@@ -782,6 +787,82 @@ public struct CatalogBrowserView: View {
                     .padding(.vertical, 2)
                 }
             }
+        }
+    }
+
+    // MARK: - Verified Heat Exchanger Series (Güntner / thermofin®)
+
+    @ViewBuilder
+    private func heatExchangersSection(isRU: Bool) -> some View {
+        let filtered = M04HeatExchangerCatalog.allSeries.filter { series in
+            if let role = hxRoleFilter, series.role != role {
+                return false
+            }
+            let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !q.isEmpty else { return true }
+            return series.manufacturer.rawValue.localizedCaseInsensitiveContains(q)
+                || series.seriesCode.localizedCaseInsensitiveContains(q)
+                || series.summaryRU.localizedCaseInsensitiveContains(q)
+                || series.summaryEN.localizedCaseInsensitiveContains(q)
+                || series.supportedRefrigerants.contains { $0.rawValue.localizedCaseInsensitiveContains(q) }
+        }
+
+        Section {
+            Picker(isRU ? "Тип аппарата" : "Exchanger Type", selection: Binding(
+                get: { hxRoleFilter },
+                set: { hxRoleFilter = $0 }
+            )) {
+                Text(isRU ? "Все" : "All").tag(M04ExchangerRole?.none)
+                Text(isRU ? "Испарители (ВОП)" : "Evaporators").tag(M04ExchangerRole?.some(.evaporator))
+                Text(isRU ? "Конденсаторы" : "Condensers").tag(M04ExchangerRole?.some(.condenser))
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text(isRU ? "Фильтр теплообменников (EN 328 / EN 327)" : "Heat Exchanger Filter (EN 328 / EN 327)")
+        }
+
+        Section {
+            Text(
+                isRU
+                    ? "Показаны подтверждённые серии из локальных PDF-каталогов (sources/manifest.json). Номинальная мощность конкретной модели не выдумывается — для точного подбора используйте Güntner GPC или листы thermofin®."
+                    : "Verified series metadata from local registered PDFs (sources/manifest.json). Exact model capacities are never fabricated — use Güntner GPC or thermofin® rating sheets."
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+
+            ForEach(filtered) { series in
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text("\(series.manufacturer.rawValue) \(series.seriesCode)")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text(series.role == .evaporator ? (isRU ? "Испаритель" : "Evaporator") : (isRU ? "Конденсатор" : "Condenser"))
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(series.role == .evaporator ? Color.blue.opacity(0.14) : Color.orange.opacity(0.14))
+                            .foregroundStyle(series.role == .evaporator ? .blue : .orange)
+                            .clipShape(Capsule())
+                    }
+                    Text(isRU ? series.summaryRU : series.summaryEN)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text((isRU ? "Хладагенты: " : "Refrigerants: ") + series.supportedRefrigerants.map(\.rawValue).joined(separator: ", "))
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.primary)
+                    if !series.defrostOptions.isEmpty {
+                        Text((isRU ? "Оттайка: " : "Defrost: ") + series.defrostOptions.joined(separator: ", "))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("\(series.sourceCitation.documentCode) • SHA: \(String((series.sourceCitation.sha256 ?? "n/a").prefix(12)))…")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.vertical, 3)
+            }
+        } header: {
+            Text(isRU ? "Серии Güntner и thermofin® (\(filtered.count))" : "Güntner & thermofin® Series (\(filtered.count))")
         }
     }
 

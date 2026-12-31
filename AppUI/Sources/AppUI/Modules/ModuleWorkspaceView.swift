@@ -440,6 +440,52 @@ public struct ModuleWorkspaceView: View {
                         LabeledContent(isRU ? "Коэфф. U (с загрязн.)" : "Overall U (fouled)", value: String(format: isRU ? "%.1f Вт/(м²·К)" : "%.1f W/(m²·K)", u.value(in: .wPerM2K))).monospacedDigit()
                     }
                 }
+                if let rating = out.standardRatingAssessment {
+                    Section(isRU ? "Эквивалент \(rating.condition.rawValue) и серии" : "\(rating.condition.rawValue) Equivalent & Series") {
+                        LabeledContent(
+                            isRU ? "Стандартный режим" : "Standard Condition",
+                            value: rating.condition.rawValue
+                        )
+                        LabeledContent(
+                            isRU ? "Эквивалентная номинальная Q" : "Equivalent Nominal Q",
+                            value: String(format: isRU ? "%.2f кВт" : "%.2f kW", rating.equivalentNominalCapacity.value(in: .kilowatt))
+                        )
+                        .monospacedDigit()
+                        if let fin = rating.recommendedFinSpacingMm {
+                            LabeledContent(
+                                isRU ? "Рекоменд. шаг ламелей" : "Recommended Fin Spacing",
+                                value: fin
+                            )
+                        }
+                        if rating.matchingSeries.isEmpty {
+                            Text(
+                                isRU
+                                    ? "В локальном каталоге нет подтверждённых серий для \(out.refrigerant.rawValue) (без подмены хладагента)."
+                                    : "No verified bundled series matches \(out.refrigerant.rawValue) (zero substitution)."
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        } else {
+                            ForEach(rating.matchingSeries) { series in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(series.manufacturer.rawValue) \(series.seriesCode)")
+                                        .font(.caption.weight(.semibold))
+                                    Text(isRU ? series.summaryRU : series.summaryEN)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.vertical, 2)
+                            }
+                        }
+                        Text(
+                            isRU
+                                ? "Эквивалентная мощность \(rating.condition.rawValue). Точный подбор модели и габаритов выполняется по официальным листам Güntner GPC / thermofin® (без выдуманных кВт)."
+                                : rating.catalogSelectionNote
+                        )
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    }
+                }
             }
 
         case .m05(let res):

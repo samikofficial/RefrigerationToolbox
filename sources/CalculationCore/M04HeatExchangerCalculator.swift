@@ -93,6 +93,7 @@ public struct M04HeatExchangerOutput: Sendable, Hashable, Codable {
     public let requiredArea: Area?
     public let airDensityCorrectionRatio: DimensionlessRatio
     public let secondaryFluidDuty: ThermalPower?
+    public let standardRatingAssessment: M04StandardRatingAssessment?
 
     public init(
         role: M04ExchangerRole,
@@ -109,7 +110,8 @@ public struct M04HeatExchangerOutput: Sendable, Hashable, Codable {
         fouledOverallU: HeatTransferCoeff?,
         requiredArea: Area?,
         airDensityCorrectionRatio: DimensionlessRatio,
-        secondaryFluidDuty: ThermalPower?
+        secondaryFluidDuty: ThermalPower?,
+        standardRatingAssessment: M04StandardRatingAssessment? = nil
     ) {
         self.role = role
         self.refrigerant = refrigerant
@@ -126,6 +128,7 @@ public struct M04HeatExchangerOutput: Sendable, Hashable, Codable {
         self.requiredArea = requiredArea
         self.airDensityCorrectionRatio = airDensityCorrectionRatio
         self.secondaryFluidDuty = secondaryFluidDuty
+        self.standardRatingAssessment = standardRatingAssessment
     }
 }
 
@@ -390,6 +393,42 @@ public enum M04HeatExchangerCalculator {
                 secDuty = try ThermalPower.watt(qSecW)
             }
 
+            // EN 328 / EN 327 DT1 is ALWAYS defined against air INLET temperature, not counterflow outlet.
+            let standardDT1: TemperatureDelta
+            switch input.role {
+            case .evaporator:
+                standardDT1 = input.secondaryFluid.inletTemp - sat.dewTemp
+            case .condenser:
+                standardDT1 = sat.dewTemp - input.secondaryFluid.inletTemp
+            }
+            let ratingAssessment = try M04HeatExchangerCatalog.evaluateStandardRating(
+                role: input.role,
+                refrigerant: input.refrigerant,
+                heatDuty: duty,
+                airInletTemp: input.secondaryFluid.inletTemp,
+                deltaT1: standardDT1,
+                airDensityCorrectionRatio: airDensityRatio
+            )
+            trace.addSource(M04HeatExchangerCatalog.en328En327Citation)
+            for series in ratingAssessment.matchingSeries {
+                trace.addSource(series.sourceCitation)
+            }
+            for warning in ratingAssessment.warnings {
+                trace.addWarning(code: "M04_STANDARD_RATING_NOTE", message: warning)
+            }
+            trace.addStep(
+                id: "M04-EN328-EN327-RATING",
+                description: "Equivalent \(ratingAssessment.condition.rawValue) nominal duty and verified Güntner/thermofin® series check",
+                equation: "Q_nom_eq = Q_site * (DT1_std / DT1_site) / (rho_air / rho_0)",
+                result: String(
+                    format: "%@: Q_nom_eq=%.2f kW, matched_series=%d",
+                    ratingAssessment.condition.rawValue,
+                    ratingAssessment.equivalentNominalCapacity.value(in: .kilowatt),
+                    ratingAssessment.matchingSeries.count
+                ),
+                sourceRef: "EN 328 / EN 327; sources/manifest.json"
+            )
+
             trace.addStep(
                 id: "M04_LMTD_SIZING",
                 description: "Counterflow LMTD with zeotropic bubble/dew bounds and fouling resistance",
@@ -413,7 +452,8 @@ public enum M04HeatExchangerCalculator {
                     fouledOverallU: fouledU,
                     requiredArea: area,
                     airDensityCorrectionRatio: airDensityRatio,
-                    secondaryFluidDuty: secDuty
+                    secondaryFluidDuty: secDuty,
+                    standardRatingAssessment: ratingAssessment
                 )
             )
         } catch let thermoErr as ThermoError {

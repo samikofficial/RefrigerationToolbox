@@ -230,4 +230,83 @@ final class ModuleReportAdaptersTests: XCTestCase {
         XCTAssertTrue(sec.typedResults.contains { $0.key == "feeder_DEFROST-1_siemens" })
         XCTAssertTrue(sec.typedResults.contains { $0.key == "feeder_DEFROST-1_abb" })
     }
+
+    func testM04AdapterExportsEN328AndMatchingSeriesAndBlocksWhenBlocked() throws {
+        let dummySat = try SaturationPair(
+            pressure: try AbsolutePressure.bar(2.16),
+            bubbleTemp: try Temperature.celsius(-8.0),
+            dewTemp: try Temperature.celsius(-8.0)
+        )
+        let rating = try M04HeatExchangerCatalog.evaluateStandardRating(
+            role: .evaporator,
+            refrigerant: .R134a,
+            heatDuty: try ThermalPower.kW(12.0),
+            airInletTemp: try Temperature.celsius(0.0),
+            deltaT1: try TemperatureDelta.kelvinDelta(8.0),
+            airDensityCorrectionRatio: try DimensionlessRatio(rawRatio: 1.0)
+        )
+        let out = M04HeatExchangerOutput(
+            role: .evaporator,
+            refrigerant: .R134a,
+            saturation: dummySat,
+            tempReferenceUsed: .dewPoint,
+            heatDuty: try ThermalPower.kW(12.0),
+            deltaT1: try TemperatureDelta.kelvinDelta(8.0),
+            deltaT2: try TemperatureDelta.kelvinDelta(4.0),
+            lmtd: try TemperatureDelta.kelvinDelta(5.77),
+            effectiveTempDiff: try TemperatureDelta.kelvinDelta(5.77),
+            foulingFactorUsed: try ThermalResistance.m2KPerWatt(0.000018),
+            cleanOverallU: nil,
+            fouledOverallU: nil,
+            requiredArea: nil,
+            airDensityCorrectionRatio: try DimensionlessRatio(rawRatio: 1.0),
+            secondaryFluidDuty: nil,
+            standardRatingAssessment: rating
+        )
+        let validTrace = CalculationTrace(
+            moduleId: .m04,
+            mode: .fast,
+            thermoBackend: "test",
+            inputs: [],
+            assumptions: [],
+            steps: [],
+            warnings: [],
+            blockers: [],
+            sources: []
+        )
+        let validResult = CalculationResult(
+            output: out,
+            status: .valid,
+            warnings: [],
+            blockers: [],
+            trace: validTrace
+        )
+        let sec = try ReportSectionAdapter.adaptM04(validResult)
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "en_standard_condition" && $0.renderedValue(language: .en) == "EN 328 SC2" })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "equivalent_nominal_capacity" })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "matching_hx_series" && $0.renderedValue(language: .en).contains("GACC RX") })
+
+        let blocker = CalculationWarning(severity: .blocker, code: "M04_TEMP_CROSS", message: "Temperature cross")
+        let blockedTrace = CalculationTrace(
+            moduleId: .m04,
+            mode: .fast,
+            thermoBackend: "test",
+            inputs: [],
+            assumptions: [],
+            steps: [],
+            warnings: [],
+            blockers: [blocker],
+            sources: []
+        )
+        let blockedResult = CalculationResult<M04HeatExchangerOutput>(
+            output: nil,
+            status: .blocked,
+            warnings: [],
+            blockers: [blocker],
+            trace: blockedTrace
+        )
+        let blockedSec = try ReportSectionAdapter.adaptM04(blockedResult)
+        XCTAssertEqual(blockedSec.status, .blocked)
+        XCTAssertTrue(blockedSec.typedResults.isEmpty)
+    }
 }
