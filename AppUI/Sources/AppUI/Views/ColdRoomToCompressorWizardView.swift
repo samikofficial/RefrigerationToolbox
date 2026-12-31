@@ -374,7 +374,7 @@ public struct ColdRoomToCompressorWizardView: View {
 
             // DIN EN 328 Air Cooler / Fin-Pitch Guidance
             if let t0 = outcome.t0C {
-                let guidance = Self.airCoolerGuidance(roomTempC: (Double(roomTempText.replacingOccurrences(of: ",", with: ".")) ?? 0), t0C: t0, isRU: isRU)
+                let guidance = Self.airCoolerGuidance(roomTempC: (Double(chamberTempText.replacingOccurrences(of: ",", with: ".")) ?? 0), t0C: t0, isRU: isRU)
                 VStack(alignment: .leading, spacing: 4) {
                     Label(isRU ? "Ориентир по воздухоохладителю (DIN EN 328)" : "Air-Cooler Guidance (DIN EN 328)", systemImage: "wind")
                         .font(.caption.weight(.semibold))
