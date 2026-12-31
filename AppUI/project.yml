@@ -43,6 +43,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.refrigerationtoolbox.entitlements
         DEFINES_MODULE: YES
+        GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - sdk: StoreKit.framework
 
@@ -55,6 +56,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.refrigerationtoolbox.reportenginepdf
         DEFINES_MODULE: YES
+        GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - package: RefrigerationCore
         product: CoreUnits
