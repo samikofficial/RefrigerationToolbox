@@ -43,6 +43,7 @@ final class M13ElectricalSwitchgearTests: XCTestCase {
         XCTAssertEqual(sw.siemens.contactorCount, 1)
 
         XCTAssertEqual(sw.abb.motorStarterProtector?.orderNumber, "MS165-65")
+        XCTAssertEqual(sw.abb.motorStarterProtector?.magneticTripCurrent?.value(in: .ampere) ?? 0.0, 975.0, accuracy: 1e-6)
         XCTAssertEqual(sw.abb.contactor?.orderNumber, "AF65")
         XCTAssertEqual(sw.abb.contactor?.ratedAC3Current400V.value(in: .ampere) ?? 0.0, 65.0, accuracy: 1e-6)
         XCTAssertEqual(sw.abb.contactorCount, 1)
@@ -212,5 +213,8 @@ final class M13ElectricalSwitchgearTests: XCTestCase {
         let sw = try XCTUnwrap(calc.calculate(input: input).output?.switchgearSelection)
         XCTAssertEqual(sw.siemens.motorStarterProtector?.orderNumber, "3RV2021-4BA10")
         XCTAssertTrue(sw.siemens.warnings.contains { $0.contains("magnetic trip") })
+        XCTAssertEqual(sw.abb.motorStarterProtector?.orderNumber, "MS132-20")
+        XCTAssertEqual(sw.abb.motorStarterProtector?.magneticTripCurrent?.value(in: .ampere) ?? 0.0, 300.0, accuracy: 1e-6)
+        XCTAssertTrue(sw.abb.warnings.contains { $0.contains("magnetic trip") })
     }
 }

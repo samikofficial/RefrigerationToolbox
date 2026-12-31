@@ -55,7 +55,7 @@ public struct HandbookArticle: Identifiable, Hashable, Sendable {
     public func subtitle(isRU: Bool) -> String { isRU ? subtitleRU : subtitleEN }
 }
 
-/// Curated offline Engineering Handbook (9 field-tested guides).
+/// Curated offline Engineering Handbook (10 field-tested guides).
 /// Grounded strictly in standard refrigeration physics and RF/EN norms (zero fabricated data).
 public enum EngineeringHandbookContent {
     public static let articles: [HandbookArticle] = [

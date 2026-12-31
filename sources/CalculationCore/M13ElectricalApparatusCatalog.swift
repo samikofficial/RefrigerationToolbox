@@ -250,6 +250,7 @@ public enum M13ElectricalApparatusCatalog {
         _ frame: String,
         _ minA: Double,
         _ maxA: Double,
+        _ magA: Double,
         _ powerKW: Double
     ) -> M13MotorStarterProtectorSpec {
         M13MotorStarterProtectorSpec(
@@ -260,7 +261,7 @@ public enum M13ElectricalApparatusCatalog {
             frameSize: frame,
             overloadMin: amp(minA),
             overloadMax: amp(maxA),
-            magneticTripCurrent: nil,
+            magneticTripCurrent: amp(magA),
             maxMotorPower400V: kw(powerKW),
             sourceCitation: abbMSPCitation
         )
@@ -309,28 +310,28 @@ public enum M13ElectricalApparatusCatalog {
     ]
 
     public static let abbMSPs: [M13MotorStarterProtectorSpec] = [
-        // MS132 (0.10–32 A)
-        abbMSP("MS132", "MS132-0.16", "MS132", 0.10, 0.16, 0.03),
-        abbMSP("MS132", "MS132-0.25", "MS132", 0.16, 0.25, 0.06),
-        abbMSP("MS132", "MS132-0.4", "MS132", 0.25, 0.40, 0.09),
-        abbMSP("MS132", "MS132-0.63", "MS132", 0.40, 0.63, 0.18),
-        abbMSP("MS132", "MS132-1.0", "MS132", 0.63, 1.00, 0.25),
-        abbMSP("MS132", "MS132-1.6", "MS132", 1.00, 1.60, 0.55),
-        abbMSP("MS132", "MS132-2.5", "MS132", 1.60, 2.50, 0.75),
-        abbMSP("MS132", "MS132-4.0", "MS132", 2.50, 4.00, 1.5),
-        abbMSP("MS132", "MS132-6.3", "MS132", 4.00, 6.30, 2.2),
-        abbMSP("MS132", "MS132-10", "MS132", 6.30, 10.0, 4.0),
-        abbMSP("MS132", "MS132-12", "MS132", 8.00, 12.0, 5.5),
-        abbMSP("MS132", "MS132-16", "MS132", 10.0, 16.0, 7.5),
-        abbMSP("MS132", "MS132-20", "MS132", 16.0, 20.0, 9.0),
-        abbMSP("MS132", "MS132-25", "MS132", 20.0, 25.0, 11.5),
-        abbMSP("MS132", "MS132-32", "MS132", 25.0, 32.0, 15.0),
-        // MS165 (> 32–80 A)
-        abbMSP("MS165", "MS165-42", "MS165", 30.0, 42.0, 22.0),
-        abbMSP("MS165", "MS165-54", "MS165", 40.0, 54.0, 22.0),
-        abbMSP("MS165", "MS165-65", "MS165", 52.0, 65.0, 30.0),
-        abbMSP("MS165", "MS165-73", "MS165", 62.0, 73.0, 37.0),
-        abbMSP("MS165", "MS165-80", "MS165", 70.0, 80.0, 45.0),
+        // MS132 (0.10–32 A) — nominal instantaneous magnetic trip Ii (midpoint of ABB ±20% band)
+        abbMSP("MS132", "MS132-0.16", "MS132", 0.10, 0.16, 1.56, 0.03),
+        abbMSP("MS132", "MS132-0.25", "MS132", 0.16, 0.25, 2.44, 0.06),
+        abbMSP("MS132", "MS132-0.4", "MS132", 0.25, 0.40, 3.90, 0.09),
+        abbMSP("MS132", "MS132-0.63", "MS132", 0.40, 0.63, 6.14, 0.18),
+        abbMSP("MS132", "MS132-1.0", "MS132", 0.63, 1.00, 11.5, 0.25),
+        abbMSP("MS132", "MS132-1.6", "MS132", 1.00, 1.60, 18.4, 0.55),
+        abbMSP("MS132", "MS132-2.5", "MS132", 1.60, 2.50, 28.8, 0.75),
+        abbMSP("MS132", "MS132-4.0", "MS132", 2.50, 4.00, 50.0, 1.5),
+        abbMSP("MS132", "MS132-6.3", "MS132", 4.00, 6.30, 78.8, 2.2),
+        abbMSP("MS132", "MS132-10", "MS132", 6.30, 10.0, 150.0, 4.0),
+        abbMSP("MS132", "MS132-12", "MS132", 8.00, 12.0, 180.0, 5.5),
+        abbMSP("MS132", "MS132-16", "MS132", 10.0, 16.0, 240.0, 7.5),
+        abbMSP("MS132", "MS132-20", "MS132", 16.0, 20.0, 300.0, 9.0),
+        abbMSP("MS132", "MS132-25", "MS132", 20.0, 25.0, 375.0, 11.5),
+        abbMSP("MS132", "MS132-32", "MS132", 25.0, 32.0, 480.0, 15.0),
+        // MS165 (> 32–80 A) — nominal instantaneous magnetic trip Ii per ABB MS165 datasheet
+        abbMSP("MS165", "MS165-42", "MS165", 30.0, 42.0, 630.0, 22.0),
+        abbMSP("MS165", "MS165-54", "MS165", 40.0, 54.0, 810.0, 22.0),
+        abbMSP("MS165", "MS165-65", "MS165", 52.0, 65.0, 975.0, 30.0),
+        abbMSP("MS165", "MS165-73", "MS165", 62.0, 73.0, 1022.0, 37.0),
+        abbMSP("MS165", "MS165-80", "MS165", 70.0, 80.0, 1120.0, 45.0),
     ]
 
     public static let siemensContactors: [M13ContactorSpec] = [
@@ -519,13 +520,17 @@ public enum M13ElectricalApparatusSelector {
             rcbo1PN = rcbos1PN.first { $0.ratedCurrent.value(in: .ampere) >= runA - 1e-6 }
             rcbo3PN = rcbos3PN.first { $0.ratedCurrent.value(in: .ampere) >= runA - 1e-6 }
 
+            var rcboNotes: [String] = []
             if brand == .siemens && phaseCount == .threePhase {
-                rcboNote = "For 3P+N circuits on Siemens use 4-pole 5SV3 RCCB + 5SY MCB (or 4P 5SU1 where available); 5SU1 1P+N shown for auxiliary/defrost/control lines."
-            } else if load.category == .compressor {
-                rcboNote = "Primary compressor protection is MSP + Contactor. RCBO (30 mA, Type A, C) applies to defrost heaters, drain/frame heaters, lighting, and wet-zone auxiliary lines."
-            } else if rcbo1PN == nil && rcbo3PN == nil {
-                rcboNote = String(format: "Current %.1f A exceeds compact RCBO range — use separate RCCB + MCB.", runA)
+                rcboNotes.append("For 3P+N circuits on Siemens use 4-pole 5SV3 RCCB + 5SY MCB (or 4P 5SU1 where available); 5SU1 1P+N shown for auxiliary/defrost/control lines.")
             }
+            if load.category == .compressor {
+                rcboNotes.append("Primary compressor protection is MSP + Contactor. RCBO (30 mA, Type A, C) applies to defrost heaters, drain/frame heaters, lighting, and wet-zone auxiliary lines.")
+            }
+            if rcbo1PN == nil && rcbo3PN == nil {
+                rcboNotes.append(String(format: "Current %.1f A exceeds compact RCBO range — use separate RCCB + MCB.", runA))
+            }
+            rcboNote = rcboNotes.isEmpty ? nil : rcboNotes.joined(separator: " ")
         }
 
         return M13BrandSwitchgearRecommendation(

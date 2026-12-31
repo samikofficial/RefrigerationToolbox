@@ -152,4 +152,48 @@ final class ModuleReportAdaptersTests: XCTestCase {
         XCTAssertTrue(sec.statePoints.isEmpty)
         XCTAssertFalse(sec.trace.blockers.isEmpty)
     }
+
+    func testM13AdapterIncludesSiemensAndABBSwitchgearInReport() throws {
+        let m13Valid = M13ElectricalAndAutomationCalculator().calculate(
+            input: M13Input(
+                mode: .fast,
+                supply: M13SupplySpec(
+                    phaseCount: .threePhase,
+                    motorNominalVoltage: try Voltage.volts(400.0),
+                    gridVoltage: try Voltage.volts(400.0),
+                    supplyFrequency: try Frequency.hz(50.0)
+                ),
+                loads: [
+                    M13ElectricalLoadItem(
+                        id: "comp-55a",
+                        category: .compressor,
+                        maxOperatingCurrentMRA: try ElectricCurrent.amperes(55.0)
+                    )
+                ]
+            )
+        )
+        let sec = try ReportSectionAdapter.adaptM13(m13Valid)
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "siemens_msp" && $0.renderedValue(language: .en).contains("3RV2041-4JA10") })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "siemens_msp" && $0.renderedValue(language: .en).contains("3RV1041-4JA10") })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "siemens_contactor" && $0.renderedValue(language: .en).contains("3RT2037") })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "abb_msp" && $0.renderedValue(language: .en).contains("MS165-65") })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "abb_contactor" && $0.renderedValue(language: .en).contains("AF65") })
+
+        // Verify .blocked emits zero rows (strict zero-number guard)
+        let m13Blocked = M13ElectricalAndAutomationCalculator().calculate(
+            input: M13Input(
+                mode: .fast,
+                supply: M13SupplySpec(
+                    phaseCount: .threePhase,
+                    motorNominalVoltage: try Voltage.volts(400.0),
+                    gridVoltage: try Voltage.volts(400.0),
+                    supplyFrequency: try Frequency.hz(50.0)
+                ),
+                loads: []
+            )
+        )
+        XCTAssertEqual(m13Blocked.status, .blocked)
+        let blockedSec = try ReportSectionAdapter.adaptM13(m13Blocked)
+        XCTAssertTrue(blockedSec.typedResults.isEmpty)
+    }
 }

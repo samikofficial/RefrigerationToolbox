@@ -146,6 +146,8 @@ public final class ProjectWorkspaceViewModel {
         let projName = project.name
         let lang: M10ReportLanguage = env.unitPreferences.isRU ? .ru : .en
         let ref = plantRefrigerant
+        let pue7 = env.pue7CablesDataset
+        let primaryCompressor = env.compressorQueryService?.records.first(where: { $0.manufacturer.uppercased() == "BITZER" && $0.maxOperatingCurrent != nil })
 
         let result: PlantWorkflowResult? = await Task.detached(priority: .userInitiated) {
             guard let t0 = try? Temperature.celsius(t0Val),
@@ -155,6 +157,10 @@ public final class ProjectWorkspaceViewModel {
                   let q0 = try? ThermalPower.kW(q0Val) else {
                 return nil
             }
+            let u400 = try? Voltage.volts(400.0)
+            let f50 = try? Frequency.hz(50.0)
+            let pf85 = try? PowerFactor(rawValue: 0.85)
+            let len25 = try? Length.meter(25.0)
             let req = PlantWorkflowRequest(
                 mode: .fast,
                 projectId: projId,
@@ -166,7 +172,15 @@ public final class ProjectWorkspaceViewModel {
                 usefulSuperheat: sh,
                 subcooling: sc,
                 atmosphericReference: atm,
-                fallbackCoolingCapacity: q0
+                fallbackCoolingCapacity: q0,
+                electricalCompressor: primaryCompressor,
+                pue7Dataset: pue7,
+                electricalNominalVoltage: u400,
+                electricalGridVoltage: u400,
+                electricalFrequency: f50,
+                electricalPowerFactor: pf85,
+                electricalStartingMethod: .directOnLine,
+                electricalCableLength: len25
             )
             return PlantWorkflowOrchestrator().execute(request: req, thermo: thermo)
         }.value
@@ -735,6 +749,14 @@ public struct ProjectWorkspaceView: View {
                                 )
                             }
                             Spacer(minLength: 0)
+                        }
+                        if let sw = m13.switchgearSelection {
+                            let sLine = "\(sw.siemens.motorStarterProtector?.orderNumber ?? "—") / \(sw.siemens.contactor?.orderNumber ?? "—")"
+                            let aLine = "\(sw.abb.motorStarterProtector?.orderNumber ?? "—") / \(sw.abb.contactor?.orderNumber ?? "—")"
+                            Text("Siemens: \(sLine)  •  ABB: \(aLine)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }

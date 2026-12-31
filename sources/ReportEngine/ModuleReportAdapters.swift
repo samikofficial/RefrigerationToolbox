@@ -345,8 +345,61 @@ public enum ReportSectionAdapter {
                 rows.append(.init(key: "cable_vdrop", label: "Voltage Drop", typedValue: .voltage(cable.voltageDrop)))
                 rows.append(.init(key: "cable_vdrop_pct", label: "Voltage Drop (%)", typedValue: .percentage(cable.voltageDropPercent)))
             }
+            if let sw = out.switchgearSelection {
+                appendSwitchgearRows(sw.siemens, prefix: "siemens", labelPrefix: "Siemens", into: &rows)
+                appendSwitchgearRows(sw.abb, prefix: "abb", labelPrefix: "ABB", into: &rows)
+            }
         }
         return try makeSection(result, moduleId: .m13, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    private static func appendSwitchgearRows(
+        _ rec: M13BrandSwitchgearRecommendation,
+        prefix: String,
+        labelPrefix: String,
+        into rows: inout [ReportValueRow]
+    ) {
+        let mspText: String
+        if let msp = rec.motorStarterProtector {
+            let legacyPart = msp.legacyOrderNumber.map { ", replaces \($0)" } ?? ""
+            mspText = String(
+                format: "%@ (%.2f–%.2f A%@)",
+                msp.orderNumber,
+                msp.overloadMin.value(in: .ampere),
+                msp.overloadMax.value(in: .ampere),
+                legacyPart
+            )
+        } else {
+            mspText = rec.mspNote ?? "N/A"
+        }
+        rows.append(.init(key: "\(prefix)_msp", label: "\(labelPrefix) MSP", typedValue: .text(mspText)))
+
+        let contText: String
+        if let cont = rec.contactor {
+            contText = String(
+                format: "%@ × %d (%.0f A AC-3)",
+                cont.orderNumber,
+                rec.contactorCount,
+                cont.ratedAC3Current400V.value(in: .ampere)
+            )
+        } else {
+            contText = rec.contactorNote ?? "N/A"
+        }
+        rows.append(.init(key: "\(prefix)_contactor", label: "\(labelPrefix) Contactor", typedValue: .text(contText)))
+
+        let rcboParts: [String] = [
+            rec.rcbo1PN.map { "\($0.typeDesignation) (\($0.orderNumber))" },
+            rec.rcbo3PN.map { "\($0.typeDesignation) (\($0.orderNumber))" }
+        ].compactMap { $0 }
+        let rcboText: String
+        if rcboParts.isEmpty {
+            rcboText = rec.rcboNote ?? "N/A"
+        } else if let note = rec.rcboNote, !note.isEmpty {
+            rcboText = rcboParts.joined(separator: "; ") + " — " + note
+        } else {
+            rcboText = rcboParts.joined(separator: "; ")
+        }
+        rows.append(.init(key: "\(prefix)_rcbo", label: "\(labelPrefix) RCBO (30 mA, Type A, C)", typedValue: .text(rcboText)))
     }
 
     // MARK: - M14 Marine Refrigeration
