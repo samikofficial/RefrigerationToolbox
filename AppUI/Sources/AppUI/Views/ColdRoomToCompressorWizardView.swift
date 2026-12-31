@@ -68,13 +68,17 @@ public struct ColdRoomToCompressorWizardView: View {
                         ]
                 )
 
-                // Danfoss Coolselector-style chamber presets
+                // Danfoss Coolselector-style chamber presets (8 practical regimes)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
+                        chamberPresetChip(title: isRU ? "Молочка +2°C" : "Dairy +2°C", temp: "2", insMM: "80", dT: "7")
                         chamberPresetChip(title: isRU ? "Охлаждение 0°C" : "Chilled 0°C", temp: "0", insMM: "80", dT: "7")
-                        chamberPresetChip(title: isRU ? "Морозильная -18°C" : "Freezer -18°C", temp: "-18", insMM: "120", dT: "8")
-                        chamberPresetChip(title: isRU ? "Шоковая -35°C" : "Blast -35°C", temp: "-35", insMM: "150", dT: "8")
+                        chamberPresetChip(title: isRU ? "Мясо/птица 0°C" : "Beef/Poultry 0°C", temp: "0", insMM: "80", dT: "6")
+                        chamberPresetChip(title: isRU ? "Рыба −2°C" : "Fish −2°C", temp: "-2", insMM: "100", dT: "6")
                         chamberPresetChip(title: isRU ? "Овощи +4°C" : "Produce +4°C", temp: "4", insMM: "80", dT: "6")
+                        chamberPresetChip(title: isRU ? "Цветы +6°C" : "Flowers +6°C", temp: "6", insMM: "60", dT: "6")
+                        chamberPresetChip(title: isRU ? "Морозильная −18°C" : "Freezer −18°C", temp: "-18", insMM: "120", dT: "8")
+                        chamberPresetChip(title: isRU ? "Шоковая −35°C" : "Blast −35°C", temp: "-35", insMM: "150", dT: "8")
                     }
                 }
 
@@ -117,6 +121,31 @@ public struct ColdRoomToCompressorWizardView: View {
                         }
                         .pickerStyle(.menu)
                         .tint(AppTheme.accent)
+                    }
+                    if !env.unitPreferences.favoriteRefrigerants.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(env.unitPreferences.favoriteRefrigerants, id: \.self) { ref in
+                                    let isSelected = (refrigerant == ref)
+                                    Button {
+                                        refrigerant = ref
+                                    } label: {
+                                        Text(ref.rawValue)
+                                            .font(.caption.weight(.semibold))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(isSelected ? AppTheme.accent : AppTheme.pageBackground)
+                                            .foregroundStyle(isSelected ? .white : .primary)
+                                            .clipShape(Capsule())
+                                            .overlay(
+                                                Capsule()
+                                                    .strokeBorder(isSelected ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
                     }
                     if let foods = env.foodPropertiesDataset, !foods.products.isEmpty {
                         Divider()
@@ -279,7 +308,7 @@ public struct ColdRoomToCompressorWizardView: View {
 
     @ViewBuilder
     private func chamberPresetChip(title: String, temp: String, insMM: String, dT: String) -> some View {
-        let isActive = chamberTempText == temp
+        let isActive = chamberTempText == temp && insulationMMText == insMM && deltaTEvapText == dT
         Button {
             chamberTempText = temp
             insulationMMText = insMM

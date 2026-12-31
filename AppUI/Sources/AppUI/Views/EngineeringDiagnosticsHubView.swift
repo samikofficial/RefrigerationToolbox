@@ -141,6 +141,39 @@ public struct EngineeringDiagnosticsHubView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.cardPadding) {
+                NavigationLink {
+                    SymptomTroubleshooterView()
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "stethoscope")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(.white.opacity(0.18))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(isRU ? "Диагност по симптомам" : "Symptom Troubleshooter")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                            Text(isRU ? "12 типовых неисправностей • LP/HP/SH/SC" : "12 typical faults • LP/HP/SH/SC")
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.88))
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+                    .padding(AppTheme.cardPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppTheme.heroGradient)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
                 EngineeringMetricCard(
                     title: isRU ? "Диагностических модулей" : "Diagnostic Estimators",
                     value: "\(Self.tools.count)",

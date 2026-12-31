@@ -157,6 +157,14 @@ public struct CatalogBrowserView: View {
 
         Section(isRU ? "Термины и стандарты" : "Terms & Standards") {
             NavigationLink {
+                FieldChecklistsView()
+            } label: {
+                Label(
+                    isRU ? "Чек-листы монтажника (4)" : "Field Checklists (4)",
+                    systemImage: "checklist"
+                )
+            }
+            NavigationLink {
                 EngineeringGlossaryView()
             } label: {
                 Label(

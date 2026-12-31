@@ -150,6 +150,14 @@ public struct EngineeringHandbookView: View {
 
             Section(isRU ? "Быстрые термины" : "Quick Terms") {
                 NavigationLink {
+                    FieldChecklistsView()
+                } label: {
+                    Label(
+                        isRU ? "Чек-листы монтажника (4)" : "Field Checklists (4)",
+                        systemImage: "checklist"
+                    )
+                }
+                NavigationLink {
                     EngineeringGlossaryView()
                 } label: {
                     Label(
