@@ -31,6 +31,9 @@ public struct CompressorQuickSelectorView: View {
         public let requiredFlowM3H: Double
         public let displacementM3H: Double
         public let ratio: Double
+        public let envelopeVerified: Bool
+        public let sourceId: String
+        public let sourcePage: Int
     }
 
     private struct SelectionOutcome {
@@ -346,9 +349,13 @@ public struct CompressorQuickSelectorView: View {
                 }
             }
 
-            Text(isRU ? "Конверт: не верифицирован" : "Envelope: not verified")
+            Text(
+                item.envelopeVerified
+                    ? (isRU ? "Границы сетки: подтверждены (\(item.sourceId), с. \(item.sourcePage))" : "Grid bounds: verified (\(item.sourceId), p. \(item.sourcePage))")
+                    : (isRU ? "Конверт: не верифицирован (\(item.sourceId), с. \(item.sourcePage))" : "Envelope: not verified (\(item.sourceId), p. \(item.sourcePage))")
+            )
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(item.envelopeVerified ? AppTheme.statusValid : .secondary)
         }
         .engineeringCard()
     }
@@ -366,22 +373,6 @@ public struct CompressorQuickSelectorView: View {
     }
 
     // MARK: - Calculation & Screening Helpers (outside @ViewBuilder)
-
-    /// Returns ONLY series backed by verified refrigerant data in the bundled catalogs (AGENTS.md §2.5 / §2.6).
-    static func compatibleSeries(for refrigerant: Refrigerant) -> Set<String> {
-        switch refrigerant {
-        case .R717:
-            return ["NH3_OPEN_WA"]
-        case .R290:
-            return ["ECOLINE_PRO_HYDROCARBONS"]
-        case .R410A:
-            return ["ECOLINE_R410A"] // Backed by bitzer_r410a_rating_grid.json
-        case .R448A, .R449A:
-            return ["ECOLINE_HFC_HFO", "TWO_STAGE_RECIPROCATING"]
-        case .R32, .R404A, .R134a, .R507:
-            return [] // No per-refrigerant verified rating series in bundled v1 JSONs
-        }
-    }
 
     private static func evaluate(
         env: AppEnvironment,
@@ -434,21 +425,25 @@ public struct CompressorQuickSelectorView: View {
                 )
             }
             let vSucM3H = vSuc.value(in: .cubicMetersPerHour)
-            let allowedSeries = compatibleSeries(for: refrigerant)
+            let hasApprovedSeries = env.seriesApprovalsLoader?.hasAnyApprovedSeries(for: refrigerant) ?? false
             let matches = matchCompressors(
                 env: env,
                 refrigerant: refrigerant,
+                tEvapC: t0Val,
+                tCondC: tcVal,
                 suctionVolumeM3H: vSucM3H,
                 typeFilter: typeFilter
             )
             let assumptions = isRU ? [
                 "Точка привязки насыщения: dew point (для зеотропных смесей учитывается глайд).",
                 "Принято в быстром режиме M01: η_is = 70 %, η_em = 90 %, SH = \(shVal) ΔK, SC = \(scVal) ΔK.",
+                "Допуски серий и границы загружены из compressor_series_approvals_v1.json.",
                 "Отбор выполнен строго по геометрической подаче Vₕ ≥ V_suc (50 Гц) без подстановки произвольного ηᵥ.",
                 "Финальную точку и рабочий конверт подтверждайте полиномами производителя."
             ] : [
                 "Saturation reference: dew point (glide accounted for in zeotropic blends).",
                 "M01 fast-mode parameters: η_is = 70%, η_em = 90%, SH = \(shVal) ΔK, SC = \(scVal) ΔK.",
+                "Series approvals and bounds loaded from compressor_series_approvals_v1.json.",
                 "Screened strictly by geometric displacement Vₕ ≥ V_suc (50 Hz) without invented ηᵥ.",
                 "Always confirm final duty and operating envelope with manufacturer polynomials."
             ]
@@ -456,7 +451,7 @@ public struct CompressorQuickSelectorView: View {
                 cycleResult: cycleRes,
                 suctionFlowM3H: vSucM3H,
                 matches: matches,
-                noSeriesForRefrigerant: allowedSeries.isEmpty,
+                noSeriesForRefrigerant: !hasApprovedSeries,
                 assumptionsList: assumptions,
                 errorMessage: nil
             )
@@ -475,15 +470,17 @@ public struct CompressorQuickSelectorView: View {
     static func matchCompressors(
         env: AppEnvironment,
         refrigerant: Refrigerant,
+        tEvapC: Double,
+        tCondC: Double,
         suctionVolumeM3H: Double,
         typeFilter: TypeFilter = .all
     ) -> [MatchedCompressor] {
-        guard let queryService = env.compressorQueryService else { return [] }
-        let allowedSeries = compatibleSeries(for: refrigerant)
-        guard !allowedSeries.isEmpty else { return [] }
+        guard let queryService = env.compressorQueryService,
+              let approvals = env.seriesApprovalsLoader,
+              let tEvap = try? Temperature.celsius(tEvapC),
+              let tCond = try? Temperature.celsius(tCondC) else { return [] }
 
         let candidates = queryService.records.filter { rec in
-            guard allowedSeries.contains(rec.series) else { return false }
             switch typeFilter {
             case .all:
                 return true
@@ -496,6 +493,28 @@ public struct CompressorQuickSelectorView: View {
 
         var scored: [MatchedCompressor] = []
         for rec in candidates {
+            let check = approvals.check(
+                manufacturer: rec.manufacturer,
+                series: rec.series,
+                refrigerant: refrigerant,
+                tEvap: tEvap,
+                tCond: tCond
+            )
+            let isVerifiedBounds: Bool
+            let srcId: String
+            let srcPage: Int
+            switch check {
+            case .approvedVerifiedBounds(let sid, let pg):
+                isVerifiedBounds = true
+                srcId = sid
+                srcPage = pg
+            case .approvedEnvelopeUnverified(let sid, let pg):
+                isVerifiedBounds = false
+                srcId = sid
+                srcPage = pg
+            case .outOfEnvelope, .unsupportedRefrigerant:
+                continue
+            }
             guard let disp = rec.displacement50Hz else { continue }
             let dispM3H = disp.value(in: .cubicMetersPerHour)
             guard dispM3H >= suctionVolumeM3H else { continue }
@@ -506,11 +525,17 @@ public struct CompressorQuickSelectorView: View {
                     record: rec,
                     requiredFlowM3H: suctionVolumeM3H,
                     displacementM3H: dispM3H,
-                    ratio: ratio
+                    ratio: ratio,
+                    envelopeVerified: isVerifiedBounds,
+                    sourceId: srcId,
+                    sourcePage: srcPage
                 )
             )
         }
-        return Array(scored.sorted { $0.ratio < $1.ratio }.prefix(8))
+        return Array(scored.sorted {
+            if $0.envelopeVerified != $1.envelopeVerified { return $0.envelopeVerified && !$1.envelopeVerified }
+            return $0.ratio < $1.ratio
+        }.prefix(8))
     }
 
     private static func parseDouble(_ raw: String) -> Double? {

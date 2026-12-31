@@ -51,21 +51,36 @@ final class AppUIViewModelTests: XCTestCase {
         XCTAssertNotEqual(res.status, CalculationStatus.blocked)
         XCTAssertNotNil(res.output?.copEffective)
         let vSuc = try XCTUnwrap(res.output?.suctionVolumeFlow)
+        XCTAssertNotNil(env.seriesApprovalsLoader)
         let matches = CompressorQuickSelectorView.matchCompressors(
             env: env,
             refrigerant: .R448A,
+            tEvapC: -10.0,
+            tCondC: 40.0,
             suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
         )
         XCTAssertFalse(matches.isEmpty, "CompressorQuickSelectorView must find verified-series candidates for 10 kW R448A duty")
         let r32Matches = CompressorQuickSelectorView.matchCompressors(
             env: env,
             refrigerant: .R32,
+            tEvapC: -10.0,
+            tCondC: 40.0,
             suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
         )
         XCTAssertTrue(r32Matches.isEmpty, "R32 has no verified catalog series in v1 and must return zero candidates")
+        let r410OutMatches = CompressorQuickSelectorView.matchCompressors(
+            env: env,
+            refrigerant: .R410A,
+            tEvapC: -45.0,
+            tCondC: 60.0,
+            suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
+        )
+        XCTAssertTrue(r410OutMatches.isEmpty, "Extreme out-of-envelope (-45/+60) R410A must return zero candidates")
         let r717Matches = CompressorQuickSelectorView.matchCompressors(
             env: env,
             refrigerant: .R717,
+            tEvapC: -10.0,
+            tCondC: 35.0,
             suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
         )
         XCTAssertTrue(r717Matches.allSatisfy { $0.record.series == "NH3_OPEN_WA" }, "R717 must NEVER recommend semi-hermetic compressors")

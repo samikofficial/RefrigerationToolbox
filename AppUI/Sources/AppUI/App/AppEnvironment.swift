@@ -70,6 +70,7 @@ public final class AppEnvironment {
     public var compressorQueryService: CompressorCatalogQueryService?
     public var bitzerR410AEvaluator: BitzerRatingGridEvaluator?
     public var bitzerRulesLoader: BitzerOperatingRulesLoader?
+    public var seriesApprovalsLoader: CompressorSeriesApprovalsLoader?
     public var catalogManifest: CatalogBundleManifest?
     public var pue7CablesDataset: PUE7CopperCableDataset?
     public var rfClimateDataset: RFClimateStationsDataset?
@@ -168,6 +169,17 @@ public final class AppEnvironment {
             }
         } else {
             loadErrors.append("Missing bundled resource: bitzer_operating_rules.json")
+        }
+
+        // 3c. Load verified compressor series refrigerant approvals & rating-grid bounds.
+        if let approvalsURL = resourceBundle.url(forResource: "compressor_series_approvals_v1", withExtension: "json") {
+            do {
+                self.seriesApprovalsLoader = try CompressorSeriesApprovalsLoader(fileURL: approvalsURL)
+            } catch {
+                loadErrors.append("compressor_series_approvals_v1.json: \(error.localizedDescription)")
+            }
+        } else {
+            loadErrors.append("Missing bundled resource: compressor_series_approvals_v1.json")
         }
 
         // 4. Load CatalogBundleManifest (real version, channel, SHA-256).

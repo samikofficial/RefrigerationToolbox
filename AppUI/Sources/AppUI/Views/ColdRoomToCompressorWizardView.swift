@@ -352,9 +352,13 @@ public struct ColdRoomToCompressorWizardView: View {
                                             .foregroundStyle(.secondary)
                                     }
                                 }
-                                Text(isRU ? "Конверт: не верифицирован" : "Envelope: not verified")
+                                Text(
+                                    item.envelopeVerified
+                                        ? (isRU ? "Границы сетки: подтверждены (\(item.sourceId), с. \(item.sourcePage))" : "Grid bounds: verified (\(item.sourceId), p. \(item.sourcePage))")
+                                        : (isRU ? "Конверт: не верифицирован (\(item.sourceId), с. \(item.sourcePage))" : "Envelope: not verified (\(item.sourceId), p. \(item.sourcePage))")
+                                )
                                     .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(item.envelopeVerified ? AppTheme.statusValid : .secondary)
                             }
                             .engineeringCard()
                         }
@@ -520,12 +524,14 @@ public struct ColdRoomToCompressorWizardView: View {
                 atmosphericReference: env.unitPreferences.atmosphericReference
             )
             let cycRes = M01CycleCalculator.calculate(input: cycInput, thermo: env.thermo)
-            let allowedSeries = CompressorQuickSelectorView.compatibleSeries(for: refrigerant)
+            let hasApprovedSeries = env.seriesApprovalsLoader?.hasAnyApprovedSeries(for: refrigerant) ?? false
             var matches: [CompressorQuickSelectorView.MatchedCompressor] = []
             if cycRes.status != .blocked, let cycOut = cycRes.output, let vSuc = cycOut.suctionVolumeFlow {
                 matches = CompressorQuickSelectorView.matchCompressors(
                     env: env,
                     refrigerant: refrigerant,
+                    tEvapC: t0C,
+                    tCondC: tcC,
                     suctionVolumeM3H: vSuc.value(in: .cubicMetersPerHour)
                 )
             }
@@ -544,7 +550,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 loadResult: loadRes,
                 cycleResult: cycRes,
                 matches: matches,
-                noSeriesForRefrigerant: allowedSeries.isEmpty,
+                noSeriesForRefrigerant: !hasApprovedSeries,
                 t0C: t0C,
                 tcC: tcC,
                 assumptionsList: assumptions,
