@@ -25,20 +25,45 @@ public struct OperatingEnvelopeChartView: View {
         self.isRU = isRU
     }
 
+    private struct PlotVertex: Identifiable {
+        let id: String
+        let zoneId: String
+        let tEvapC: Double
+        let tCondC: Double
+        let color: Color
+    }
+
+    private var plotVertices: [PlotVertex] {
+        var result: [PlotVertex] = []
+        for zone in zones {
+            guard let first = zone.vertices.first else { continue }
+            let closed = zone.vertices + [first]
+            let zoneColor = color(for: zone.kind)
+            for (idx, v) in closed.enumerated() {
+                result.append(
+                    PlotVertex(
+                        id: "\(zone.zoneId)-\(idx)",
+                        zoneId: zone.zoneId,
+                        tEvapC: v.tEvap.value(in: .celsius),
+                        tCondC: v.tCond.value(in: .celsius),
+                        color: zoneColor
+                    )
+                )
+            }
+        }
+        return result
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Chart {
-                ForEach(zones, id: \.zoneId) { zone in
-                    let closed = zone.vertices + (zone.vertices.first.map { [$0] } ?? [])
-                    ForEach(closed.indices, id: \.self) { idx in
-                        let v = closed[idx]
-                        LineMark(
-                            x: .value("T0 (°C)", v.tEvap.value(in: .celsius)),
-                            y: .value("Tc (°C)", v.tCond.value(in: .celsius)),
-                            series: .value("Zone", zone.zoneId)
-                        )
-                        .foregroundStyle(color(for: zone.kind))
-                    }
+                ForEach(plotVertices) { pt in
+                    LineMark(
+                        x: .value("T0 (°C)", pt.tEvapC),
+                        y: .value("Tc (°C)", pt.tCondC),
+                        series: .value("Zone", pt.zoneId)
+                    )
+                    .foregroundStyle(pt.color)
                 }
 
                 PointMark(
