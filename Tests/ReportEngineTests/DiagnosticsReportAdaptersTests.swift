@@ -676,4 +676,80 @@ final class DiagnosticsReportAdaptersTests: XCTestCase {
         XCTAssertTrue(secBadFoul.typedResults.isEmpty)
         XCTAssertFalse(secBadFoul.trace.blockers.isEmpty)
     }
+
+    func testDiagnosticSectionBuildsCanonicalDocumentAndExportsHTMLAndJSONWithDraftWatermarkWhenBlocked() throws {
+        let validFoul = CondenserFoulingImpactEstimator().estimate(
+            input: CondenserFoulingImpactInput(
+                mode: .detailed,
+                cleanOverallU: try HeatTransferCoeff(value: 850.0, unit: .wPerM2K),
+                foulingResistance: try ThermalResistance(value: 0.00025, unit: .squareMeterKelvinPerWatt),
+                cleanLMTD: try TemperatureDelta(value: 10.0, unit: .kelvinDelta),
+                powerPenaltySensitivity: try PowerPenaltySensitivity(percentPerKelvinDelta: 3.0),
+                cleanCompressorPower: try ElectricalPower.kW(15.0)
+            )
+        )
+        let validSec = try DiagnosticsReportAdapters.adaptCondenserFoulingImpact(validFoul, runId: "r-foul-doc-ok")
+        let validBundle = ReportSourceBundle(
+            projectId: nil,
+            projectName: validSec.title,
+            generatedAtISO: CanonicalTimestamp.format(Date(timeIntervalSince1970: 1_766_440_000)),
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            catalog: ReportCatalogIdentity(
+                catalogVersion: "v1.0-test",
+                catalogSHA256: String(repeating: "b", count: 64),
+                channel: "dev"
+            ),
+            requestedKind: .final,
+            language: .en,
+            sections: [validSec]
+        )
+        let validDoc = try ReportDocumentBuilder.build(from: validBundle)
+        XCTAssertEqual(validDoc.reportKind, .final)
+        XCTAssertNil(validDoc.header.draftWatermark)
+        let validHTML = try XCTUnwrap(String(data: HTMLReportExporter.export(validDoc), encoding: .utf8))
+        XCTAssertFalse(validHTML.isEmpty)
+        XCTAssertTrue(validHTML.contains(validSec.title))
+        let validJSON = try CanonicalJSONReportExporter.export(validDoc, pretty: true)
+        XCTAssertFalse(validJSON.isEmpty)
+        _ = try JSONSerialization.jsonObject(with: validJSON)
+
+        let blockedFoul = CondenserFoulingImpactEstimator().estimate(
+            input: CondenserFoulingImpactInput(
+                mode: .detailed,
+                cleanOverallU: try HeatTransferCoeff(value: 0.0, unit: .wPerM2K),
+                foulingResistance: try ThermalResistance(value: 0.00025, unit: .squareMeterKelvinPerWatt),
+                cleanLMTD: try TemperatureDelta(value: 10.0, unit: .kelvinDelta),
+                powerPenaltySensitivity: try PowerPenaltySensitivity(percentPerKelvinDelta: 3.0),
+                cleanCompressorPower: try ElectricalPower.kW(15.0)
+            )
+        )
+        let blockedSec = try DiagnosticsReportAdapters.adaptCondenserFoulingImpact(blockedFoul, runId: "r-foul-doc-bad")
+        let blockedBundle = ReportSourceBundle(
+            projectId: nil,
+            projectName: blockedSec.title,
+            generatedAtISO: CanonicalTimestamp.format(Date(timeIntervalSince1970: 1_766_440_000)),
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            catalog: ReportCatalogIdentity(
+                catalogVersion: "v1.0-test",
+                catalogSHA256: String(repeating: "b", count: 64),
+                channel: "dev"
+            ),
+            requestedKind: .final,
+            language: .en,
+            sections: [blockedSec]
+        )
+        let blockedDoc = try ReportDocumentBuilder.build(from: blockedBundle)
+        XCTAssertEqual(blockedDoc.reportKind, .draft)
+        let watermark = try XCTUnwrap(blockedDoc.header.draftWatermark)
+        XCTAssertTrue(watermark.contains("DRAFT"))
+        XCTAssertTrue(blockedSec.typedResults.isEmpty)
+        let blockedHTML = try XCTUnwrap(String(data: HTMLReportExporter.export(blockedDoc), encoding: .utf8))
+        XCTAssertTrue(blockedHTML.contains("DRAFT"))
+        XCTAssertFalse(blockedHTML.contains("Fouled Overall U"))
+        let blockedJSON = try CanonicalJSONReportExporter.export(blockedDoc, pretty: false)
+        let blockedJSONString = try XCTUnwrap(String(data: blockedJSON, encoding: .utf8))
+        XCTAssertFalse(blockedJSONString.contains("fouled_u"))
+    }
 }

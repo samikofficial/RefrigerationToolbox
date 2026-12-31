@@ -1,7 +1,10 @@
 import CalculationCore
+import CanonicalCoding
 import CoreUnits
+import Entitlements
 import Foundation
 import ReportEngine
+import ReportEnginePDF
 import SwiftUI
 import ThermoEngine
 
@@ -200,6 +203,7 @@ public struct DiagnosticToolDetailView: View {
     @State private var divResult: CalculationResult<CoolingLoadDiversityOutput>?
 
     @State private var inputError: String?
+    @State private var showReportExportSheet: Bool = false
 
     public init(tool: EngineeringDiagnosticsHubView.DiagnosticToolItem) {
         self.tool = tool
@@ -277,6 +281,11 @@ public struct DiagnosticToolDetailView: View {
             .padding(AppTheme.cardPadding)
         }
         .navigationTitle(isRU ? tool.titleRU : tool.titleEN)
+        .sheet(isPresented: $showReportExportSheet) {
+            if let section = buildCurrentReportSection(isRU: isRU) {
+                DiagnosticReportExportSheet(section: section)
+            }
+        }
     }
 
     // MARK: - Superheat / Subcooling Advisor
@@ -1254,6 +1263,19 @@ public struct DiagnosticToolDetailView: View {
             }
             .engineeringCard()
         }
+        Button {
+            showReportExportSheet = true
+        } label: {
+            Label(
+                isRU ? "Экспорт отчёта (PDF / HTML / JSON)" : "Export Report (PDF / HTML / JSON)",
+                systemImage: "doc.richtext"
+            )
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(AppTheme.accent)
         ShareLink(
             item: Self.formatShareSummary(
                 title: isRU ? tool.titleRU : tool.titleEN,
@@ -2796,6 +2818,102 @@ public struct DiagnosticToolDetailView: View {
         }
     }
 
+    public static func buildDiagnosticReportBundle(
+        section: ReportSourceSection,
+        requestedKind: ReportDocumentKind,
+        language: ReportLanguage,
+        appVersion: String,
+        coreVersion: String,
+        catalog: ReportCatalogIdentity?,
+        generatedAtISO: String
+    ) -> ReportSourceBundle {
+        ReportSourceBundle(
+            projectId: nil,
+            projectName: section.title,
+            generatedAtISO: generatedAtISO,
+            appVersion: appVersion,
+            coreVersion: coreVersion,
+            catalog: catalog,
+            requestedKind: requestedKind,
+            language: language,
+            sections: [section]
+        )
+    }
+
+    private func buildCurrentReportSection(isRU: Bool) -> ReportSourceSection? {
+        let title = isRU ? tool.titleRU : tool.titleEN
+        switch tool.id {
+        case "sh-sc-advisor":
+            guard let res = shscResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptSuperheatSubcooling(res, title: title)
+        case "condensation-checker":
+            guard let res = condensationResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptMoistureCondensation(res, title: title)
+        case "defrost-estimator":
+            guard let res = defrostResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptDefrostEnergy(res, title: title)
+        case "heat-recovery-estimator":
+            guard let res = hrResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptHeatRecovery(res, title: title)
+        case "energy-tariff-estimator":
+            guard let res = tariffResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptEnergyTariff(res, title: title)
+        case "oil-return-checker":
+            guard let res = oilResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptOilReturnVelocity(res, title: title)
+        case "flash-gas-checker":
+            guard let res = fgResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptLiquidLineFlashGas(res, title: title)
+        case "insulation-thickness":
+            guard let res = insResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptInsulationThickness(res, title: title)
+        case "pulldown-time":
+            guard let res = pdResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptColdRoomPullDownTime(res, title: title)
+        case "condenser-fouling":
+            guard let res = foulResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptCondenserFoulingImpact(res, title: title)
+        case "txv-eev-kv":
+            guard let res = txvResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptEvaporatorValveSizing(res, title: title)
+        case "prv-sizing":
+            guard let res = prvResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptPressureReliefValveSizing(res, title: title)
+        case "vfd-altitude-derating":
+            guard let res = derateResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptCompressorPowerDerating(res, title: title)
+        case "cooling-tower-approach":
+            guard let res = ctResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptCoolingTowerApproach(res, title: title)
+        case "refrigerant-charge":
+            guard let res = chgResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptRefrigerantCharge(res, title: title)
+        case "pump-hydraulic-power":
+            guard let res = pumpResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptPumpHydraulicPower(res, title: title)
+        case "subcooler-effectiveness":
+            guard let res = scResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptSubcoolerEffectiveness(res, title: title)
+        case "expansion-vessel-sizing":
+            guard let res = teResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptThermalExpansionVolume(res, title: title)
+        case "pipe-heat-gain":
+            guard let res = phgResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptPipeHeatGain(res, title: title)
+        case "ventilation-load":
+            guard let res = ventResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptVentilationCoolingLoad(res, title: title)
+        case "cooling-water-blowdown":
+            guard let res = cwResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptCoolingWaterBlowdown(res, title: title)
+        case "cooling-load-diversity":
+            guard let res = divResult else { return nil }
+            return try? DiagnosticsReportAdapters.adaptCoolingLoadDiversity(res, title: title)
+        default:
+            return nil
+        }
+    }
+
     private func parseFinite(_ text: String, label: String) throws -> Double {
         let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: ",", with: ".")
@@ -2803,5 +2921,146 @@ public struct DiagnosticToolDetailView: View {
             throw UnitError.nonFiniteValue(quantity: label)
         }
         return value
+    }
+}
+
+/// Branded PDF / HTML / JSON export sheet for any standalone diagnostic tool.
+/// Mirrors `ReportExportSheet` and enforces `RV-05` / `RV-07` `.draft` watermarking
+/// for blocked results or non-Pro accounts.
+public struct DiagnosticReportExportSheet: View {
+    public let section: ReportSourceSection
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+    @State private var requestedKind: ReportDocumentKind = .draft
+    @State private var showPaywall: Bool = false
+
+    public init(section: ReportSourceSection) {
+        self.section = section
+    }
+
+    public var body: some View {
+        let isRU = env.unitPreferences.isRU
+        let isBlocked = (section.status == .blocked)
+        let canFinal = !isBlocked && FeatureGate.canExportBrandedFinalPDF(tier: env.activeTier)
+        let catalog = ReportCatalogIdentity(
+            catalogVersion: env.activeCatalogPointer.catalogVersion,
+            catalogSHA256: env.activeCatalogPointer.sha256,
+            channel: env.activeCatalogPointer.channel
+        )
+        let bundle = DiagnosticToolDetailView.buildDiagnosticReportBundle(
+            section: section,
+            requestedKind: canFinal ? requestedKind : .draft,
+            language: env.unitPreferences.language,
+            appVersion: env.appVersion,
+            coreVersion: env.coreVersion.stringValue,
+            catalog: catalog,
+            generatedAtISO: CanonicalTimestamp.format(Date())
+        )
+
+        NavigationStack {
+            VStack(spacing: 12) {
+                Picker(isRU ? "Тип отчёта" : "Report Kind", selection: $requestedKind) {
+                    Text(isRU ? "Черновик (Draft)" : "Draft").tag(ReportDocumentKind.draft)
+                    Text(isRU ? "Финальный (Final)" : "Final").tag(ReportDocumentKind.final)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+
+                if requestedKind == .final && isBlocked {
+                    Label(
+                        isRU
+                            ? "Расчёт заблокирован — отчёт будет помечен как ЧЕРНОВИК (RV-05/RV-07)."
+                            : "Calculation is blocked — report will be downgraded to DRAFT (RV-05/RV-07).",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.statusWarning)
+                    .padding(.horizontal)
+                }
+
+                if requestedKind == .final && !FeatureGate.canExportBrandedFinalPDF(tier: env.activeTier) {
+                    Button(isRU ? "Открыть Pro для финального бланка" : "Unlock Pro for Branded Final PDF") {
+                        showPaywall = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+
+                if let doc = try? ReportDocumentBuilder.build(from: bundle) {
+                    let pdfData = PDFReportRenderer.renderPDFData(
+                        doc,
+                        organizationHeader: env.unitPreferences.formattedReportHeader
+                    )
+                    PDFKitPreviewView(pdfData: pdfData)
+                        .frame(maxHeight: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .padding(.horizontal)
+
+                    let safeId = Self.sanitizedFilenameComponent(section.sectionId)
+                    let baseName = "Diagnostic_\(safeId)_\(doc.reportKind.rawValue)"
+
+                    HStack(spacing: 12) {
+                        if let pdfURL = writeTempFile(data: pdfData, filename: "\(baseName).pdf") {
+                            ShareLink(item: pdfURL) {
+                                Label("PDF", systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+
+                        let htmlData = HTMLReportExporter.export(doc)
+                        if let htmlURL = writeTempFile(data: htmlData, filename: "\(baseName).html") {
+                            ShareLink(item: htmlURL) {
+                                Label("HTML", systemImage: "globe")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+
+                        if let jsonData = try? CanonicalJSONReportExporter.export(doc, pretty: true),
+                           let jsonURL = writeTempFile(data: jsonData, filename: "\(baseName).json") {
+                            ShareLink(item: jsonURL) {
+                                Label("JSON", systemImage: "curlybraces")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    .padding(.bottom)
+                } else {
+                    EngineeringBannerView(
+                        status: .blocked,
+                        title: isRU ? "Не удалось сформировать отчёт" : "Failed to Build Report",
+                        message: section.title,
+                        isRU: isRU
+                    )
+                    .padding(.horizontal)
+                    Spacer()
+                }
+            }
+            .navigationTitle(isRU ? "Экспорт отчёта" : "Report Export")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isRU ? "Закрыть" : "Close") { dismiss() }
+                }
+            }
+            .sheet(isPresented: $showPaywall) {
+                ProPaywallSheet()
+            }
+        }
+    }
+
+    private static func sanitizedFilenameComponent(_ raw: String) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        let cleaned = raw.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" }
+        let result = String(cleaned)
+        return result.isEmpty ? "report" : result
+    }
+
+    private func writeTempFile(data: Data, filename: String) -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
     }
 }

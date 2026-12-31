@@ -1,6 +1,8 @@
 #if canImport(SwiftUI) && canImport(XCTest)
+import CalculationCore
 import CoreUnits
 import Foundation
+import ReportEngine
 import XCTest
 @testable import RefrigerationToolbox
 
@@ -182,6 +184,7 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
             mode: .detailed,
             inputs: [TracedInput(key: "dp", label: "dP", valueDisplay: "-1 bar")],
             steps: [TraceStep(formulaId: "f2", description: "Leaky Result", equation: "Q", resultDisplay: "99.99 kW")],
+            warnings: [CalculationWarning(severity: .warning, code: "HIDDEN_WARN", message: "Should be redacted when blocked")],
             blockers: [CalculationWarning(severity: .blocker, code: "INVALID_DP", message: "Negative pressure drop")]
         )
         let blockedText = DiagnosticToolDetailView.formatShareSummary(
@@ -195,6 +198,63 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(blockedText.contains("INVALID_DP"))
         XCTAssertTrue(blockedText.contains("Negative pressure drop"))
         XCTAssertFalse(blockedText.contains("99.99 kW"))
+        XCTAssertFalse(blockedText.contains("Should be redacted when blocked"))
+    }
+
+    func testDiagnosticReportBundleBuilderSetsMetadataAndPreservesBlockedDowngrade() throws {
+        let catalog = ReportCatalogIdentity(
+            catalogVersion: "v1.0-test",
+            catalogSHA256: String(repeating: "c", count: 64),
+            channel: "dev"
+        )
+        let validSec = ReportSourceSection(
+            sectionId: "sec-diag-test-ok",
+            moduleId: .m04,
+            title: "Condenser Fouling Impact",
+            runId: "r-ok",
+            runResultDigest: String(repeating: "d", count: 64),
+            status: .valid,
+            trace: CalculationTrace(moduleId: .m04, mode: .detailed)
+        )
+        let validBundle = DiagnosticToolDetailView.buildDiagnosticReportBundle(
+            section: validSec,
+            requestedKind: .final,
+            language: .en,
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            catalog: catalog,
+            generatedAtISO: "2026-12-31T00:00:00Z"
+        )
+        let validDoc = try ReportDocumentBuilder.build(from: validBundle)
+        XCTAssertEqual(validDoc.header.projectName, "Condenser Fouling Impact")
+        XCTAssertEqual(validDoc.reportKind, .final)
+        XCTAssertNil(validDoc.header.draftWatermark)
+
+        let blockedSec = ReportSourceSection(
+            sectionId: "sec-diag-test-bad",
+            moduleId: .m04,
+            title: "Condenser Fouling Impact",
+            runId: "r-bad",
+            runResultDigest: String(repeating: "e", count: 64),
+            status: .blocked,
+            trace: CalculationTrace(
+                moduleId: .m04,
+                mode: .detailed,
+                blockers: [CalculationWarning(severity: .blocker, code: "INVALID_U", message: "Zero clean U")]
+            )
+        )
+        let blockedBundle = DiagnosticToolDetailView.buildDiagnosticReportBundle(
+            section: blockedSec,
+            requestedKind: .final,
+            language: .ru,
+            appVersion: "1.0.0",
+            coreVersion: "1.0.0",
+            catalog: catalog,
+            generatedAtISO: "2026-12-31T00:00:00Z"
+        )
+        let blockedDoc = try ReportDocumentBuilder.build(from: blockedBundle)
+        XCTAssertEqual(blockedDoc.reportKind, .draft)
+        XCTAssertNotNil(blockedDoc.header.draftWatermark)
     }
 }
 #endif

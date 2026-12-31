@@ -945,7 +945,7 @@ public struct ReportExportSheet: View {
     }
 }
 
-private struct PDFKitPreviewView: UIViewRepresentable {
+struct PDFKitPreviewView: UIViewRepresentable {
     let pdfData: Data
 
     func makeUIView(context: Context) -> PDFView {
