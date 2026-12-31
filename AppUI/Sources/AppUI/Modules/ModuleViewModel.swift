@@ -173,6 +173,9 @@ public final class ModuleWorkspaceViewModel {
     public var m09DesignLoadKWText: String = "15.0"
     public var m09RatedCompPowerKWText: String = "5.5"
     public var m09TariffRUBPerKWhText: String = "7.50"
+    public var m09WinterTempText: String = "-10.0"
+    public var m09ShoulderTempText: String = "10.0"
+    public var m09SummerTempText: String = "24.5"
 
     // MARK: - M11 P/T & SH/SC Drafts
     public var m11ModeIndex: Int = 0 // 0: P from T, 1: T from P, 2: Field SH/SC
@@ -341,6 +344,9 @@ public final class ModuleWorkspaceViewModel {
         let m09DesignLoadKWText: String
         let m09RatedCompPowerKWText: String
         let m09TariffRUBPerKWhText: String
+        let m09WinterTempText: String
+        let m09ShoulderTempText: String
+        let m09SummerTempText: String
 
         let m11ModeIndex: Int
         let m11SuctionPressureText: String
@@ -436,6 +442,9 @@ public final class ModuleWorkspaceViewModel {
             m09DesignLoadKWText: m09DesignLoadKWText,
             m09RatedCompPowerKWText: m09RatedCompPowerKWText,
             m09TariffRUBPerKWhText: m09TariffRUBPerKWhText,
+            m09WinterTempText: m09WinterTempText,
+            m09ShoulderTempText: m09ShoulderTempText,
+            m09SummerTempText: m09SummerTempText,
             m11ModeIndex: m11ModeIndex,
             m11SuctionPressureText: m11SuctionPressureText,
             m11SuctionGasTempText: m11SuctionGasTempText,
@@ -991,10 +1000,13 @@ public final class ModuleWorkspaceViewModel {
             return .m08(M08ChargeAndRetrofitCalculator.calculate(input: input, thermo: thermo))
 
         case .m09:
+            let tWinter = try requireDouble(snapshot.m09WinterTempText, name: "m09WinterTempText")
+            let tShoulder = try requireDouble(snapshot.m09ShoulderTempText, name: "m09ShoulderTempText")
+            let tSummer = try requireDouble(snapshot.m09SummerTempText, name: "m09SummerTempText")
             let bins = [
-                M09TemperatureBin(id: "winter", label: "Winter", ambientTemp: try Temperature.celsius(-10.0), duration: try TimeDuration.hours(2200.0)),
-                M09TemperatureBin(id: "shoulder", label: "Spring/Autumn", ambientTemp: try Temperature.celsius(10.0), duration: try TimeDuration.hours(4360.0)),
-                M09TemperatureBin(id: "summer", label: "Summer", ambientTemp: try Temperature.celsius(28.0), duration: try TimeDuration.hours(2200.0))
+                M09TemperatureBin(id: "winter", label: "Winter", ambientTemp: try Temperature.celsius(tWinter), duration: try TimeDuration.hours(2200.0)),
+                M09TemperatureBin(id: "shoulder", label: "Spring/Autumn", ambientTemp: try Temperature.celsius(tShoulder), duration: try TimeDuration.hours(4360.0)),
+                M09TemperatureBin(id: "summer", label: "Summer", ambientTemp: try Temperature.celsius(tSummer), duration: try TimeDuration.hours(2200.0))
             ]
             let load = M09CoolingLoadProfile.constant(try ThermalPower.kW(try requireDouble(snapshot.m09DesignLoadKWText, name: "m09DesignLoadKWText")))
             let comp = M09CompressorSystemSpec.parametricEnvelope(

@@ -134,7 +134,7 @@ public struct ModuleInputViews: View {
     private func m02Inputs(isRU: Bool, isDetailed: Bool) -> some View {
         Section(isRU ? "Геометрия и климат камеры" : "Chamber Geometry & Climate") {
             if let climate = env.rfClimateDataset {
-                Picker(isRU ? "Город (СП 131)" : "RF Station", selection: Binding(
+                Picker(isRU ? "Город" : "City", selection: Binding(
                     get: { vm.selectedRFCityRU },
                     set: { city in
                         vm.selectedRFCityRU = city
@@ -488,6 +488,19 @@ public struct ModuleInputViews: View {
     @ViewBuilder
     private func m05Inputs(isRU: Bool) -> some View {
         Section(isRU ? "Трубопроводы и ТРВ" : "Piping & Valve Sizing") {
+            HStack {
+                Text(isRU ? "Скорость и возврат масла" : "Velocity & Oil Return")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                HelpInfoButton(
+                    title: isRU ? "Правила трассировки (ASHRAE / BITZER)" : "Piping Rules (ASHRAE / BITZER)",
+                    summary: isRU
+                        ? "На вертикальных подъёмах всасывания скорость газа должна быть не ниже 5–7.5 м/с, чтобы масло возвращалось в компрессор. Допустимые потери давления на всасывании — не более 1.0–1.7 K."
+                        : "Vertical suction risers need 5–7.5 m/s minimum for oil return. Keep suction pressure drop penalty ≤ 1.0–1.7 K.",
+                    typicalRange: isRU ? "Всас.: 2.5–5 м/с (гор.), 5–7.5 м/с (верт.) • Жидк.: 0.5–1.5 м/с" : "Suction: 2.5–5 m/s (horiz), 5–7.5 m/s (riser) • Liquid: 0.5–1.5 m/s"
+                )
+            }
             refrigerantPicker(isRU: isRU)
             NumericQuantityField(label: isRU ? "Массовый расход" : "Mass Flow", unit: "kg/h", text: $vm.m05MassFlowKgHText)
             NumericQuantityField(label: isRU ? "Внутр. диаметр" : "Inner Diameter", unit: "mm", text: $vm.m05LineInnerDiaMMText)
@@ -603,6 +616,33 @@ public struct ModuleInputViews: View {
     @ViewBuilder
     private func m09Inputs(isRU: Bool) -> some View {
         Section(isRU ? "Годовой COP и тариф" : "Annual COP & Energy Tariff") {
+            if let climate = env.rfClimateDataset {
+                Picker(isRU ? "Город" : "City", selection: Binding(
+                    get: { vm.selectedRFCityRU },
+                    set: { city in
+                        vm.selectedRFCityRU = city
+                        if let st = climate.stations.first(where: { $0.cityRU == city }) {
+                            vm.m09SummerTempText = String(format: "%.1f", st.tHottestMonthMeanMax.value(in: .celsius))
+                        }
+                    }
+                )) {
+                    ForEach(climate.stations, id: \.cityRU) { st in
+                        Text("\(isRU ? st.cityRU : st.cityEN)").tag(st.cityRU)
+                    }
+                }
+            }
+            HStack {
+                NumericQuantityField(label: isRU ? "Зима (2200 ч)" : "Winter (2200 h)", unit: "°C", text: $vm.m09WinterTempText)
+                HelpInfoButton(
+                    title: isRU ? "Сезонный расчёт (бины)" : "Seasonal Bin Model",
+                    summary: isRU
+                        ? "Год делится на 3 температурных режима (8760 ч). При выборе города летняя температура автоматически подставляется из СП 131.13330.2020."
+                        : "Splits the 8760 h year into 3 ambient bins. Picking an RF city fills summer ambient from SP 131.13330.2020.",
+                    typicalRange: isRU ? "Зимний минимум tc ограничивается контролем давления (≥ 20–25 °C)" : "Head-pressure control keeps tc ≥ 20–25 °C"
+                )
+            }
+            NumericQuantityField(label: isRU ? "Межсезонье (4360 ч)" : "Shoulder (4360 h)", unit: "°C", text: $vm.m09ShoulderTempText)
+            NumericQuantityField(label: isRU ? "Лето (2200 ч)" : "Summer (2200 h)", unit: "°C", text: $vm.m09SummerTempText)
             NumericQuantityField(label: isRU ? "Расчётная нагрузка" : "Design Load", unit: "kW", text: $vm.m09DesignLoadKWText)
             NumericQuantityField(label: isRU ? "Ном. эл. мощность" : "Rated Comp. Power", unit: "kW (el)", text: $vm.m09RatedCompPowerKWText)
             NumericQuantityField(label: isRU ? "Тариф" : "Tariff", unit: "RUB/kWh", text: $vm.m09TariffRUBPerKWhText)

@@ -30,6 +30,14 @@ public final class ProjectWorkspaceViewModel {
     public var lastPlantResult: PlantWorkflowResult?
     public var isRunningPlant: Bool = false
 
+    // Visible editable plant parameters (Opus P0 #4 — zero hidden constants)
+    public var plantRefrigerant: Refrigerant = .R448A
+    public var plantEvapTempText: String = "-10"
+    public var plantCondTempText: String = "40"
+    public var plantCapacityKWText: String = "15"
+    public var plantSuperheatText: String = "10"
+    public var plantSubcoolingText: String = "2"
+
     public init() {}
 
     public func loadProjects(env: AppEnvironment) async {
@@ -111,6 +119,24 @@ public final class ProjectWorkspaceViewModel {
 
     public func runEntirePlant(env: AppEnvironment) async {
         guard let project = selectedProject else { return }
+        let parse: (String) -> Double? = { s in
+            guard let v = Double(s.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")), v.isFinite else {
+                return nil
+            }
+            return v
+        }
+        guard let t0Val = parse(plantEvapTempText),
+              let tcVal = parse(plantCondTempText),
+              tcVal > t0Val,
+              let q0Val = parse(plantCapacityKWText), q0Val > 0,
+              let shVal = parse(plantSuperheatText), shVal >= 0,
+              let scVal = parse(plantSubcoolingText), scVal >= 0 else {
+            errorMessage = env.unitPreferences.isRU
+                ? "Проверьте параметры установки (Q₀ > 0, tc > t₀, SH/SC ≥ 0)."
+                : "Check plant inputs (Q₀ > 0, tc > t₀, SH/SC ≥ 0)."
+            return
+        }
+        errorMessage = nil
         isRunningPlant = true
         defer { isRunningPlant = false }
 
@@ -119,13 +145,14 @@ public final class ProjectWorkspaceViewModel {
         let projId = project.projectId
         let projName = project.name
         let lang: M10ReportLanguage = env.unitPreferences.isRU ? .ru : .en
+        let ref = plantRefrigerant
 
         let result: PlantWorkflowResult? = await Task.detached(priority: .userInitiated) {
-            guard let t0 = try? Temperature.celsius(-10.0),
-                  let tc = try? Temperature.celsius(40.0),
-                  let sh = try? TemperatureDelta.kelvinDelta(10.0),
-                  let sc = try? TemperatureDelta.kelvinDelta(2.0),
-                  let q0 = try? ThermalPower.kW(15.0) else {
+            guard let t0 = try? Temperature.celsius(t0Val),
+                  let tc = try? Temperature.celsius(tcVal),
+                  let sh = try? TemperatureDelta.kelvinDelta(shVal),
+                  let sc = try? TemperatureDelta.kelvinDelta(scVal),
+                  let q0 = try? ThermalPower.kW(q0Val) else {
                 return nil
             }
             let req = PlantWorkflowRequest(
@@ -133,7 +160,7 @@ public final class ProjectWorkspaceViewModel {
                 projectId: projId,
                 projectName: projName,
                 language: lang,
-                refrigerant: .R448A,
+                refrigerant: ref,
                 evaporatingTemp: t0,
                 condensingTemp: tc,
                 usefulSuperheat: sh,
@@ -479,6 +506,19 @@ public struct ProjectWorkspaceView: View {
                     }
                 }
                 .disabled(vm.isRecalculating)
+            }
+
+            DisclosureGroup(isRU ? "Параметры установки" : "Plant Duty Parameters") {
+                Picker(isRU ? "Хладагент" : "Refrigerant", selection: $vm.plantRefrigerant) {
+                    ForEach(Refrigerant.allCases, id: \.self) { ref in
+                        Text(ref.rawValue).tag(ref)
+                    }
+                }
+                NumericQuantityField(label: isRU ? "Кипение t₀" : "Evap t₀", unit: "°C", text: $vm.plantEvapTempText)
+                NumericQuantityField(label: isRU ? "Конденсация tc" : "Cond tc", unit: "°C", text: $vm.plantCondTempText)
+                NumericQuantityField(label: isRU ? "Мощность Q₀" : "Capacity Q₀", unit: "kW", text: $vm.plantCapacityKWText)
+                NumericQuantityField(label: isRU ? "Перегрев SH" : "Superheat SH", unit: "ΔK", text: $vm.plantSuperheatText)
+                NumericQuantityField(label: isRU ? "Переохлаждение SC" : "Subcooling SC", unit: "ΔK", text: $vm.plantSubcoolingText)
             }
 
             Button {
