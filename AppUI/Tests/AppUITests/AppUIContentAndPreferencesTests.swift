@@ -434,5 +434,91 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(ru.contains("Источники:"))
         XCTAssertTrue(ru.contains("Trace ID: \(traceId.uuidString)"))
     }
+
+    func testPTTableViewFormatLivePointShareTextIncludesGlidePressuresAndSuperheatDiagnosis() {
+        let withSH = PTTableView.formatLivePointShareText(
+            refrigerant: .R448A,
+            bubbleC: -12.4,
+            dewC: -6.8,
+            glideK: 5.6,
+            pAbsBar: 4.12,
+            pGaugeBar: 3.11,
+            stationLabel: "1.01325 bar(a)",
+            shscValueK: 6.5,
+            isSuperheat: true,
+            diagnosis: "Normal (5–8 K)",
+            isRU: false
+        )
+        XCTAssertTrue(withSH.contains("P/T Field Ruler — R448A"))
+        XCTAssertTrue(withSH.contains("Glide ΔT:"))
+        XCTAssertTrue(withSH.contains("bar(a)"))
+        XCTAssertTrue(withSH.contains("bar(g)"))
+        XCTAssertTrue(withSH.contains("Superheat (SH):"))
+        XCTAssertTrue(withSH.contains("Normal (5–8 K)"))
+
+        let withoutSHRU = PTTableView.formatLivePointShareText(
+            refrigerant: .R134a,
+            bubbleC: -5.0,
+            dewC: -5.0,
+            glideK: 0.0,
+            pAbsBar: 2.43,
+            pGaugeBar: 1.42,
+            stationLabel: "1.01325 bar(a)",
+            shscValueK: nil,
+            isSuperheat: true,
+            diagnosis: nil,
+            isRU: true
+        )
+        XCTAssertTrue(withoutSHRU.contains("Линейка P/T — R134a"))
+        XCTAssertFalse(withoutSHRU.contains("Глайд ΔT:"))
+        XCTAssertFalse(withoutSHRU.contains("Перегрев (SH):"))
+    }
+
+    func testPsychrometricsViewFormatShareTextIncludesAllAirPropertiesAndRisks() throws {
+        let output = PsychrometricsOutput(
+            dryBulbTemp: try Temperature.celsius(20.0),
+            relativeHumidity: try Percentage(percent: 50.0),
+            atmosphericReference: try AtmosphericReference.barAbs(1.01325),
+            saturationVaporPressure: try AbsolutePressure.bar(0.0234),
+            partialVaporPressure: try AbsolutePressure.bar(0.0117),
+            dewPointTemp: try Temperature.celsius(9.3),
+            wetBulbTemp: try Temperature.celsius(13.8),
+            humidityRatio: try DimensionlessRatio(rawRatio: 0.0073),
+            specificEnthalpy: try Enthalpy.kJPerKg(38.6),
+            moistAirDensity: try Density.kgPerM3(1.199),
+            condensationRisk: true,
+            frostRisk: false
+        )
+
+        let en = PsychrometricsView.formatShareText(
+            dryBulbText: "20.0",
+            rhText: "50.0",
+            output: output,
+            stationLabel: "1.01325 bar(a)",
+            isRU: false
+        )
+        XCTAssertTrue(en.contains("Psychrometrics (ASHRAE Ch. 1)"))
+        XCTAssertTrue(en.contains("T_db: 20.0 °C | RH: 50.0 %"))
+        XCTAssertTrue(en.contains("Dew Point (T_dew):"))
+        XCTAssertTrue(en.contains("Wet-Bulb (T_wb):"))
+        XCTAssertTrue(en.contains("g/kg_da"))
+        XCTAssertTrue(en.contains("kJ/kg_da"))
+        XCTAssertTrue(en.contains("kg/m³"))
+        XCTAssertTrue(en.contains("Condensation Risk: YES (risk)"))
+        XCTAssertTrue(en.contains("Frost / Icing Risk: No"))
+
+        let ru = PsychrometricsView.formatShareText(
+            dryBulbText: "20.0",
+            rhText: "50.0",
+            output: output,
+            stationLabel: "1.01325 bar(a)",
+            isRU: true
+        )
+        XCTAssertTrue(ru.contains("Психрометрия (ASHRAE Ch. 1)"))
+        XCTAssertTrue(ru.contains("г/кг с.в."))
+        XCTAssertTrue(ru.contains("кДж/кг с.в."))
+        XCTAssertTrue(ru.contains("Риск конденсации: ДА (риск)"))
+        XCTAssertTrue(ru.contains("Риск инея / обмерзания: Нет"))
+    }
 }
 #endif

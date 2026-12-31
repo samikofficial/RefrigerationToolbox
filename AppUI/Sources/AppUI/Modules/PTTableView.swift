@@ -313,7 +313,7 @@ public struct PTTableView: View {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.statusBlocked)
                 }
             }
 
@@ -324,7 +324,7 @@ public struct PTTableView: View {
                             let b = res.blockers[idx]
                             Text("[\(b.code)] \(b.message)")
                                 .font(.caption)
-                                .foregroundStyle(.red)
+                                .foregroundStyle(AppTheme.statusBlocked)
                         }
                     }
                 } else if let rows = res.output?.tableRows {
@@ -352,7 +352,7 @@ public struct PTTableView: View {
                                 Text(EngineeringFormatting.formatNumber(pt.dewTemp.value(in: .celsius), decimals: 1, language: lang))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(EngineeringFormatting.formatNumber(pt.glide.value(in: .kelvinDelta), decimals: 2, language: lang))
-                                    .foregroundStyle(pt.glide.value(in: .kelvinDelta) > 0.05 ? .orange : .secondary)
+                                    .foregroundStyle(pt.glide.value(in: .kelvinDelta) > 0.05 ? AppTheme.statusWarning : .secondary)
                                     .frame(width: 44, alignment: .trailing)
                                 Text(EngineeringFormatting.formatNumber(pt.pressureAbs.value(in: .bar), decimals: 2, language: lang))
                                     .foregroundStyle(.blue)
@@ -373,11 +373,92 @@ public struct PTTableView: View {
         )
         .navigationTitle(isRU ? "Линейка P/T" : "P/T Field Ruler")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let live = vm.livePoint(env: env) {
+                    let isSH = vm.liveCheckMode == 0
+                    let shsc = vm.liveSHSC(live: live)
+                    let diag = shsc.map { shscDiagnosis(value: $0, isSuperheat: isSH, isRU: isRU).message }
+                    ShareLink(
+                        item: Self.formatLivePointShareText(
+                            refrigerant: vm.refrigerant,
+                            bubbleC: live.bubbleC,
+                            dewC: live.dewC,
+                            glideK: live.glideK,
+                            pAbsBar: live.pAbsBar,
+                            pGaugeBar: live.pGaugeBar,
+                            stationLabel: env.unitPreferences.atmosphericStationLabel,
+                            shscValueK: shsc,
+                            isSuperheat: isSH,
+                            diagnosis: diag,
+                            isRU: isRU
+                        )
+                    ) {
+                        Label(isRU ? "Поделиться" : "Share", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+        }
         .onAppear {
             if vm.result == nil {
                 vm.loadTable(env: env)
             }
         }
+    }
+
+    /// Formats the active P/T field-ruler reading as deterministic RU/EN plain text for one-tap sharing.
+    public static func formatLivePointShareText(
+        refrigerant: Refrigerant,
+        bubbleC: Double,
+        dewC: Double,
+        glideK: Double,
+        pAbsBar: Double,
+        pGaugeBar: Double,
+        stationLabel: String,
+        shscValueK: Double?,
+        isSuperheat: Bool,
+        diagnosis: String?,
+        isRU: Bool
+    ) -> String {
+        let lang: ReportLanguage = isRU ? .ru : .en
+        var lines: [String] = []
+        lines.append(isRU ? "Линейка P/T — \(refrigerant.rawValue)" : "P/T Field Ruler — \(refrigerant.rawValue)")
+        lines.append(
+            (isRU ? "T_bub (жидкость): " : "T_bub (liquid): ")
+                + EngineeringFormatting.formatNumber(bubbleC, decimals: 1, language: lang) + " °C"
+        )
+        lines.append(
+            (isRU ? "T_dew (пар): " : "T_dew (vapor): ")
+                + EngineeringFormatting.formatNumber(dewC, decimals: 1, language: lang) + " °C"
+        )
+        if glideK > 0.05 {
+            lines.append(
+                (isRU ? "Глайд ΔT: " : "Glide ΔT: ")
+                    + EngineeringFormatting.formatNumber(glideK, decimals: 2, language: lang) + " K"
+            )
+        }
+        lines.append(
+            "P_abs: "
+                + EngineeringFormatting.formatNumber(pAbsBar, decimals: 2, language: lang)
+                + (isRU ? " бар(а)" : " bar(a)")
+        )
+        lines.append(
+            "P_gauge: "
+                + EngineeringFormatting.formatNumber(pGaugeBar, decimals: 2, language: lang)
+                + (isRU ? " бар(и)" : " bar(g)")
+        )
+        if let shscValueK {
+            let label = isSuperheat
+                ? (isRU ? "Перегрев (SH): " : "Superheat (SH): ")
+                : (isRU ? "Переохлаждение (SC): " : "Subcooling (SC): ")
+            var line = label + EngineeringFormatting.formatNumber(shscValueK, decimals: 1, language: lang) + " K"
+            if let diagnosis, !diagnosis.isEmpty {
+                line += " — \(diagnosis)"
+            }
+            lines.append(line)
+        }
+        lines.append(stationLabel)
+        return lines.joined(separator: "\n")
     }
 
     private func shscDiagnosis(value: Double, isSuperheat: Bool, isRU: Bool) -> (message: String, color: Color) {

@@ -134,7 +134,7 @@ public struct PsychrometricsView: View {
                 Section {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(AppTheme.statusBlocked)
                 }
             }
 
@@ -145,7 +145,7 @@ public struct PsychrometricsView: View {
                             res.status.rawValue.uppercased(),
                             systemImage: res.status == .blocked ? "xmark.octagon.fill" : (res.status == .warning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         )
-                        .foregroundStyle(res.status == .blocked ? .red : (res.status == .warning ? .orange : .green))
+                        .foregroundStyle(AppTheme.color(for: res.status))
                         .font(.subheadline.weight(.semibold))
                         Spacer()
                         Button(isRU ? "Источники" : "Sources") {
@@ -157,13 +157,13 @@ public struct PsychrometricsView: View {
                     ForEach(res.blockers.indices, id: \.self) { idx in
                         Text("[\(res.blockers[idx].code)] \(res.blockers[idx].message)")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.statusBlocked)
                     }
 
                     ForEach(res.warnings.indices, id: \.self) { idx in
                         Text("[\(res.warnings[idx].code)] \(res.warnings[idx].message)")
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(AppTheme.statusWarning)
                     }
                 }
 
@@ -218,11 +218,73 @@ public struct PsychrometricsView: View {
             }
         }
         .navigationTitle(isRU ? "Психрометрия" : "Psychrometrics")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let res = vm.result, res.status != .blocked, let output = res.output {
+                    ShareLink(
+                        item: Self.formatShareText(
+                            dryBulbText: vm.dryBulbTempText,
+                            rhText: vm.relativeHumidityText,
+                            output: output,
+                            stationLabel: env.unitPreferences.atmosphericStationLabel,
+                            isRU: isRU
+                        )
+                    ) {
+                        Label(isRU ? "Поделиться" : "Share", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $showTraceSheet) {
             if let trace = vm.result?.trace {
                 CalculationTraceSheet(trace: trace, isRU: isRU)
             }
         }
+    }
+
+    /// Formats a valid psychrometrics calculation result as deterministic RU/EN plain text for one-tap sharing.
+    public static func formatShareText(
+        dryBulbText: String,
+        rhText: String,
+        output: PsychrometricsOutput,
+        stationLabel: String,
+        isRU: Bool
+    ) -> String {
+        let lang: ReportLanguage = isRU ? .ru : .en
+        var lines: [String] = []
+        lines.append(isRU ? "Психрометрия (ASHRAE Ch. 1)" : "Psychrometrics (ASHRAE Ch. 1)")
+        lines.append("T_db: " + dryBulbText + " °C | RH: " + rhText + " %")
+        lines.append((isRU ? "Точка росы (T_dew): " : "Dew Point (T_dew): ") + EngineeringFormatting.temperature(output.dewPointTemp, language: lang))
+        lines.append((isRU ? "Мокрый термометр (T_wb): " : "Wet-Bulb (T_wb): ") + EngineeringFormatting.temperature(output.wetBulbTemp, language: lang))
+        lines.append(
+            (isRU ? "Влагосодержание (W): " : "Humidity Ratio (W): ")
+                + EngineeringFormatting.formatNumber(output.humidityRatio.rawRatio * 1000.0, decimals: 3, language: lang)
+                + (isRU ? " г/кг с.в." : " g/kg_da")
+        )
+        lines.append(
+            (isRU ? "Энтальпия (h): " : "Enthalpy (h): ")
+                + EngineeringFormatting.formatNumber(output.specificEnthalpy.value(in: .kilojoulePerKg), decimals: 2, language: lang)
+                + (isRU ? " кДж/кг с.в." : " kJ/kg_da")
+        )
+        lines.append(
+            (isRU ? "Плотность (ρ): " : "Moist Air Density (ρ): ")
+                + EngineeringFormatting.formatNumber(output.moistAirDensity.value(in: .kgPerCubicMeter), decimals: 3, language: lang)
+                + (isRU ? " кг/м³" : " kg/m³")
+        )
+        lines.append(
+            (isRU ? "Парциальное давление (p_w): " : "Vapor Pressure (p_w): ")
+                + EngineeringFormatting.pressureAbsolute(output.partialVaporPressure, language: lang, decimals: 4)
+        )
+        if let cond = output.condensationRisk {
+            let status = cond ? (isRU ? "ДА (риск)" : "YES (risk)") : (isRU ? "Нет" : "No")
+            lines.append((isRU ? "Риск конденсации: " : "Condensation Risk: ") + status)
+        }
+        if let frost = output.frostRisk {
+            let status = frost ? (isRU ? "ДА (риск)" : "YES (risk)") : (isRU ? "Нет" : "No")
+            lines.append((isRU ? "Риск инея / обмерзания: " : "Frost / Icing Risk: ") + status)
+        }
+        lines.append(stationLabel)
+        return lines.joined(separator: "\n")
     }
 
     private func metricRow(label: String, value: String) -> some View {
@@ -246,7 +308,7 @@ public struct PsychrometricsView: View {
                 systemImage: isAtRisk ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
             )
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(isAtRisk ? .orange : .green)
+            .foregroundStyle(isAtRisk ? AppTheme.statusWarning : AppTheme.statusValid)
         }
     }
 }
