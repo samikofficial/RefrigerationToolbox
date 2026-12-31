@@ -196,4 +196,38 @@ final class ModuleReportAdaptersTests: XCTestCase {
         let blockedSec = try ReportSectionAdapter.adaptM13(m13Blocked)
         XCTAssertTrue(blockedSec.typedResults.isEmpty)
     }
+
+    func testM13AdapterExportsMultiFeederPanelSchedule() throws {
+        let m13Panel = M13ElectricalAndAutomationCalculator().calculate(
+            input: M13Input(
+                mode: .fast,
+                supply: M13SupplySpec(
+                    phaseCount: .threePhase,
+                    motorNominalVoltage: try Voltage.volts(400.0),
+                    gridVoltage: try Voltage.volts(400.0),
+                    supplyFrequency: try Frequency.hz(50.0)
+                ),
+                loads: [
+                    M13ElectricalLoadItem(
+                        id: "COMP-1",
+                        category: .compressor,
+                        maxOperatingCurrentMRA: try ElectricCurrent.amperes(22.0),
+                        lockedRotorCurrentLRA: try ElectricCurrent.amperes(112.0)
+                    ),
+                    M13ElectricalLoadItem(
+                        id: "DEFROST-1",
+                        category: .defrostHeater,
+                        maxOperatingCurrentMRA: try ElectricCurrent.amperes(12.0),
+                        lockedRotorCurrentLRA: nil,
+                        powerFactor: try PowerFactor(rawValue: 1.0)
+                    )
+                ]
+            )
+        )
+        let sec = try ReportSectionAdapter.adaptM13(m13Panel)
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "feeder_COMP-1_siemens" })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "feeder_COMP-1_abb" })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "feeder_DEFROST-1_siemens" })
+        XCTAssertTrue(sec.typedResults.contains { $0.key == "feeder_DEFROST-1_abb" })
+    }
 }

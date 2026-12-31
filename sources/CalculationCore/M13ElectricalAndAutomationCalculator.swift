@@ -303,6 +303,7 @@ public struct M13Output: Sendable, Hashable, Codable {
     public let cableResult: M13CableResult?
     public let pressureSetpoints: M13PressureSwitchSetpoints?
     public let switchgearSelection: M13SwitchgearSelection?
+    public let loadSwitchgearSelections: [M13SwitchgearSelection]
 
     public init(
         loadEvaluations: [M13LoadElectricalResult],
@@ -311,7 +312,8 @@ public struct M13Output: Sendable, Hashable, Codable {
         peakInrushCurrent: ElectricCurrent,
         cableResult: M13CableResult? = nil,
         pressureSetpoints: M13PressureSwitchSetpoints? = nil,
-        switchgearSelection: M13SwitchgearSelection? = nil
+        switchgearSelection: M13SwitchgearSelection? = nil,
+        loadSwitchgearSelections: [M13SwitchgearSelection] = []
     ) {
         self.loadEvaluations = loadEvaluations
         self.totalRunningCurrent = totalRunningCurrent
@@ -320,6 +322,7 @@ public struct M13Output: Sendable, Hashable, Codable {
         self.cableResult = cableResult
         self.pressureSetpoints = pressureSetpoints
         self.switchgearSelection = switchgearSelection
+        self.loadSwitchgearSelections = loadSwitchgearSelections
     }
 }
 
@@ -781,12 +784,15 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
             }
         }
 
-        // Siemens & ABB switchgear selection for primary load
-        let switchgearSelection = M13ElectricalApparatusSelector.select(
-            load: input.loads[0],
-            result: loadResults[0],
-            phaseCount: input.supply.phaseCount
-        )
+        // Siemens & ABB switchgear selection for all feeders (primary load + auxiliary panel loads)
+        let loadSwitchgearSelections: [M13SwitchgearSelection] = zip(input.loads, loadResults).map { load, result in
+            M13ElectricalApparatusSelector.select(
+                load: load,
+                result: result,
+                phaseCount: input.supply.phaseCount
+            )
+        }
+        let switchgearSelection = loadSwitchgearSelections.first
         trace.addSource(M13ElectricalApparatusCatalog.siemensMSPCitation)
         trace.addSource(M13ElectricalApparatusCatalog.siemensContactorCitation)
         trace.addSource(M13ElectricalApparatusCatalog.siemensRCBOCitation)
@@ -795,14 +801,14 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
         trace.addSource(M13ElectricalApparatusCatalog.abbRCBOCitation)
         trace.addStep(
             id: "M13-SWITCHGEAR-SELECTION",
-            description: "Siemens & ABB MSP, AC-3 contactor, and RCBO selection for primary load '\(input.loads[0].id)'",
+            description: "Siemens & ABB MSP, AC-3 contactor, and RCBO selection for \(loadSwitchgearSelections.count) feeder(s) (primary load '\(input.loads[0].id)')",
             equation: "MSP: I_min <= I_run <= I_max; Contactor: I_e(AC-3) >= I_cont_req; RCBO: Type A prohibited on VFD",
             result: String(
                 format: "Siemens=%@/%@, ABB=%@/%@",
-                switchgearSelection.siemens.motorStarterProtector?.orderNumber ?? "n/a",
-                switchgearSelection.siemens.contactor?.orderNumber ?? "n/a",
-                switchgearSelection.abb.motorStarterProtector?.orderNumber ?? "n/a",
-                switchgearSelection.abb.contactor?.orderNumber ?? "n/a"
+                switchgearSelection?.siemens.motorStarterProtector?.orderNumber ?? "n/a",
+                switchgearSelection?.siemens.contactor?.orderNumber ?? "n/a",
+                switchgearSelection?.abb.motorStarterProtector?.orderNumber ?? "n/a",
+                switchgearSelection?.abb.contactor?.orderNumber ?? "n/a"
             ),
             sourceRef: "Siemens SIRIUS IC 10 / SENTRON LV 10; ABB MS / AF / DS"
         )
@@ -823,7 +829,8 @@ public struct M13ElectricalAndAutomationCalculator: Sendable {
                 peakInrushCurrent: try ElectricCurrent.amperes(peakInrushA),
                 cableResult: cableResult,
                 pressureSetpoints: pressureSetpoints,
-                switchgearSelection: switchgearSelection
+                switchgearSelection: switchgearSelection,
+                loadSwitchgearSelections: loadSwitchgearSelections
             )
             return trace.build(output: output)
         } catch {

@@ -559,6 +559,70 @@ public struct ModuleInputViews: View {
                 NumericQuantityField(label: isRU ? "Макс. падение ΔU" : "Max Voltage Drop", unit: "%", text: $vm.m13MaxVoltageDropPctText)
                 NumericQuantityField(label: isRU ? "T среды для кабеля" : "Cable Ambient T", unit: "°C", text: $vm.m13CableAmbientTempText)
             }
+            DisclosureGroup(
+                isRU
+                    ? "Фидеры щита (\(vm.m13AuxiliaryFeeders.count))"
+                    : "Additional Panel Feeders (\(vm.m13AuxiliaryFeeders.count))"
+            ) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        Button {
+                            AppHaptics.selection()
+                            vm.addM13AuxiliaryFeeder(category: .condenserFan, isRU: isRU)
+                        } label: {
+                            Label(isRU ? "Вент. конд." : "Cond Fan", systemImage: "plus.circle")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        Button {
+                            AppHaptics.selection()
+                            vm.addM13AuxiliaryFeeder(category: .evaporatorFan, isRU: isRU)
+                        } label: {
+                            Label(isRU ? "Вент. ВОП" : "Evap Fan", systemImage: "plus.circle")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        Button {
+                            AppHaptics.selection()
+                            vm.addM13AuxiliaryFeeder(category: .defrostHeater, isRU: isRU)
+                        } label: {
+                            Label(isRU ? "ТЭН оттайки" : "Defrost", systemImage: "plus.circle")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .padding(.vertical, 4)
+                }
+                ForEach($vm.m13AuxiliaryFeeders) { $feeder in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(feeder.label)
+                                .font(.caption.weight(.semibold))
+                            Spacer()
+                            Button(role: .destructive) {
+                                vm.removeM13AuxiliaryFeeder(id: feeder.id)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                        NumericQuantityField(
+                            label: "MRA",
+                            unit: isRU ? "А" : "A",
+                            text: $feeder.mraText
+                        )
+                        if feeder.category != .defrostHeater {
+                            NumericQuantityField(
+                                label: "LRA",
+                                unit: isRU ? "А" : "A",
+                                text: $feeder.lraText
+                            )
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
         } header: {
             HStack {
                 Text(isRU ? "Сеть, двигатель, кабель ПУЭ-7 и Siemens/ABB" : "Grid, Motor, PUE-7 Cable & Siemens/ABB")

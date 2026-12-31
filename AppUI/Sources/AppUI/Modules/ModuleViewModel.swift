@@ -217,6 +217,28 @@ public final class ModuleWorkspaceViewModel {
     public var m12ChamberAirTempText: String = "-28.0"
 
     // MARK: - M13 Electrical Drafts
+    public struct M13AuxiliaryFeederDraft: Identifiable, Sendable, Hashable {
+        public let id: String
+        public var label: String
+        public var category: M13LoadCategory
+        public var mraText: String
+        public var lraText: String
+
+        public init(
+            id: String = UUID().uuidString,
+            label: String,
+            category: M13LoadCategory,
+            mraText: String,
+            lraText: String
+        ) {
+            self.id = id
+            self.label = label
+            self.category = category
+            self.mraText = mraText
+            self.lraText = lraText
+        }
+    }
+
     public var selectedM13CompressorId: String = ""
     public var m13LoadCategory: M13LoadCategory = .compressor
     public var m13IsSinglePhase: Bool = false
@@ -230,6 +252,54 @@ public final class ModuleWorkspaceViewModel {
     public var m13PowerFactorText: String = "0.85"
     public var m13MaxVoltageDropPctText: String = "5.0"
     public var m13CableAmbientTempText: String = "25.0"
+    public var m13AuxiliaryFeeders: [M13AuxiliaryFeederDraft] = []
+    private var m13FeederSequence: Int = 0
+
+    public func addM13AuxiliaryFeeder(category: M13LoadCategory, isRU: Bool) {
+        m13FeederSequence += 1
+        let index = m13FeederSequence
+        let (label, mra, lra, prefix): (String, String, String, String)
+        switch category {
+        case .condenserFan:
+            label = isRU ? "Вент. конденсатора #\(index)" : "Condenser Fan #\(index)"
+            mra = "3.8"
+            lra = "18.0"
+            prefix = "COND-FAN"
+        case .evaporatorFan:
+            label = isRU ? "Вент. ВОП #\(index)" : "Evaporator Fan #\(index)"
+            mra = "2.1"
+            lra = "10.0"
+            prefix = "EVAP-FAN"
+        case .defrostHeater:
+            label = isRU ? "ТЭН оттайки #\(index)" : "Defrost Heater #\(index)"
+            mra = "12.0"
+            lra = ""
+            prefix = "DEFROST"
+        case .pump:
+            label = isRU ? "Насос #\(index)" : "Pump #\(index)"
+            mra = "4.5"
+            lra = "22.0"
+            prefix = "PUMP"
+        case .compressor:
+            label = isRU ? "Компрессор #\(index)" : "Compressor #\(index)"
+            mra = "15.0"
+            lra = "75.0"
+            prefix = "COMP"
+        }
+        m13AuxiliaryFeeders.append(
+            M13AuxiliaryFeederDraft(
+                id: "\(prefix)-\(index)",
+                label: label,
+                category: category,
+                mraText: mra,
+                lraText: lra
+            )
+        )
+    }
+
+    public func removeM13AuxiliaryFeeder(id: String) {
+        m13AuxiliaryFeeders.removeAll { $0.id == id }
+    }
 
     // MARK: - M14 Marine Drafts
     public var m14SeawaterTempText: String = "32.0"
@@ -428,6 +498,7 @@ public final class ModuleWorkspaceViewModel {
         let m13PowerFactorText: String
         let m13MaxVoltageDropPctText: String
         let m13CableAmbientTempText: String
+        let m13AuxiliaryFeeders: [M13AuxiliaryFeederDraft]
 
         let m14SeawaterTempText: String
         let m14TubeMaterial: M14TubeMaterial
@@ -553,6 +624,7 @@ public final class ModuleWorkspaceViewModel {
             m13PowerFactorText: m13PowerFactorText,
             m13MaxVoltageDropPctText: m13MaxVoltageDropPctText,
             m13CableAmbientTempText: m13CableAmbientTempText,
+            m13AuxiliaryFeeders: m13AuxiliaryFeeders,
             m14SeawaterTempText: m14SeawaterTempText,
             m14TubeMaterial: m14TubeMaterial,
             m14RollAngleText: m14RollAngleText,
@@ -895,7 +967,8 @@ public final class ModuleWorkspaceViewModel {
             default: startingMethod = .directOnLine
             }
 
-            if snapshot.m13LoadCategory == .compressor,
+            if snapshot.m13AuxiliaryFeeders.isEmpty,
+               snapshot.m13LoadCategory == .compressor,
                !snapshot.m13IsSinglePhase,
                !snapshot.selectedM13CompressorId.isEmpty,
                let comp = compressorQueryService?.records.first(where: { $0.compressorId == snapshot.selectedM13CompressorId }) {
@@ -916,12 +989,13 @@ public final class ModuleWorkspaceViewModel {
                 return .m13(M13BitzerElectricalAdapter().calculate(request: req))
             }
 
-            let cosPhi: PowerFactor
-            if snapshot.m13LoadCategory == .defrostHeater {
-                cosPhi = try PowerFactor(rawValue: 1.0)
-            } else {
-                cosPhi = try PowerFactor(rawValue: try requireDouble(snapshot.m13PowerFactorText, name: "m13PowerFactorText"))
-            }
+            let hasMotorAux = snapshot.m13AuxiliaryFeeders.contains { $0.category != .defrostHeater }
+            let motorPF: PowerFactor? = (snapshot.m13LoadCategory != .defrostHeater || hasMotorAux)
+                ? try PowerFactor(rawValue: try requireDouble(snapshot.m13PowerFactorText, name: "m13PowerFactorText"))
+                : nil
+            let cosPhi: PowerFactor = snapshot.m13LoadCategory == .defrostHeater
+                ? try PowerFactor(rawValue: 1.0)
+                : (motorPF ?? (try PowerFactor(rawValue: 0.85)))
             let supply = M13SupplySpec(
                 phaseCount: snapshot.m13IsSinglePhase ? .singlePhase : .threePhase,
                 motorNominalVoltage: try Voltage.volts(try requireDouble(snapshot.m13MotorNominalVoltageText, name: "m13MotorNominalVoltageText")),
@@ -929,10 +1003,15 @@ public final class ModuleWorkspaceViewModel {
                 supplyFrequency: try Frequency.hz(try requireDouble(snapshot.frequencyHzText, name: "frequencyHzText")),
                 powerFactor: cosPhi
             )
-            let lraCurrent: ElectricCurrent? = snapshot.m13LoadCategory == .defrostHeater
-                ? nil
-                : try parseDouble(snapshot.m13MotorLRAText).flatMap { $0 > 0 ? try ElectricCurrent.amperes($0) : nil }
-            let load = M13ElectricalLoadItem(
+            let trimmedPrimaryLRA = snapshot.m13MotorLRAText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let lraCurrent: ElectricCurrent?
+            if snapshot.m13LoadCategory == .defrostHeater || trimmedPrimaryLRA.isEmpty {
+                lraCurrent = nil
+            } else {
+                let val = try requireDouble(trimmedPrimaryLRA, name: "m13MotorLRAText")
+                lraCurrent = val > 0 ? try ElectricCurrent.amperes(val) : nil
+            }
+            let primaryLoad = M13ElectricalLoadItem(
                 id: snapshot.m13LoadCategory.rawValue,
                 category: snapshot.m13LoadCategory,
                 maxOperatingCurrentMRA: try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText")),
@@ -940,6 +1019,35 @@ public final class ModuleWorkspaceViewModel {
                 powerFactor: cosPhi,
                 startingMethod: snapshot.m13LoadCategory == .defrostHeater ? .directOnLine : startingMethod
             )
+            var allLoads: [M13ElectricalLoadItem] = [primaryLoad]
+            for feeder in snapshot.m13AuxiliaryFeeders {
+                let feederMRA = try requireDouble(feeder.mraText, name: "feeder.\(feeder.id).mra")
+                let feederLRA: ElectricCurrent?
+                let feederPF: PowerFactor
+                if feeder.category == .defrostHeater {
+                    feederLRA = nil
+                    feederPF = try PowerFactor(rawValue: 1.0)
+                } else {
+                    let trimmedLRA = feeder.lraText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if trimmedLRA.isEmpty {
+                        feederLRA = nil
+                    } else {
+                        let lraVal = try requireDouble(trimmedLRA, name: "feeder.\(feeder.id).lra")
+                        feederLRA = lraVal > 0 ? try ElectricCurrent.amperes(lraVal) : nil
+                    }
+                    feederPF = motorPF ?? (try PowerFactor(rawValue: 0.85))
+                }
+                allLoads.append(
+                    M13ElectricalLoadItem(
+                        id: feeder.id,
+                        category: feeder.category,
+                        maxOperatingCurrentMRA: try ElectricCurrent.amperes(feederMRA),
+                        lockedRotorCurrentLRA: feederLRA,
+                        powerFactor: feederPF,
+                        startingMethod: .directOnLine
+                    )
+                )
+            }
             let conductorRows = pue7.cables.map { entry in
                 M13VerifiedConductorRow(
                     crossSection: entry.crossSection,
@@ -962,7 +1070,7 @@ public final class ModuleWorkspaceViewModel {
             let input = M13Input(
                 mode: mode,
                 supply: supply,
-                loads: [load],
+                loads: allLoads,
                 cableSizing: cable
             )
             return .m13(M13ElectricalAndAutomationCalculator().calculate(input: input, thermo: thermo))

@@ -271,4 +271,60 @@ final class M13ElectricalSwitchgearTests: XCTestCase {
         XCTAssertEqual(sw.abb.rcbo1PN?.orderNumber, "2CSR255140R1164")
         XCTAssertEqual(sw.abb.rcbo1PN?.typeDesignation, "DS201 C16 A30")
     }
+
+    func testMultiLoadRefrigerationPanelSwitchgearSchedule() throws {
+        let calc = M13ElectricalAndAutomationCalculator()
+        let input = M13Input(
+            mode: .fast,
+            supply: try makeSupply400V3Ph(),
+            loads: [
+                M13ElectricalLoadItem(
+                    id: "COMP-1",
+                    category: .compressor,
+                    maxOperatingCurrentMRA: try ElectricCurrent.amperes(22.0),
+                    lockedRotorCurrentLRA: try ElectricCurrent.amperes(112.0),
+                    startingMethod: .directOnLine
+                ),
+                M13ElectricalLoadItem(
+                    id: "COND-FAN-1",
+                    category: .condenserFan,
+                    maxOperatingCurrentMRA: try ElectricCurrent.amperes(3.8),
+                    lockedRotorCurrentLRA: try ElectricCurrent.amperes(18.0),
+                    startingMethod: .directOnLine
+                ),
+                M13ElectricalLoadItem(
+                    id: "EVAP-FAN-1",
+                    category: .evaporatorFan,
+                    maxOperatingCurrentMRA: try ElectricCurrent.amperes(2.1),
+                    lockedRotorCurrentLRA: try ElectricCurrent.amperes(10.0),
+                    startingMethod: .directOnLine
+                ),
+                M13ElectricalLoadItem(
+                    id: "DEFROST-1",
+                    category: .defrostHeater,
+                    maxOperatingCurrentMRA: try ElectricCurrent.amperes(12.0),
+                    lockedRotorCurrentLRA: nil,
+                    powerFactor: try PowerFactor(rawValue: 1.0),
+                    startingMethod: .directOnLine
+                )
+            ]
+        )
+
+        let res = calc.calculate(input: input)
+        XCTAssertTrue(res.isValid)
+        let out = try XCTUnwrap(res.output)
+        XCTAssertEqual(out.loadSwitchgearSelections.count, 4)
+        XCTAssertEqual(out.switchgearSelection, out.loadSwitchgearSelections.first)
+        XCTAssertEqual(out.totalRunningCurrent.value(in: .ampere), 39.9, accuracy: 0.05)
+        XCTAssertEqual(out.peakInrushCurrent.value(in: .ampere), 129.9, accuracy: 0.05)
+
+        for sel in out.loadSwitchgearSelections {
+            XCTAssertNotNil(sel.siemens.motorStarterProtector, "Missing Siemens MSP for \(sel.loadId)")
+            XCTAssertNotNil(sel.siemens.contactor, "Missing Siemens Contactor for \(sel.loadId)")
+            XCTAssertNotNil(sel.abb.motorStarterProtector, "Missing ABB MSP for \(sel.loadId)")
+            XCTAssertNotNil(sel.abb.contactor, "Missing ABB Contactor for \(sel.loadId)")
+        }
+        let heaterSel = try XCTUnwrap(out.loadSwitchgearSelections.first { $0.loadId == "DEFROST-1" })
+        XCTAssertNotNil(heaterSel.abb.rcbo3PN)
+    }
 }

@@ -568,6 +568,35 @@ public struct ModuleWorkspaceView: View {
                         }
                     }
                 }
+                if out.loadSwitchgearSelections.count > 1 {
+                    Section(isRU ? "Спецификация щита по фидерам (Siemens / ABB)" : "Panel Feeder BOM (Siemens / ABB)") {
+                        ForEach(out.loadSwitchgearSelections, id: \.loadId) { sel in
+                            let eval = out.loadEvaluations.first { $0.id == sel.loadId }
+                            let currentStr = eval.map { String(format: isRU ? "%.2f А" : "%.2f A", $0.runningCurrent.value(in: .ampere)) } ?? "n/a"
+                            let siemensMSP = sel.siemens.motorStarterProtector?.orderNumber ?? "n/a"
+                            let siemensCont = sel.siemens.contactor.map { "\($0.orderNumber)×\(sel.siemens.contactorCount)" } ?? "n/a"
+                            let abbMSP = sel.abb.motorStarterProtector?.orderNumber ?? "n/a"
+                            let abbCont = sel.abb.contactor.map { "\($0.orderNumber)×\(sel.abb.contactorCount)" } ?? "n/a"
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(sel.loadId)
+                                        .font(.caption.weight(.semibold))
+                                    Spacer()
+                                    Text(currentStr)
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text("Siemens: \(siemensMSP) / \(siemensCont)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.teal)
+                                Text("ABB: \(abbMSP) / \(abbCont)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.red)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
             }
 
         case .m14(let res):

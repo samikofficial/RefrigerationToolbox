@@ -349,8 +349,29 @@ public enum ReportSectionAdapter {
                 appendSwitchgearRows(sw.siemens, prefix: "siemens", labelPrefix: "Siemens", into: &rows)
                 appendSwitchgearRows(sw.abb, prefix: "abb", labelPrefix: "ABB", into: &rows)
             }
+            if out.loadSwitchgearSelections.count > 1 {
+                for sel in out.loadSwitchgearSelections {
+                    rows.append(.init(
+                        key: "feeder_\(sel.loadId)_siemens",
+                        label: "Feeder \(sel.loadId) — Siemens",
+                        typedValue: .text(formatFeederBOM(sel.siemens))
+                    ))
+                    rows.append(.init(
+                        key: "feeder_\(sel.loadId)_abb",
+                        label: "Feeder \(sel.loadId) — ABB",
+                        typedValue: .text(formatFeederBOM(sel.abb))
+                    ))
+                }
+            }
         }
         return try makeSection(result, moduleId: .m13, sectionId: sectionId, title: title, runId: runId, rows: rows)
+    }
+
+    private static func formatFeederBOM(_ rec: M13BrandSwitchgearRecommendation) -> String {
+        let msp = rec.motorStarterProtector?.orderNumber ?? "n/a"
+        let cont = rec.contactor.map { "\($0.orderNumber) × \(rec.contactorCount)" } ?? "n/a"
+        let rcbo = [rec.rcbo1PN?.orderNumber, rec.rcbo3PN?.orderNumber].compactMap { $0 }.joined(separator: "/")
+        return rcbo.isEmpty ? "MSP: \(msp), Contactor: \(cont)" : "MSP: \(msp), Contactor: \(cont), RCBO: \(rcbo)"
     }
 
     private static func appendSwitchgearRows(

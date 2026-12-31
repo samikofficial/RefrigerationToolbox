@@ -37,6 +37,7 @@ public final class ProjectWorkspaceViewModel {
     public var plantCapacityKWText: String = "15"
     public var plantSuperheatText: String = "10"
     public var plantSubcoolingText: String = "2"
+    public var selectedPlantCompressorId: String = ""
 
     public init() {}
 
@@ -147,7 +148,15 @@ public final class ProjectWorkspaceViewModel {
         let lang: M10ReportLanguage = env.unitPreferences.isRU ? .ru : .en
         let ref = plantRefrigerant
         let pue7 = env.pue7CablesDataset
-        let primaryCompressor = env.compressorQueryService?.records.first(where: { $0.manufacturer.uppercased() == "BITZER" && $0.maxOperatingCurrent != nil })
+        let primaryCompressor: CompressorRecord? = {
+            let records = env.compressorQueryService?.records ?? []
+            if !selectedPlantCompressorId.isEmpty,
+               let chosen = records.first(where: { $0.compressorId == selectedPlantCompressorId && $0.maxOperatingCurrent != nil }) {
+                return chosen
+            }
+            return records.first(where: { $0.manufacturer.rawValue.uppercased() == "BITZER" && $0.maxOperatingCurrent != nil })
+                ?? records.first(where: { $0.maxOperatingCurrent != nil })
+        }()
 
         let result: PlantWorkflowResult? = await Task.detached(priority: .userInitiated) {
             guard let t0 = try? Temperature.celsius(t0Val),
@@ -589,6 +598,25 @@ public struct ProjectWorkspaceView: View {
                     help: EngineeringHelpCatalog.subcooling,
                     isRU: isRU
                 )
+                if let records = env.compressorQueryService?.records {
+                    let candidates = records
+                        .filter { $0.maxOperatingCurrent != nil }
+                        .sorted {
+                            if $0.manufacturer.rawValue != $1.manufacturer.rawValue {
+                                return $0.manufacturer.rawValue < $1.manufacturer.rawValue
+                            }
+                            return $0.model < $1.model
+                        }
+                    if !candidates.isEmpty {
+                        Picker(isRU ? "Компрессор (M13)" : "Compressor (M13)", selection: $vm.selectedPlantCompressorId) {
+                            Text(isRU ? "Авто (первый с MRA)" : "Auto (first with MRA)").tag("")
+                            ForEach(candidates, id: \.compressorId) { rec in
+                                let mra = rec.maxOperatingCurrent?.value(in: .ampere) ?? 0
+                                Text("\(rec.manufacturer.rawValue) \(rec.model) (\(String(format: "%.1f", mra)) A)").tag(rec.compressorId)
+                            }
+                        }
+                    }
+                }
             }
 
             Button {
