@@ -32,6 +32,27 @@ public struct ProductThermalSpec: Sendable, Hashable, Codable {
     }
 }
 
+/// Explicitly typed doorway infiltration parameters for ASHRAE Handbook — Refrigeration Ch. 24
+/// (Gosney & Olama 1975) air-exchange calculation across an open cold-room door.
+public struct M02DoorInfiltrationSpec: Sendable, Hashable, Codable {
+    public let doorHeight: Length
+    public let doorWidth: Length
+    public let openDurationPerDay: TimeDuration
+    public let curtainEffectiveness: Percentage
+
+    public init(
+        doorHeight: Length,
+        doorWidth: Length,
+        openDurationPerDay: TimeDuration,
+        curtainEffectiveness: Percentage
+    ) {
+        self.doorHeight = doorHeight
+        self.doorWidth = doorWidth
+        self.openDurationPerDay = openDurationPerDay
+        self.curtainEffectiveness = curtainEffectiveness
+    }
+}
+
 /// Strictly typed inputs for `M02` Cold Room Heat Load (RF profile: SP 109.13330 / SP 131.13330).
 public struct M02ColdRoomInput: Sendable, Hashable, Codable {
     public let mode: CalculationMode
@@ -47,6 +68,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
     public let insulationThickness: Length
     public let insulationThermalConductivity: ThermalConductivity?
     public let surfaceFilmResistanceCoeff: HeatTransferCoeff?
+    public let solarRadiationFactor: DimensionlessRatio?
 
     public let productDailyTurnover: Mass
     public let storedProductMass: Mass
@@ -56,6 +78,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
     public let productSpec: ProductThermalSpec
 
     public let airChangesPerDay: AirChangeRate?
+    public let doorInfiltration: M02DoorInfiltrationSpec?
     public let atmosphericReference: AtmosphericReference
 
     public let lightingPower: ElectricalPower
@@ -88,6 +111,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
         insulationThickness: Length,
         insulationThermalConductivity: ThermalConductivity? = nil,
         surfaceFilmResistanceCoeff: HeatTransferCoeff? = nil,
+        solarRadiationFactor: DimensionlessRatio? = nil,
         productDailyTurnover: Mass,
         storedProductMass: Mass,
         productIncomingTemp: Temperature,
@@ -95,6 +119,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
         productCoolingTime: TimeDuration? = nil,
         productSpec: ProductThermalSpec,
         airChangesPerDay: AirChangeRate? = nil,
+        doorInfiltration: M02DoorInfiltrationSpec? = nil,
         atmosphericReference: AtmosphericReference = .standardSeaLevel,
         lightingPower: ElectricalPower,
         lightingHoursPerDay: TimeDuration? = nil,
@@ -123,6 +148,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
         self.insulationThickness = insulationThickness
         self.insulationThermalConductivity = insulationThermalConductivity
         self.surfaceFilmResistanceCoeff = surfaceFilmResistanceCoeff
+        self.solarRadiationFactor = solarRadiationFactor
         self.productDailyTurnover = productDailyTurnover
         self.storedProductMass = storedProductMass
         self.productIncomingTemp = productIncomingTemp
@@ -130,6 +156,7 @@ public struct M02ColdRoomInput: Sendable, Hashable, Codable {
         self.productCoolingTime = productCoolingTime
         self.productSpec = productSpec
         self.airChangesPerDay = airChangesPerDay
+        self.doorInfiltration = doorInfiltration
         self.atmosphericReference = atmosphericReference
         self.lightingPower = lightingPower
         self.lightingHoursPerDay = lightingHoursPerDay
@@ -309,7 +336,22 @@ public enum M02ColdRoomLoadCalculator {
                 trace.addBlocker(code: "M02_NON_POSITIVE_COOLING_TIME", message: "productCoolingTime must be > 0.", parameter: "productCoolingTime")
             }
 
-            if let ach = input.airChangesPerDay {
+            if let door = input.doorInfiltration {
+                let dH = door.doorHeight.value(in: .meter)
+                let dW = door.doorWidth.value(in: .meter)
+                let openH = door.openDurationPerDay.value(in: .hour)
+                let effPct = door.curtainEffectiveness.percent
+                if !(dH.isFinite && dH > 0.0 && dW.isFinite && dW > 0.0) {
+                    trace.addBlocker(code: "M02_INVALID_DOOR_GEOMETRY", message: "doorInfiltration height and width must be > 0 m.", parameter: "doorInfiltration")
+                }
+                if !(openH.isFinite && openH >= 0.0 && openH <= 24.0) {
+                    trace.addBlocker(code: "M02_INVALID_DOOR_OPEN_TIME", message: "doorInfiltration openDurationPerDay must be in 0...24 h.", parameter: "doorInfiltration")
+                }
+                if !(effPct.isFinite && effPct >= 0.0 && effPct <= 95.0) {
+                    trace.addBlocker(code: "M02_INVALID_CURTAIN_EFFECTIVENESS", message: "doorInfiltration curtainEffectiveness must be in 0...95 %.", parameter: "doorInfiltration")
+                }
+                resolvedAirChanges = input.airChangesPerDay ?? (try AirChangeRate.perDay(0.0))
+            } else if let ach = input.airChangesPerDay {
                 resolvedAirChanges = ach
             } else if input.mode == .fast {
                 let ratePerDay: Double
@@ -454,6 +496,17 @@ public enum M02ColdRoomLoadCalculator {
                 )
             }
 
+            if let xiSpec = input.solarRadiationFactor {
+                let xiVal = xiSpec.rawRatio
+                if !(xiVal.isFinite && xiVal >= 1.0 && xiVal <= 1.5) {
+                    trace.addBlocker(
+                        code: "M02_INVALID_SOLAR_FACTOR",
+                        message: "solarRadiationFactor ξ must be in 1.0...1.5.",
+                        parameter: "solarRadiationFactor"
+                    )
+                }
+            }
+
             if !trace.blockers.isEmpty {
                 return trace.build(output: nil)
             }
@@ -469,7 +522,21 @@ public enum M02ColdRoomLoadCalculator {
             let uWallVal = 1.0 / (input.insulationThickness.value(in: .meter) / resolvedLambda.value(in: .wPerMK) + rSurface)
             let wallU = try HeatTransferCoeff.wPerM2K(uWallVal)
 
-            let q1WallsCeilingW = uWallVal * wallAndCeilingAreaVal * (input.ambientTemp - input.chamberAirTemp).value(in: .kelvinDelta)
+            let solarXi = input.solarRadiationFactor?.rawRatio ?? 1.0
+            let q1WallsCeilingW = uWallVal * wallAndCeilingAreaVal * (input.ambientTemp - input.chamberAirTemp).value(in: .kelvinDelta) * solarXi
+            if input.solarRadiationFactor != nil {
+                trace.addSource(SourceCitation(
+                    sourceId: "sp-109-kurylev-solar-xi",
+                    documentCode: "SP 109.13330 / Kurylev solar factor ξ"
+                ))
+                trace.addStep(
+                    id: "m02-q1-solar-factor",
+                    description: "Applied solar radiation factor ξ to walls and ceiling transmission load",
+                    equation: "Q1_wc = U * A_wc * (T_amb - T_room) * ξ",
+                    result: String(format: "ξ=%.2f, Q1_wc=%.1f W", solarXi, q1WallsCeilingW),
+                    sourceRef: "sp-109-kurylev-solar-xi"
+                )
+            }
             let q1FloorW: Double
             if input.insulatedFloor {
                 q1FloorW = uWallVal * floorAreaVal * (resolvedFloorTemp - input.chamberAirTemp).value(in: .kelvinDelta)
@@ -558,7 +625,38 @@ public enum M02ColdRoomLoadCalculator {
             )
             let rhoRoomAir = input.atmosphericReference.pressure.value(in: .pascal) /
                 (287.058 * input.chamberAirTemp.value(in: .kelvin))
-            let q3W = max(0.0, volM3 * resolvedAirChanges.value(in: .perSecond) * rhoRoomAir * (hAmb - hRoom))
+            let q3W: Double
+            if let door = input.doorInfiltration {
+                let rhoAmbAir = input.atmosphericReference.pressure.value(in: .pascal) /
+                    (287.058 * input.ambientTemp.value(in: .kelvin))
+                if hAmb > hRoom && rhoRoomAir > rhoAmbAir {
+                    let dH = door.doorHeight.value(in: .meter)
+                    let dW = door.doorWidth.value(in: .meter)
+                    let openHours = door.openDurationPerDay.value(in: .hour)
+                    let densityRatio = rhoRoomAir / rhoAmbAir
+                    let fm = pow(2.0 / (1.0 + pow(densityRatio, 1.0 / 3.0)), 1.5)
+                    let aDoor = dH * dW
+                    let qDoorFullOpenW = 0.221 * aDoor * (hAmb - hRoom) * rhoRoomAir *
+                        sqrt(1.0 - rhoAmbAir / rhoRoomAir) *
+                        sqrt(9.80665 * dH) * fm
+                    q3W = qDoorFullOpenW * (1.0 - door.curtainEffectiveness.fraction) * (openHours / 24.0)
+                } else {
+                    q3W = 0.0
+                }
+                trace.addSource(SourceCitation(
+                    sourceId: "ashrae-ch24-gosney-olama",
+                    documentCode: "ASHRAE Handbook — Refrigeration, Ch. 24 (Gosney & Olama 1975)"
+                ))
+                trace.addStep(
+                    id: "m02-q3-gosney-olama",
+                    description: "Doorway infiltration load per Gosney–Olama (1975) / ASHRAE Ch. 24",
+                    equation: "Q3 = 0.221 * A_d * (h_a - h_r) * ρ_r * √(1 - ρ_a/ρ_r) * √(g*H) * F_m * (1 - E) * (t_open / 24)",
+                    result: String(format: "Q3=%.1f W (curtain %.0f%%)", q3W, door.curtainEffectiveness.percent),
+                    sourceRef: "ashrae-ch24-gosney-olama"
+                )
+            } else {
+                q3W = max(0.0, volM3 * resolvedAirChanges.value(in: .perSecond) * rhoRoomAir * (hAmb - hRoom))
+            }
             let q3Infiltration = try ThermalPower.watt(q3W)
 
             // 6. Q4 Operational (Lighting + Evaporator Fans + Personnel)
