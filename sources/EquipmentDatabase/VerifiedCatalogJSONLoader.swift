@@ -100,6 +100,8 @@ private struct RawCompressorDTO: Decodable {
     let motor_version: MotorVersionOrInt?
     let displacement_50hz_m3_h: Double?
     let displacement_60hz_m3_h: Double?
+    let displacement_1450rpm_m3_h: Double?
+    let displacement_1750rpm_m3_h: Double?
     let oil_charge_dm3: Double?
     let weight_kg: Double?
     let max_operating_current_a: Double?
@@ -189,8 +191,8 @@ public struct VerifiedCatalogJSONLoader: Sendable {
                 .lowercased()
             let compId = "bitzer_\(raw.series.lowercased())_\(sanitizedModel)_\(motorVer.rawValue.lowercased())"
 
-            let disp50 = try raw.displacement_50hz_m3_h.flatMap { $0 > 0 ? try VolumeFlow.m3PerHour($0) : nil }
-            let disp60 = try raw.displacement_60hz_m3_h.flatMap { $0 > 0 ? try VolumeFlow.m3PerHour($0) : nil }
+            let disp50 = try (raw.displacement_50hz_m3_h ?? raw.displacement_1450rpm_m3_h).flatMap { $0 > 0 ? try VolumeFlow.m3PerHour($0) : nil }
+            let disp60 = try (raw.displacement_60hz_m3_h ?? raw.displacement_1750rpm_m3_h).flatMap { $0 > 0 ? try VolumeFlow.m3PerHour($0) : nil }
             let oilCharge = try raw.oil_charge_dm3.flatMap { $0 > 0 ? try Volume(value: $0, unit: .cubicDecimeter) : nil }
             let weight = try raw.weight_kg.flatMap { $0 > 0 ? try Mass.kg($0) : nil }
             let maxLP = try raw.max_lp_bar_g.map { try GaugePressure.bar($0, reference: .standardSeaLevel) }
