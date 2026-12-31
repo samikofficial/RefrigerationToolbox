@@ -1,0 +1,57 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          cd AppUI
+          xcodegen generate
+
+      - name: Build Release iOS arm64 (unsigned)
+        run: |
+          xcodebuild build \
+            -project AppUI/RefrigerationToolbox.xcodeproj \
+            -scheme RefrigerationToolbox \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath AppUI/build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="AppUI/build/DerivedData/Build/Products/Release-iphoneos/RefrigerationToolbox.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: $APP_PATH not found"
+            exit 1
+          fi
+          mkdir -p dist/Payload
+          cp -R "$APP_PATH" dist/Payload/
+          (cd dist && zip -qr ../RefrigerationToolbox-unsigned.ipa Payload)
+          ls -lh RefrigerationToolbox-unsigned.ipa
+          shasum -a 256 RefrigerationToolbox-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RefrigerationToolbox-unsigned-ipa
+          path: RefrigerationToolbox-unsigned.ipa
+          retention-days: 14
