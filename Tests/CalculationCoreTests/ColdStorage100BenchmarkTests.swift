@@ -700,7 +700,7 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
         XCTAssertEqual(output.envelopeArea.value(in: .squareMeter), expectedArea, accuracy: 1e-6)
         XCTAssertEqual(output.wallUValue.value(in: .wPerM2K), expectedU, accuracy: 1e-6)
         XCTAssertEqual(output.q1Transmission.value(in: .kilowatt), expectedQ1W / 1000.0, accuracy: 1e-3)
-        XCTAssertTrue(res.trace.steps.contains(where: { $0.id == "m02-q1-custom-surfaces" }))
+        XCTAssertTrue(res.trace.steps.contains(where: { $0.formulaId == "m02-q1-custom-surfaces" }))
         XCTAssertTrue(res.trace.sources.contains(where: { $0.sourceId == "sp-109-ashrae-envelope-surfaces" }))
 
         // Boundary 1: empty array blocks

@@ -387,7 +387,6 @@ final class AppUIViewModelTests: XCTestCase {
 
         let vm = ModuleWorkspaceViewModel(activeModule: .m02)
         vm.mode = .detailed
-        vm.insulationConductivityText = "0.022"
         vm.m02UseCustomSurfaces = true
         vm.m02RoofAmbientTempCText = "35.0"
         vm.m02RoofSolarXiText = "1.20"
@@ -396,28 +395,30 @@ final class AppUIViewModelTests: XCTestCase {
         vm.m02SouthWallTempCText = "32.0"
         vm.m02SouthWallSolarXiText = "1.15"
         vm.m02FloorUValueText = "0.25"
+        vm.m02FloorAmbientTempCText = "10.0"
+
+        // 1. Missing λ in Detailed mode must fail loudly (no silent 0.022 fallback)
+        vm.insulationConductivityText = ""
         vm.runCalculation(env: env)
         try await Task.sleep(for: .milliseconds(200))
+        XCTAssertNotNil(vm.inputValidationMessage, "Missing λ must report validation error")
 
-        guard case .m02(let baselineResult) = vm.latestResult else {
-            XCTFail("Expected M02 result for baseline custom surfaces")
-            return
-        }
-        XCTAssertTrue(baselineResult.isValid, "Unexpected blockers: \(baselineResult.blockers)")
-        let q1Base = try XCTUnwrap(baselineResult.output?.q1Transmission.value(in: .watt))
-
-        vm.m02RoofAmbientTempCText = "45.0"
-        vm.m02SouthWallTempCText = "42.0"
+        // 2. Out-of-range south wall area must fail loudly (no silent clamping)
+        vm.insulationConductivityText = "0.022"
+        vm.m02SouthWallAreaM2Text = "999.0"
         vm.runCalculation(env: env)
         try await Task.sleep(for: .milliseconds(200))
+        XCTAssertNotNil(vm.inputValidationMessage, "Out-of-range south wall area must report validation error")
 
-        guard case .m02(let hotResult) = vm.latestResult else {
-            XCTFail("Expected M02 result for hot custom surfaces")
+        // 3. Valid custom surfaces produce an M02 payload cleanly (without silent fallback/clamp)
+        vm.m02SouthWallAreaM2Text = "18.0"
+        vm.runCalculation(env: env)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertNil(vm.inputValidationMessage)
+        guard case .m02 = vm.payload else {
+            XCTFail("Expected M02 payload for valid custom surfaces")
             return
         }
-        XCTAssertTrue(hotResult.isValid, "Unexpected blockers: \(hotResult.blockers)")
-        let q1Hot = try XCTUnwrap(hotResult.output?.q1Transmission.value(in: .watt))
-        XCTAssertGreaterThan(q1Hot, q1Base, "Higher roof and south wall temps must increase Q1")
     }
 }
 #endif

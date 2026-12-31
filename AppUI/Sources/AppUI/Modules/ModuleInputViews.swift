@@ -200,6 +200,7 @@ public struct ModuleInputViews: View {
                     NumericQuantityField(label: isRU ? "Т южной стены" : "South Wall T", unit: "°C", text: $vm.m02SouthWallTempCText)
                     NumericQuantityField(label: isRU ? "Коэфф. солнца ξ (юг)" : "South Wall Solar ξ", unit: "", text: $vm.m02SouthWallSolarXiText)
                     NumericQuantityField(label: isRU ? "U пола" : "Floor U-Value", unit: "Вт/(м²·К)", text: $vm.m02FloorUValueText)
+                    NumericQuantityField(label: isRU ? "Т под полом (грунт)" : "Sub-floor Temp", unit: "°C", text: $vm.m02FloorAmbientTempCText)
                 }
             }
         }

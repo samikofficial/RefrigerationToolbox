@@ -642,7 +642,10 @@ public enum M02ColdRoomLoadCalculator {
             let wallU = try HeatTransferCoeff.wPerM2K(uWallVal)
             let q1Raw = try ThermalPower.watt(q1RawW)
             let q1DesignW: Double
-            if input.ambientTemp <= input.chamberAirTemp || q1RawW < 0.0 {
+            let isWinterNonOffset = (input.envelopeSurfaces != nil)
+                ? (q1RawW < 0.0)
+                : (input.ambientTemp <= input.chamberAirTemp || q1RawW < 0.0)
+            if isWinterNonOffset {
                 trace.addWarning(
                     code: "M02_WINTER_NON_OFFSET",
                     message: "Ambient temperature <= chamber air temperature (raw Q1 = \(q1RawW / 1000.0) kW). Negative transmission does not offset product cooling load Q2; check product freezing/overcooling protection.",
