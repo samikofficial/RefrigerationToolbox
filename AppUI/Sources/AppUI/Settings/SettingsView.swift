@@ -64,14 +64,14 @@ public struct SettingsView: View {
                     }
                 }
 
-                Section(isRU ? "Подписка (StoreKit 2)" : "Subscription (StoreKit 2)") {
+                Section(isRU ? "Подписка" : "Subscription") {
                     LabeledContent(isRU ? "Текущий уровень" : "Active Tier", value: env.activeTier.rawValue.uppercased())
                     Button(isRU ? "Управление подпиской Pro" : "Upgrade / Manage Pro") {
                         showPaywall = true
                     }
                 }
 
-                Section(isRU ? "Обновления каталога (OTA)" : "Catalog Updates (OTA)") {
+                Section(isRU ? "Обновления каталога" : "Catalog Updates") {
                     Toggle(isRU ? "Только по Wi-Fi" : "Wi-Fi Only", isOn: $bindableEnv.unitPreferences.wifiOnlyOTA)
                     LabeledContent(isRU ? "Активный каталог" : "Active Catalog", value: env.activeCatalogPointer.catalogVersion)
                     LabeledContent(isRU ? "Ядро расчётов" : "Calculation Core", value: env.coreVersion.stringValue)

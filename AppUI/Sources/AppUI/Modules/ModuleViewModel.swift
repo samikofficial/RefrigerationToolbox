@@ -473,6 +473,13 @@ public final class ModuleWorkspaceViewModel {
         Double(s.replacingOccurrences(of: ",", with: "."))
     }
 
+    private nonisolated static func requireDouble(_ s: String, name: String) throws -> Double {
+        guard let v = parseDouble(s.trimmingCharacters(in: .whitespacesAndNewlines)), v.isFinite else {
+            throw UnitError.nonFiniteValue(quantity: name)
+        }
+        return v
+    }
+
     private nonisolated static func parsePressure(
         _ s: String,
         scale: PressureDisplayScale,
@@ -509,19 +516,19 @@ public final class ModuleWorkspaceViewModel {
             if snapshot.evapInputByPressure {
                 evapSpec = .pressure(try parsePressure(snapshot.evapPressureText, scale: scale, atm: atm))
             } else {
-                let t0 = try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0)
+                let t0 = try Temperature.celsius(try requireDouble(snapshot.evapTempText, name: "evapTempText"))
                 evapSpec = .temperature(t0, reference: mode == .detailed ? snapshot.tempReference : nil)
             }
             let condSpec: SaturationSpec
             if snapshot.condInputByPressure {
                 condSpec = .pressure(try parsePressure(snapshot.condPressureText, scale: scale, atm: atm))
             } else {
-                let tc = try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0)
+                let tc = try Temperature.celsius(try requireDouble(snapshot.condTempText, name: "condTempText"))
                 condSpec = .temperature(tc, reference: mode == .detailed ? snapshot.tempReference : nil)
             }
-            let sh = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0)
+            let sh = try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.superheatText, name: "superheatText"))
             let slSh = try parseDouble(snapshot.suctionLineSuperheatText).map { try TemperatureDelta.kelvinDelta($0) }
-            let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
+            let sc = try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.subcoolingText, name: "subcoolingText"))
             let q0 = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kW($0) }
             let etaI = try parseDouble(snapshot.isentropicEffText).map { try Percentage(percent: $0) }
             let etaEM = try parseDouble(snapshot.electromechanicalEffText).map { try Percentage(percent: $0) }
@@ -542,21 +549,21 @@ public final class ModuleWorkspaceViewModel {
             return .m01(M01CycleCalculator.calculate(input: input, thermo: thermo))
 
         case .m02:
-            let length = try Length.meter(parseDouble(snapshot.roomLengthText) ?? 6.0)
-            let width = try Length.meter(parseDouble(snapshot.roomWidthText) ?? 4.0)
-            let height = try Length.meter(parseDouble(snapshot.roomHeightText) ?? 3.2)
-            let tChamber = try Temperature.celsius(parseDouble(snapshot.chamberAirTempText) ?? 0.0)
-            let rhChamber = try Percentage(percent: parseDouble(snapshot.chamberRHText) ?? 85.0)
-            let tAmbient = try Temperature.celsius(parseDouble(snapshot.ambientTempText) ?? 32.0)
-            let rhAmbient = try Percentage(percent: parseDouble(snapshot.ambientRHText) ?? 60.0)
-            let insul = try Length.millimeter(parseDouble(snapshot.insulationThicknessMMText) ?? 100.0)
+            let length = try Length.meter(try requireDouble(snapshot.roomLengthText, name: "roomLengthText"))
+            let width = try Length.meter(try requireDouble(snapshot.roomWidthText, name: "roomWidthText"))
+            let height = try Length.meter(try requireDouble(snapshot.roomHeightText, name: "roomHeightText"))
+            let tChamber = try Temperature.celsius(try requireDouble(snapshot.chamberAirTempText, name: "chamberAirTempText"))
+            let rhChamber = try Percentage(percent: try requireDouble(snapshot.chamberRHText, name: "chamberRHText"))
+            let tAmbient = try Temperature.celsius(try requireDouble(snapshot.ambientTempText, name: "ambientTempText"))
+            let rhAmbient = try Percentage(percent: try requireDouble(snapshot.ambientRHText, name: "ambientRHText"))
+            let insul = try Length.millimeter(try requireDouble(snapshot.insulationThicknessMMText, name: "insulationThicknessMMText"))
             let lambda = try parseDouble(snapshot.insulationConductivityText).map { try ThermalConductivity.wPerMK($0) }
-            let turnover = try Mass.kg(parseDouble(snapshot.dailyTurnoverText) ?? 1500.0)
-            let stored = try Mass.kg(parseDouble(snapshot.storedMassText) ?? 8000.0)
-            let tIn = try Temperature.celsius(parseDouble(snapshot.incomingTempText) ?? 18.0)
-            let tOut = try Temperature.celsius(parseDouble(snapshot.targetTempText) ?? 0.0)
-            let lightP = try ElectricalPower.kW(parseDouble(snapshot.lightingPowerText) ?? 0.24)
-            let fanP = try ElectricalPower.kW(parseDouble(snapshot.fanPowerText) ?? 0.60)
+            let turnover = try Mass.kg(try requireDouble(snapshot.dailyTurnoverText, name: "dailyTurnoverText"))
+            let stored = try Mass.kg(try requireDouble(snapshot.storedMassText, name: "storedMassText"))
+            let tIn = try Temperature.celsius(try requireDouble(snapshot.incomingTempText, name: "incomingTempText"))
+            let tOut = try Temperature.celsius(try requireDouble(snapshot.targetTempText, name: "targetTempText"))
+            let lightP = try ElectricalPower.kW(try requireDouble(snapshot.lightingPowerText, name: "lightingPowerText"))
+            let fanP = try ElectricalPower.kW(try requireDouble(snapshot.fanPowerText, name: "fanPowerText"))
 
             guard let foodDataset,
                   let food = foodDataset.products.first(where: { $0.productId == snapshot.selectedFoodProductId }) ?? foodDataset.products.first else {
@@ -594,11 +601,11 @@ public final class ModuleWorkspaceViewModel {
             return .m02(M02ColdRoomLoadCalculator.calculate(input: input))
 
         case .m03:
-            let tEvap = try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0)
-            let tCond = try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0)
-            let sh = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0)
-            let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
-            let freq = try Frequency.hz(parseDouble(snapshot.frequencyHzText) ?? 50.0)
+            let tEvap = try Temperature.celsius(try requireDouble(snapshot.evapTempText, name: "evapTempText"))
+            let tCond = try Temperature.celsius(try requireDouble(snapshot.condTempText, name: "condTempText"))
+            let sh = try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.superheatText, name: "superheatText"))
+            let sc = try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.subcoolingText, name: "subcoolingText"))
+            let freq = try Frequency.hz(try requireDouble(snapshot.frequencyHzText, name: "frequencyHzText"))
             let reqQ = try parseDouble(snapshot.coolingCapacityText).map { try ThermalPower.kW($0) }
 
             if snapshot.refrigerant == .R410A, let evaluator = bitzerR410AEvaluator {
@@ -640,9 +647,9 @@ public final class ModuleWorkspaceViewModel {
                 operation = .temperatureFromPressure(pressure: p, atmosphericReference: atm)
             case 2:
                 let pSuc = try parsePressure(snapshot.m11SuctionPressureText, scale: scale, atm: atm)
-                let tSuc = try Temperature.celsius(parseDouble(snapshot.m11SuctionGasTempText) ?? 2.0)
+                let tSuc = try Temperature.celsius(try requireDouble(snapshot.m11SuctionGasTempText, name: "m11SuctionGasTempText"))
                 let pLiq = try parsePressure(snapshot.m11LiquidPressureText, scale: scale, atm: atm)
-                let tLiq = try Temperature.celsius(parseDouble(snapshot.m11LiquidTempText) ?? 38.0)
+                let tLiq = try Temperature.celsius(try requireDouble(snapshot.m11LiquidTempText, name: "m11LiquidTempText"))
                 operation = .fieldSuperheatAndSubcooling(
                     suctionPressure: pSuc,
                     suctionGasTemp: tSuc,
@@ -651,7 +658,7 @@ public final class ModuleWorkspaceViewModel {
                     atmosphericReference: atm
                 )
             default:
-                let t = try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0)
+                let t = try Temperature.celsius(try requireDouble(snapshot.evapTempText, name: "evapTempText"))
                 operation = .pressureFromTemperature(
                     temperature: t,
                     reference: mode == .detailed ? snapshot.tempReference : nil,
@@ -683,11 +690,11 @@ public final class ModuleWorkspaceViewModel {
             let input = M12Input(
                 mode: mode,
                 product: .verified(product),
-                batchMass: try Mass.kg(parseDouble(snapshot.m12BatchMassText) ?? 1000.0),
-                initialProductTemp: try Temperature.celsius(parseDouble(snapshot.m12InitialTempText) ?? 15.0),
-                targetProductTemp: try Temperature.celsius(parseDouble(snapshot.m12TargetTempText) ?? -18.0),
-                processDuration: try TimeDuration.hours(parseDouble(snapshot.m12DurationHoursText) ?? 12.0),
-                chamberAirTemp: try Temperature.celsius(parseDouble(snapshot.m12ChamberAirTempText) ?? -28.0)
+                batchMass: try Mass.kg(try requireDouble(snapshot.m12BatchMassText, name: "m12BatchMassText")),
+                initialProductTemp: try Temperature.celsius(try requireDouble(snapshot.m12InitialTempText, name: "m12InitialTempText")),
+                targetProductTemp: try Temperature.celsius(try requireDouble(snapshot.m12TargetTempText, name: "m12TargetTempText")),
+                processDuration: try TimeDuration.hours(try requireDouble(snapshot.m12DurationHoursText, name: "m12DurationHoursText")),
+                chamberAirTemp: try Temperature.celsius(try requireDouble(snapshot.m12ChamberAirTempText, name: "m12ChamberAirTempText"))
             )
             return .m12(M12ProductCoolingFreezingCalculator().calculate(input: input))
 
@@ -711,12 +718,12 @@ public final class ModuleWorkspaceViewModel {
                     mode: mode,
                     compressor: comp,
                     lockedRotorCurrentLRA: try parseDouble(snapshot.m13MotorLRAText).flatMap { $0 > 0 ? try ElectricCurrent.amperes($0) : nil },
-                    motorNominalVoltage: try Voltage.volts(parseDouble(snapshot.m13MotorNominalVoltageText) ?? 400.0),
-                    gridVoltage: try Voltage.volts(parseDouble(snapshot.m13GridVoltageText) ?? 400.0),
-                    supplyFrequency: try Frequency.hz(parseDouble(snapshot.frequencyHzText) ?? 50.0),
+                    motorNominalVoltage: try Voltage.volts(try requireDouble(snapshot.m13MotorNominalVoltageText, name: "m13MotorNominalVoltageText")),
+                    gridVoltage: try Voltage.volts(try requireDouble(snapshot.m13GridVoltageText, name: "m13GridVoltageText")),
+                    supplyFrequency: try Frequency.hz(try requireDouble(snapshot.frequencyHzText, name: "frequencyHzText")),
                     powerFactor: try PowerFactor(rawValue: 0.85),
                     startingMethod: startingMethod,
-                    cableLineLength: try Length.meter(parseDouble(snapshot.m13CableLengthText) ?? 25.0),
+                    cableLineLength: try Length.meter(try requireDouble(snapshot.m13CableLengthText, name: "m13CableLengthText")),
                     pue7Dataset: pue7,
                     maxAllowedVoltageDrop: try Percentage(percent: 5.0),
                     ambientTempForCable: try Temperature.celsius(25.0)
@@ -726,16 +733,16 @@ public final class ModuleWorkspaceViewModel {
 
             let supply = M13SupplySpec(
                 phaseCount: .threePhase,
-                motorNominalVoltage: try Voltage.volts(parseDouble(snapshot.m13MotorNominalVoltageText) ?? 400.0),
-                gridVoltage: try Voltage.volts(parseDouble(snapshot.m13GridVoltageText) ?? 400.0),
-                supplyFrequency: try Frequency.hz(parseDouble(snapshot.frequencyHzText) ?? 50.0),
+                motorNominalVoltage: try Voltage.volts(try requireDouble(snapshot.m13MotorNominalVoltageText, name: "m13MotorNominalVoltageText")),
+                gridVoltage: try Voltage.volts(try requireDouble(snapshot.m13GridVoltageText, name: "m13GridVoltageText")),
+                supplyFrequency: try Frequency.hz(try requireDouble(snapshot.frequencyHzText, name: "frequencyHzText")),
                 powerFactor: try PowerFactor(rawValue: 0.85)
             )
             let load = M13ElectricalLoadItem(
                 id: "comp-1",
                 category: .compressor,
-                maxOperatingCurrentMRA: try ElectricCurrent.amperes(parseDouble(snapshot.m13MotorMRAText) ?? 22.0),
-                lockedRotorCurrentLRA: try ElectricCurrent.amperes(parseDouble(snapshot.m13MotorLRAText) ?? 112.0),
+                maxOperatingCurrentMRA: try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorMRAText, name: "m13MotorMRAText")),
+                lockedRotorCurrentLRA: try ElectricCurrent.amperes(try requireDouble(snapshot.m13MotorLRAText, name: "m13MotorLRAText")),
                 powerFactor: try PowerFactor(rawValue: 0.85),
                 startingMethod: startingMethod
             )
@@ -752,7 +759,7 @@ public final class ModuleWorkspaceViewModel {
                 )
             }
             let cable = M13CableSizingSpec(
-                lineLength: try Length.meter(parseDouble(snapshot.m13CableLengthText) ?? 25.0),
+                lineLength: try Length.meter(try requireDouble(snapshot.m13CableLengthText, name: "m13CableLengthText")),
                 material: .copper,
                 maxAllowedVoltageDrop: try Percentage(percent: 5.0),
                 ambientTemp: try Temperature.celsius(25.0),
@@ -786,10 +793,10 @@ public final class ModuleWorkspaceViewModel {
                     documentCode: "\(rmrs.sourceCitation) [\(rmrs.header.verificationStatus)]"
                 )
             )
-            let roll = try Angle.degrees(parseDouble(snapshot.m14RollAngleText) ?? 22.5)
-            let pitch = try Angle.degrees(parseDouble(snapshot.m14PitchAngleText) ?? 7.5)
+            let roll = try Angle.degrees(try requireDouble(snapshot.m14RollAngleText, name: "m14RollAngleText"))
+            let pitch = try Angle.degrees(try requireDouble(snapshot.m14PitchAngleText, name: "m14PitchAngleText"))
             let vessel = M14VesselDesignConditions(
-                designSeawaterTemp: try Temperature.celsius(parseDouble(snapshot.m14SeawaterTempText) ?? 32.0),
+                designSeawaterTemp: try Temperature.celsius(try requireDouble(snapshot.m14SeawaterTempText, name: "m14SeawaterTempText")),
                 designCondensingTemp: try Temperature.celsius(42.0),
                 vesselStaticList: roll,
                 vesselDynamicRoll: roll,
@@ -826,8 +833,8 @@ public final class ModuleWorkspaceViewModel {
                     "Bundled secondary_fluids_coolprop_v1.json is not loaded; refusing to substitute hardcoded fluid properties."
                 )
             }
-            let tInC = parseDouble(snapshot.m15FluidInletTempText) ?? 12.0
-            let tOutC = parseDouble(snapshot.m15FluidOutletTempText) ?? 7.0
+            let tInC = try requireDouble(snapshot.m15FluidInletTempText, name: "m15FluidInletTempText")
+            let tOutC = try requireDouble(snapshot.m15FluidOutletTempText, name: "m15FluidOutletTempText")
             let tMean = try Temperature.celsius(0.5 * (tInC + tOutC))
             let concPct = snapshot.m15SecondaryFluidKind == .water ? 0.0 : snapshot.m15ConcentrationPercent
             let eval = try catalog.evaluate(
@@ -859,8 +866,8 @@ public final class ModuleWorkspaceViewModel {
             let input = M15Input(
                 mode: mode,
                 refrigerant: snapshot.refrigerant,
-                evaporatingTemp: try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? 2.0),
-                condensingTemp: try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0),
+                evaporatingTemp: try Temperature.celsius(try requireDouble(snapshot.evapTempText, name: "evapTempText")),
+                condensingTemp: try Temperature.celsius(try requireDouble(snapshot.condTempText, name: "condTempText")),
                 tempReference: mode == .detailed ? snapshot.tempReference : nil,
                 evaporatorMaterial: .stainlessSteel,
                 secondaryFluid: M15SecondaryFluidInput(
@@ -868,10 +875,10 @@ public final class ModuleWorkspaceViewModel {
                     outletTemp: try Temperature.celsius(tOutC),
                     verifiedProperties: fluidProps
                 ),
-                coolingDuty: try ThermalPower.kW(parseDouble(snapshot.m15CoolingDutyText) ?? 80.0),
+                coolingDuty: try ThermalPower.kW(try requireDouble(snapshot.m15CoolingDutyText, name: "m15CoolingDutyText")),
                 hydraulicLoop: M15HydraulicLoopInput(
                     evaporatorPressureDrop: try PressureDelta.bar(0.35),
-                    externalLoopPressureDrop: try PressureDelta.bar(parseDouble(snapshot.m15LoopPressureDropBarText) ?? 0.8),
+                    externalLoopPressureDrop: try PressureDelta.bar(try requireDouble(snapshot.m15LoopPressureDropBarText, name: "m15LoopPressureDropBarText")),
                     pumpEfficiency: mode == .detailed ? try Percentage(percent: 72.0) : nil,
                     motorEfficiency: mode == .detailed ? try Percentage(percent: 90.0) : nil
                 )
@@ -883,22 +890,22 @@ public final class ModuleWorkspaceViewModel {
                 mode: mode,
                 role: snapshot.m04Role,
                 refrigerant: snapshot.refrigerant,
-                saturationTemp: try Temperature.celsius(parseDouble(snapshot.m04SatTempText) ?? 42.0),
+                saturationTemp: try Temperature.celsius(try requireDouble(snapshot.m04SatTempText, name: "m04SatTempText")),
                 tempReference: mode == .detailed ? snapshot.tempReference : nil,
-                heatDuty: .direct(try ThermalPower.kW(parseDouble(snapshot.m04HeatDutyKWText) ?? 20.0)),
+                heatDuty: .direct(try ThermalPower.kW(try requireDouble(snapshot.m04HeatDutyKWText, name: "m04HeatDutyKWText"))),
                 secondaryFluid: M04SecondaryFluidSpec(
-                    inletTemp: try Temperature.celsius(parseDouble(snapshot.m04FluidInletTempText) ?? 30.0),
-                    outletTemp: try Temperature.celsius(parseDouble(snapshot.m04FluidOutletTempText) ?? 36.0)
+                    inletTemp: try Temperature.celsius(try requireDouble(snapshot.m04FluidInletTempText, name: "m04FluidInletTempText")),
+                    outletTemp: try Temperature.celsius(try requireDouble(snapshot.m04FluidOutletTempText, name: "m04FluidOutletTempText"))
                 ),
                 cleanOverallU: try parseDouble(snapshot.m04CleanUText).map { try HeatTransferCoeff.wPerM2K($0) }
             )
             return .m04(M04HeatExchangerCalculator.calculate(input: input, thermo: thermo))
 
         case .m05:
-            let t0 = try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0)
-            let tc = try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0)
-            let sh = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0)
-            let sc = try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0)
+            let t0 = try Temperature.celsius(try requireDouble(snapshot.evapTempText, name: "evapTempText"))
+            let tc = try Temperature.celsius(try requireDouble(snapshot.condTempText, name: "condTempText"))
+            let sh = try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.superheatText, name: "superheatText"))
+            let sc = try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.subcoolingText, name: "subcoolingText"))
             let suction = try thermo.suctionVaporState(
                 refrigerant: snapshot.refrigerant,
                 evaporatingTemp: t0,
@@ -925,14 +932,14 @@ public final class ModuleWorkspaceViewModel {
                 id: "suction-main",
                 role: .suction,
                 material: snapshot.refrigerant.isCopperCompatible ? .copper : .steel,
-                innerDiameter: try Length.millimeter(parseDouble(snapshot.m05LineInnerDiaMMText) ?? 22.0),
-                straightLength: try Length.meter(parseDouble(snapshot.m05LineLengthMText) ?? 15.0),
-                verticalLift: try Length.meter(parseDouble(snapshot.m05VerticalLiftMText) ?? 3.0)
+                innerDiameter: try Length.millimeter(try requireDouble(snapshot.m05LineInnerDiaMMText, name: "m05LineInnerDiaMMText")),
+                straightLength: try Length.meter(try requireDouble(snapshot.m05LineLengthMText, name: "m05LineLengthMText")),
+                verticalLift: try Length.meter(try requireDouble(snapshot.m05VerticalLiftMText, name: "m05VerticalLiftMText"))
             )
             let input = M05ExpansionAndPipingInput(
                 mode: mode,
                 refrigerant: snapshot.refrigerant,
-                massFlow: try MassFlow.kgPerHour(parseDouble(snapshot.m05MassFlowKgHText) ?? 360.0),
+                massFlow: try MassFlow.kgPerHour(try requireDouble(snapshot.m05MassFlowKgHText, name: "m05MassFlowKgHText")),
                 suctionState: suction,
                 dischargeState: discharge,
                 liquidState: liquid,
@@ -944,8 +951,8 @@ public final class ModuleWorkspaceViewModel {
             let input = M06VesselsInput(
                 mode: mode,
                 refrigerant: snapshot.refrigerant,
-                systemRefrigerantCharge: try Mass.kg(parseDouble(snapshot.m06SystemChargeKgText) ?? 12.0),
-                maxDesignTemp: try Temperature.celsius(parseDouble(snapshot.m06MaxDesignTempText) ?? 50.0),
+                systemRefrigerantCharge: try Mass.kg(try requireDouble(snapshot.m06SystemChargeKgText, name: "m06SystemChargeKgText")),
+                maxDesignTemp: try Temperature.celsius(try requireDouble(snapshot.m06MaxDesignTempText, name: "m06MaxDesignTempText")),
                 atmosphericReference: atm
             )
             return .m06(M06VesselsAndOilCalculator.calculate(input: input, thermo: thermo))
@@ -955,30 +962,30 @@ public final class ModuleWorkspaceViewModel {
                 mode: mode,
                 topology: snapshot.m07Topology,
                 refrigerant: snapshot.refrigerant,
-                evaporatingTemp: try Temperature.celsius(parseDouble(snapshot.m07EvapTempText) ?? -35.0),
+                evaporatingTemp: try Temperature.celsius(try requireDouble(snapshot.m07EvapTempText, name: "m07EvapTempText")),
                 evapTempReference: mode == .detailed ? snapshot.tempReference : nil,
-                condensingTemp: try Temperature.celsius(parseDouble(snapshot.m07CondTempText) ?? 40.0),
+                condensingTemp: try Temperature.celsius(try requireDouble(snapshot.m07CondTempText, name: "m07CondTempText")),
                 condTempReference: mode == .detailed ? snapshot.tempReference : nil,
-                usefulSuperheat: try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0),
-                condenserSubcooling: try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0),
-                targetCoolingCapacity: try ThermalPower.kW(parseDouble(snapshot.m07CoolingCapacityKWText) ?? 25.0)
+                usefulSuperheat: try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.superheatText, name: "superheatText")),
+                condenserSubcooling: try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.subcoolingText, name: "subcoolingText")),
+                targetCoolingCapacity: try ThermalPower.kW(try requireDouble(snapshot.m07CoolingCapacityKWText, name: "m07CoolingCapacityKWText"))
             )
             return .m07(M07TwoStageAndEcoCalculator.calculate(input: input, thermo: thermo))
 
         case .m08:
             let charge = M08ChargeSpec(
                 refrigerant: snapshot.refrigerant,
-                evaporatingTemp: try Temperature.celsius(parseDouble(snapshot.evapTempText) ?? -10.0),
-                condensingTemp: try Temperature.celsius(parseDouble(snapshot.condTempText) ?? 40.0),
+                evaporatingTemp: try Temperature.celsius(try requireDouble(snapshot.evapTempText, name: "evapTempText")),
+                condensingTemp: try Temperature.celsius(try requireDouble(snapshot.condTempText, name: "condTempText")),
                 evapTempReference: mode == .detailed ? snapshot.tempReference : nil,
                 condTempReference: mode == .detailed ? snapshot.tempReference : nil,
-                usefulSuperheat: try TemperatureDelta.kelvinDelta(parseDouble(snapshot.superheatText) ?? 10.0),
-                subcooling: try TemperatureDelta.kelvinDelta(parseDouble(snapshot.subcoolingText) ?? 2.0),
-                evaporatorVolume: try Volume.liter(parseDouble(snapshot.m08EvapVolumeLText) ?? 8.0),
-                condenserVolume: try Volume.liter(parseDouble(snapshot.m08CondVolumeLText) ?? 10.0),
-                receiverVolume: try Volume.liter(parseDouble(snapshot.m08ReceiverVolumeLText) ?? 15.0),
-                liquidLineVolume: try Volume.liter(parseDouble(snapshot.m08LiquidLineVolumeLText) ?? 2.5),
-                suctionLineVolume: try Volume.liter(parseDouble(snapshot.m08SuctionLineVolumeLText) ?? 6.0)
+                usefulSuperheat: try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.superheatText, name: "superheatText")),
+                subcooling: try TemperatureDelta.kelvinDelta(try requireDouble(snapshot.subcoolingText, name: "subcoolingText")),
+                evaporatorVolume: try Volume.liter(try requireDouble(snapshot.m08EvapVolumeLText, name: "m08EvapVolumeLText")),
+                condenserVolume: try Volume.liter(try requireDouble(snapshot.m08CondVolumeLText, name: "m08CondVolumeLText")),
+                receiverVolume: try Volume.liter(try requireDouble(snapshot.m08ReceiverVolumeLText, name: "m08ReceiverVolumeLText")),
+                liquidLineVolume: try Volume.liter(try requireDouble(snapshot.m08LiquidLineVolumeLText, name: "m08LiquidLineVolumeLText")),
+                suctionLineVolume: try Volume.liter(try requireDouble(snapshot.m08SuctionLineVolumeLText, name: "m08SuctionLineVolumeLText"))
             )
             let input = M08Input(mode: mode, chargeSpec: charge)
             return .m08(M08ChargeAndRetrofitCalculator.calculate(input: input, thermo: thermo))
@@ -989,10 +996,10 @@ public final class ModuleWorkspaceViewModel {
                 M09TemperatureBin(id: "shoulder", label: "Spring/Autumn", ambientTemp: try Temperature.celsius(10.0), duration: try TimeDuration.hours(4360.0)),
                 M09TemperatureBin(id: "summer", label: "Summer", ambientTemp: try Temperature.celsius(28.0), duration: try TimeDuration.hours(2200.0))
             ]
-            let load = M09CoolingLoadProfile.constant(try ThermalPower.kW(parseDouble(snapshot.m09DesignLoadKWText) ?? 15.0))
+            let load = M09CoolingLoadProfile.constant(try ThermalPower.kW(try requireDouble(snapshot.m09DesignLoadKWText, name: "m09DesignLoadKWText")))
             let comp = M09CompressorSystemSpec.parametricEnvelope(
-                ratedCoolingCapacity: try ThermalPower.kW((parseDouble(snapshot.m09DesignLoadKWText) ?? 15.0) * 1.15),
-                ratedCompressorPower: try ElectricalPower.kW(parseDouble(snapshot.m09RatedCompPowerKWText) ?? 5.5),
+                ratedCoolingCapacity: try ThermalPower.kW((try requireDouble(snapshot.m09DesignLoadKWText, name: "m09DesignLoadKWText")) * 1.15),
+                ratedCompressorPower: try ElectricalPower.kW(try requireDouble(snapshot.m09RatedCompPowerKWText, name: "m09RatedCompPowerKWText")),
                 condenserApproachDT: try TemperatureDelta.kelvinDelta(10.0),
                 minAllowedCondensingTemp: try Temperature.celsius(20.0),
                 maxAllowedCondensingTemp: try Temperature.celsius(55.0),
@@ -1000,7 +1007,7 @@ public final class ModuleWorkspaceViewModel {
                 minControlledCondensingTemp: try Temperature.celsius(25.0)
             )
             let tariff = M09ElectricityTariff.flat(
-                rate: try EnergyCostRate(perKWh: parseDouble(snapshot.m09TariffRUBPerKWhText) ?? 7.50, currency: .rub)
+                rate: try EnergyCostRate(perKWh: try requireDouble(snapshot.m09TariffRUBPerKWhText, name: "m09TariffRUBPerKWhText"), currency: .rub)
             )
             let input = M09Input(
                 mode: mode,

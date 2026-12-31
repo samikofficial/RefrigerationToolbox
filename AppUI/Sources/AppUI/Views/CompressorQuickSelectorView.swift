@@ -55,6 +55,9 @@ public struct CompressorQuickSelectorView: View {
     @State private var superheatText: String = "7"
     @State private var subcoolingText: String = "3"
     @State private var typeFilter: TypeFilter = .all
+    @State private var frequencyHz: Int = 50
+    @State private var manufacturerFilter: String = "all"
+    @State private var parallelCount: Int = 1
 
     @State private var outcome: SelectionOutcome?
     private let autoEvaluate: Bool
@@ -182,6 +185,44 @@ public struct CompressorQuickSelectorView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                        Divider()
+                        HStack {
+                            Text(isRU ? "Сеть" : "Frequency")
+                                .font(.subheadline)
+                            HelpInfoButton(
+                                title: isRU ? "Частота сети 50 / 60 Гц" : "Supply Frequency 50 / 60 Hz",
+                                summary: isRU
+                                    ? "В РФ и Европе стандарт 50 Гц (1450 об/мин). Для 60 Гц отбираются только модели с подтверждённой каталожной подачей."
+                                    : "Standard in RF/EU is 50 Hz. For 60 Hz, only models with verified 60 Hz displacement are matched."
+                            )
+                            Spacer()
+                            Picker("", selection: $frequencyHz) {
+                                Text("50 Hz").tag(50)
+                                Text("60 Hz").tag(60)
+                            }
+                            .pickerStyle(.segmented)
+                            .frame(width: 150)
+                        }
+                        Divider()
+                        HStack {
+                            Text(isRU ? "Бренд" : "Brand")
+                                .font(.subheadline)
+                            Spacer()
+                            Picker("", selection: $manufacturerFilter) {
+                                Text(isRU ? "Все" : "All").tag("all")
+                                Text("BITZER").tag("BITZER")
+                                Text("Copeland").tag("Copeland")
+                            }
+                            .pickerStyle(.menu)
+                            .tint(AppTheme.accent)
+                        }
+                        Divider()
+                        Stepper(
+                            isRU ? "В параллели: \(parallelCount) шт." : "Parallel units: \(parallelCount)",
+                            value: $parallelCount,
+                            in: 1...4
+                        )
+                        .font(.subheadline)
                     }
                 }
                 .engineeringCard()
@@ -197,6 +238,9 @@ public struct CompressorQuickSelectorView: View {
                         superheatText: superheatText,
                         subcoolingText: subcoolingText,
                         typeFilter: typeFilter,
+                        frequencyHz: frequencyHz,
+                        manufacturerFilter: manufacturerFilter,
+                        parallelCount: parallelCount,
                         isRU: isRU
                     )
                 } label: {
@@ -233,6 +277,9 @@ public struct CompressorQuickSelectorView: View {
                     superheatText: superheatText,
                     subcoolingText: subcoolingText,
                     typeFilter: typeFilter,
+                    frequencyHz: frequencyHz,
+                    manufacturerFilter: manufacturerFilter,
+                    parallelCount: parallelCount,
                     isRU: isRU
                 )
             }
@@ -501,6 +548,9 @@ public struct CompressorQuickSelectorView: View {
         superheatText: String,
         subcoolingText: String,
         typeFilter: TypeFilter,
+        frequencyHz: Int,
+        manufacturerFilter: String,
+        parallelCount: Int,
         isRU: Bool
     ) -> SelectionOutcome {
         guard let qVal = parseDouble(capacityText), qVal > 0, qVal.isFinite,
@@ -544,14 +594,17 @@ public struct CompressorQuickSelectorView: View {
                 )
             }
             let vSucM3H = vSuc.value(in: .cubicMetersPerHour)
+            let perUnitFlow = vSucM3H / Double(max(1, parallelCount))
             let hasApprovedSeries = env.seriesApprovalsLoader?.hasAnyApprovedSeries(for: refrigerant.rawValue) ?? false
             let matches = matchCompressors(
                 env: env,
                 refrigerant: refrigerant,
                 tEvapC: t0Val,
                 tCondC: tcVal,
-                suctionVolumeM3H: vSucM3H,
-                typeFilter: typeFilter
+                suctionVolumeM3H: perUnitFlow,
+                typeFilter: typeFilter,
+                frequencyHz: frequencyHz,
+                manufacturerFilter: manufacturerFilter
             )
             let assumptions = isRU ? [
                 "Точка привязки насыщения: dew point (для зеотропных смесей учитывается глайд).",
@@ -592,7 +645,9 @@ public struct CompressorQuickSelectorView: View {
         tEvapC: Double,
         tCondC: Double,
         suctionVolumeM3H: Double,
-        typeFilter: TypeFilter = .all
+        typeFilter: TypeFilter = .all,
+        frequencyHz: Int = 50,
+        manufacturerFilter: String = "all"
     ) -> [MatchedCompressor] {
         guard let queryService = env.compressorQueryService,
               let approvals = env.seriesApprovalsLoader,
@@ -600,6 +655,9 @@ public struct CompressorQuickSelectorView: View {
               let tCond = try? Temperature.celsius(tCondC) else { return [] }
 
         let candidates = queryService.records.filter { rec in
+            if manufacturerFilter != "all", rec.manufacturer.caseInsensitiveCompare(manufacturerFilter) != .orderedSame {
+                return false
+            }
             switch typeFilter {
             case .all:
                 return true
@@ -634,7 +692,7 @@ public struct CompressorQuickSelectorView: View {
             case .outOfEnvelope, .unsupportedRefrigerant:
                 continue
             }
-            guard let disp = rec.displacement50Hz else { continue }
+            guard let disp = (frequencyHz == 60 ? rec.displacement60Hz : rec.displacement50Hz) else { continue }
             let dispM3H = disp.value(in: .cubicMetersPerHour)
             guard dispM3H >= suctionVolumeM3H else { continue }
             let ratio = dispM3H / suctionVolumeM3H

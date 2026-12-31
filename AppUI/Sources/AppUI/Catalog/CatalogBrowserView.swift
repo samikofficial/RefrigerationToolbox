@@ -78,24 +78,27 @@ public struct CatalogBrowserView: View {
                         Label(
                             env.activeCatalogPointer.channel == "beta"
                                 ? (isRU ? "BETA DATA — проверьте пометки верификации" : "BETA DATA — check verification badges")
-                                : (isRU ? "DEV CATALOG — подпись Ed25519 ожидается" : "DEV CATALOG — Ed25519 signing pending"),
+                                : (isRU ? "Локальный каталог (офлайн)" : "Local catalog (offline)"),
                             systemImage: "info.circle.fill"
                         )
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.secondary)
                     }
                 }
 
-                // Section Picker
+                // Section Picker (scrollable pill bar — no truncated labels)
                 Section {
-                    Picker("", selection: $selectedTab) {
-                        Text(isRU ? "Поиск" : "Search").tag(CatalogSectionTab.globalSearch)
-                        Text("BITZER").tag(CatalogSectionTab.bitzerCompressors)
-                        Text("R410A").tag(CatalogSectionTab.r410aRating)
-                        Text(isRU ? "Масло/ЧРП" : "Oil/VFD").tag(CatalogSectionTab.rules)
-                        Text(isRU ? "Хладаг." : "Ref").tag(CatalogSectionTab.refrigerants)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            catalogTabPill(isRU ? "Поиск" : "Search", tab: .globalSearch)
+                            catalogTabPill("BITZER", tab: .bitzerCompressors)
+                            catalogTabPill("R410A", tab: .r410aRating)
+                            catalogTabPill(isRU ? "Масло и ЧРП" : "Oil & VFD", tab: .rules)
+                            catalogTabPill(isRU ? "Хладагенты" : "Refrigerants", tab: .refrigerants)
+                        }
+                        .padding(.vertical, 2)
                     }
-                    .pickerStyle(.segmented)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
                 }
 
                 switch selectedTab {
@@ -151,24 +154,25 @@ public struct CatalogBrowserView: View {
                             Text(hit.title)
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
-                            Text(hit.category.rawValue)
+                            Text(humanCategory(hit.category, isRU: isRU))
                                 .font(.caption2.weight(.semibold))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.accentColor.opacity(0.12))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(AppTheme.accent.opacity(0.12))
+                                .foregroundStyle(AppTheme.accent)
                                 .clipShape(Capsule())
                         }
                         Text(hit.subtitle)
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                         HStack {
-                            Text("src: \(hit.sourceId)")
-                                .font(.caption2.monospaced())
+                            Text(hit.sourceId)
+                                .font(.caption2)
                                 .foregroundStyle(.tertiary)
                             Spacer()
-                            Text(hit.verificationStatus)
-                                .font(.caption2.monospaced())
-                                .foregroundStyle(hit.verificationStatus == "verified" ? .green : .orange)
+                            Text(humanVerification(hit.verificationStatus, isRU: isRU))
+                                .font(.caption2)
+                                .foregroundStyle(hit.verificationStatus == "verified" ? AppTheme.statusValid : .secondary)
                         }
                     }
                     .padding(.vertical, 2)
@@ -356,7 +360,7 @@ public struct CatalogBrowserView: View {
 
     @ViewBuilder
     private func bitzerRulesSection(isRU: Bool) -> some View {
-        Section(isRU ? "Масло и ЧРП BITZER (bitzer_operating_rules.json)" : "BITZER Oil & VFD Rules") {
+        Section(isRU ? "Масло и ЧРП BITZER" : "BITZER Oil & VFD Rules") {
             if let loader = env.bitzerRulesLoader {
                 Picker(isRU ? "Серия" : "Series", selection: $rulesSeries) {
                     Text("ECOLINE").tag("ECOLINE")
@@ -503,6 +507,41 @@ public struct CatalogBrowserView: View {
         if searchText.isEmpty { return Refrigerant.allCases }
         return Refrigerant.allCases.filter {
             $0.rawValue.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    @ViewBuilder
+    private func catalogTabPill(_ title: String, tab: CatalogSectionTab) -> some View {
+        let isActive = selectedTab == tab
+        Button {
+            selectedTab = tab
+        } label: {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(isActive ? AppTheme.accent : AppTheme.pageBackground)
+                .foregroundStyle(isActive ? .white : .primary)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func humanCategory(_ category: EquipmentSearchCategory, isRU: Bool) -> String {
+        switch category {
+        case .compressor: return isRU ? "Компрессор" : "Compressor"
+        case .secondaryFluid: return isRU ? "Хладоноситель" : "Fluid"
+        case .climateStation: return isRU ? "Климат РФ" : "Climate"
+        case .foodProduct: return isRU ? "Продукт" : "Product"
+        case .copperCable: return isRU ? "Кабель ПУЭ-7" : "Cable"
+        }
+    }
+
+    private func humanVerification(_ status: String, isRU: Bool) -> String {
+        switch status {
+        case "verified": return isRU ? "Проверено" : "Verified"
+        case "pending_pdf_verification": return isRU ? "Ожидает сверки" : "Pending check"
+        default: return status
         }
     }
 }

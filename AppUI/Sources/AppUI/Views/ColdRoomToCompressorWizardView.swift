@@ -362,7 +362,7 @@ public struct ColdRoomToCompressorWizardView: View {
                     .foregroundStyle(.white)
 
                 HStack(spacing: 16) {
-                    miniStat(label: isRU ? "Огражд." : "Envelope", value: loadOut.q1Transmission.value(in: .kilowatt))
+                    miniStat(label: isRU ? "Огражд." : "Walls", value: loadOut.q1Transmission.value(in: .kilowatt))
                     miniStat(label: isRU ? "Продукт" : "Product", value: loadOut.q2ProductCooling.value(in: .kilowatt))
                     miniStat(label: isRU ? "Инфильтр." : "Infiltr.", value: loadOut.q3Infiltration.value(in: .kilowatt))
                     miniStat(label: isRU ? "Внутр." : "Internal", value: loadOut.q4Operational.value(in: .kilowatt))

@@ -134,7 +134,7 @@ public struct ModuleInputViews: View {
     private func m02Inputs(isRU: Bool, isDetailed: Bool) -> some View {
         Section(isRU ? "Геометрия и климат камеры" : "Chamber Geometry & Climate") {
             if let climate = env.rfClimateDataset {
-                Picker(isRU ? "Город РФ (СП 131.13330.2020)" : "RF Station (SP 131.13330.2020)", selection: Binding(
+                Picker(isRU ? "Город (СП 131)" : "RF Station", selection: Binding(
                     get: { vm.selectedRFCityRU },
                     set: { city in
                         vm.selectedRFCityRU = city
@@ -152,9 +152,14 @@ public struct ModuleInputViews: View {
                         Text(activeStation.sourceCitation)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                        Label(climate.header.verificationStatus, systemImage: "doc.badge.clock")
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.orange)
+                        Label(
+                            climate.header.verificationStatus == "pending_pdf_verification"
+                                ? (isRU ? "Ожидает сверки с PDF" : "Pending PDF check")
+                                : climate.header.verificationStatus,
+                            systemImage: "doc.badge.clock"
+                        )
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -195,7 +200,7 @@ public struct ModuleInputViews: View {
     // MARK: - M03 Compressor
     @ViewBuilder
     private func m03Inputs(isRU: Bool, isDetailed: Bool) -> some View {
-        Section(isRU ? "Рабочая точка и привод (M03)" : "Operating Point & Drive (M03)") {
+        Section(isRU ? "Рабочая точка и привод" : "Operating Point & Drive") {
             refrigerantPicker(isRU: isRU)
             TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.refrigerant, isRU: isRU)
             NumericQuantityField(label: isRU ? "Темп. кипения T₀" : "Evaporating Temp T₀", unit: "°C", text: $vm.evapTempText)
@@ -216,7 +221,7 @@ public struct ModuleInputViews: View {
     // MARK: - M11 P/T & SH/SC
     @ViewBuilder
     private func m11Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Режим диагностики (M11)" : "Diagnostic Mode (M11)") {
+        Section(isRU ? "Режим диагностики" : "Diagnostic Mode") {
             refrigerantPicker(isRU: isRU)
             Picker(isRU ? "Операция" : "Operation", selection: $vm.m11ModeIndex) {
                 Text("P(T)").tag(0)
@@ -257,7 +262,7 @@ public struct ModuleInputViews: View {
     // MARK: - M12 Product Freezing
     @ViewBuilder
     private func m12Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Охлаждение и заморозка (M12)" : "Product Cooling & Freezing (M12)") {
+        Section(isRU ? "Охлаждение и заморозка" : "Product Cooling & Freezing") {
             if let foods = env.foodPropertiesDataset {
                 Picker(isRU ? "Продукт (ASHRAE Табл. 3)" : "Product (ASHRAE Table 3)", selection: $vm.selectedFoodProductId) {
                     ForEach(foods.products, id: \.productId) { item in
@@ -294,7 +299,7 @@ public struct ModuleInputViews: View {
     // MARK: - M13 Electrical
     @ViewBuilder
     private func m13Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Сеть, двигатель и кабель ПУЭ-7 (M13)" : "Grid, Motor & PUE-7 Cable (M13)") {
+        Section(isRU ? "Сеть, двигатель и кабель ПУЭ-7" : "Grid, Motor & PUE-7 Cable") {
             if let pue7 = env.pue7CablesDataset {
                 Text(
                     isRU
@@ -346,7 +351,7 @@ public struct ModuleInputViews: View {
     // MARK: - M14 Marine
     @ViewBuilder
     private func m14Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Судовые условия РМРС (M14)" : "Marine Conditions RMRS (M14)") {
+        Section(isRU ? "Судовые условия РМРС" : "Marine Conditions RMRS") {
             if let rmrs = env.rmrsMarineLimitsDataset {
                 Text(
                     String(
@@ -384,7 +389,7 @@ public struct ModuleInputViews: View {
     // MARK: - M15 Chiller
     @ViewBuilder
     private func m15Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Чиллер и хладоноситель (M15)" : "Chiller & Secondary Fluid (M15)") {
+        Section(isRU ? "Чиллер и хладоноситель" : "Chiller & Secondary Fluid") {
             refrigerantPicker(isRU: isRU)
             TemperatureReferencePicker(reference: $vm.tempReference, refrigerant: vm.refrigerant, isRU: isRU)
             Picker(isRU ? "Хладоноситель" : "Secondary Fluid", selection: Binding(
@@ -457,7 +462,7 @@ public struct ModuleInputViews: View {
     // MARK: - M04..M09 Interactive Inputs
     @ViewBuilder
     private func m04Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Теплообменник (M04)" : "Heat Exchanger (M04)") {
+        Section(isRU ? "Теплообменник" : "Heat Exchanger") {
             refrigerantPicker(isRU: isRU)
             Picker(isRU ? "Назначение" : "Role", selection: $vm.m04Role) {
                 Text(isRU ? "Конденсатор" : "Condenser").tag(M04ExchangerRole.condenser)
@@ -482,7 +487,7 @@ public struct ModuleInputViews: View {
 
     @ViewBuilder
     private func m05Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Трубопроводы и ТРВ (M05)" : "Piping & Valve Sizing (M05)") {
+        Section(isRU ? "Трубопроводы и ТРВ" : "Piping & Valve Sizing") {
             refrigerantPicker(isRU: isRU)
             NumericQuantityField(label: isRU ? "Массовый расход" : "Mass Flow", unit: "kg/h", text: $vm.m05MassFlowKgHText)
             NumericQuantityField(label: isRU ? "Внутр. диаметр" : "Inner Diameter", unit: "mm", text: $vm.m05LineInnerDiaMMText)
@@ -557,7 +562,7 @@ public struct ModuleInputViews: View {
 
     @ViewBuilder
     private func m06Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Ресивер и сосуды (M06 / ТР ТС 032)" : "Receiver & Vessels (M06 / TR TS 032)") {
+        Section(isRU ? "Ресивер и сосуды (ТР ТС 032)" : "Receiver & Vessels (TR TS 032)") {
             refrigerantPicker(isRU: isRU)
             NumericQuantityField(label: isRU ? "Заправка системы" : "System Charge", unit: "kg", text: $vm.m06SystemChargeKgText)
             NumericQuantityField(label: isRU ? "Макс. расчётная Т" : "Max Design Temp", unit: "°C", text: $vm.m06MaxDesignTempText)
@@ -566,7 +571,7 @@ public struct ModuleInputViews: View {
 
     @ViewBuilder
     private func m07Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "2-ступ. цикл и ECO (M07)" : "Two-Stage & ECO Cycle (M07)") {
+        Section(isRU ? "2-ступенчатый цикл и ECO" : "Two-Stage & ECO Cycle") {
             refrigerantPicker(isRU: isRU)
             Picker(isRU ? "Топология" : "Topology", selection: $vm.m07Topology) {
                 Text("ECO").tag(M07Topology.economizerSubcooler)
@@ -583,7 +588,7 @@ public struct ModuleInputViews: View {
 
     @ViewBuilder
     private func m08Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Объёмы контура и заправка (M08)" : "Circuit Volumes & Charge (M08)") {
+        Section(isRU ? "Объёмы контура и заправка" : "Circuit Volumes & Charge") {
             refrigerantPicker(isRU: isRU)
             NumericQuantityField(label: "T₀", unit: "°C", text: $vm.evapTempText)
             NumericQuantityField(label: "Tc", unit: "°C", text: $vm.condTempText)
@@ -597,7 +602,7 @@ public struct ModuleInputViews: View {
 
     @ViewBuilder
     private func m09Inputs(isRU: Bool) -> some View {
-        Section(isRU ? "Годовой COP и тариф (M09)" : "Annual COP & Energy Tariff (M09)") {
+        Section(isRU ? "Годовой COP и тариф" : "Annual COP & Energy Tariff") {
             NumericQuantityField(label: isRU ? "Расчётная нагрузка" : "Design Load", unit: "kW", text: $vm.m09DesignLoadKWText)
             NumericQuantityField(label: isRU ? "Ном. эл. мощность" : "Rated Comp. Power", unit: "kW (el)", text: $vm.m09RatedCompPowerKWText)
             NumericQuantityField(label: isRU ? "Тариф" : "Tariff", unit: "RUB/kWh", text: $vm.m09TariffRUBPerKWhText)
