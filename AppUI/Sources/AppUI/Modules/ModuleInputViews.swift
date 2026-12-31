@@ -177,6 +177,20 @@ public struct ModuleInputViews: View {
                     text: $vm.insulationConductivityText,
                     isHighlightedError: vm.insulationConductivityText.isEmpty
                 )
+                HStack {
+                    NumericQuantityField(
+                        label: isRU ? "Коэфф. солнца ξ" : "Solar Factor ξ",
+                        unit: "",
+                        text: $vm.m02SolarFactorText
+                    )
+                    HelpInfoButton(
+                        title: isRU ? "Коэффициент солнечной радиации ξ" : "Solar Radiation Factor ξ",
+                        summary: isRU
+                            ? "Учитывает нагрев кровли и солнечных стен (СП 109.13330 / Курылев). 1,0 — в тени; 1,1–1,2 — солнечная сторона или тёмная крыша."
+                            : "Accounts for solar heating of roof and sun-facing walls (SP 109.13330 / Kurylev). 1.0 = shaded; 1.1–1.2 = sun-exposed.",
+                        typicalRange: "1.0 – 1.2 (макс. 1.5)"
+                    )
+                }
             }
         }
         Section(isRU ? "Продукт и эксплуатация" : "Product & Operations") {

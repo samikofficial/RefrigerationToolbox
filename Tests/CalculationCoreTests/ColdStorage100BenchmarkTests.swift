@@ -558,4 +558,87 @@ final class ColdStorage100BenchmarkTests: XCTestCase {
 
         XCTAssertEqual(executed, 100, "Benchmark suite must execute exactly 100 real-world RU/DE/US cases")
     }
+
+    func testM02GosneyOlamaAndSolarFactorUpgrades() throws {
+        let beef = try makeBeef()
+
+        func makeInput(solarFactor: Double? = nil, door: M02DoorInfiltrationSpec? = nil) throws -> M02ColdRoomInput {
+            M02ColdRoomInput(
+                mode: .fast,
+                length: try .meter(12.0),
+                width: try .meter(8.0),
+                height: try .meter(4.0),
+                chamberAirTemp: try .celsius(0.0),
+                chamberRelativeHumidity: try .init(percent: 85.0),
+                ambientTemp: try .celsius(32.0),
+                ambientRelativeHumidity: try .init(percent: 60.0),
+                insulatedFloor: true,
+                insulationThickness: try .millimeter(100.0),
+                insulationThermalConductivity: try .init(value: 0.022, unit: .wPerMK),
+                solarRadiationFactor: try solarFactor.map { try .init(rawRatio: $0) },
+                productDailyTurnover: try .kg(2000.0),
+                storedProductMass: try .kg(10000.0),
+                productIncomingTemp: try .celsius(15.0),
+                productTargetTemp: try .celsius(0.0),
+                productSpec: beef,
+                doorInfiltration: door,
+                lightingPower: try .kW(0.4),
+                evaporatorFanPower: try .kW(1.2),
+                compressorRuntimeHoursPerDay: try .hours(18.0),
+                safetyFactor: try .init(percent: 10.0)
+            )
+        }
+
+        // 1. Gosney-Olama doorway infiltration: 0% vs 75% PVC strip curtain -> exact 4x reduction
+        let openDoor = M02DoorInfiltrationSpec(
+            doorHeight: try .meter(2.5),
+            doorWidth: try .meter(2.0),
+            openDurationPerDay: try .hours(2.0),
+            curtainEffectiveness: try .init(percent: 0.0)
+        )
+        let stripCurtain = M02DoorInfiltrationSpec(
+            doorHeight: try .meter(2.5),
+            doorWidth: try .meter(2.0),
+            openDurationPerDay: try .hours(2.0),
+            curtainEffectiveness: try .init(percent: 75.0)
+        )
+        let resOpen = M02ColdRoomLoadCalculator.calculate(input: try makeInput(door: openDoor))
+        let resCurtain = M02ColdRoomLoadCalculator.calculate(input: try makeInput(door: stripCurtain))
+        XCTAssertTrue(resOpen.isValid, "Open door Gosney-Olama failed: \(resOpen.blockers)")
+        XCTAssertTrue(resCurtain.isValid, "Strip curtain Gosney-Olama failed: \(resCurtain.blockers)")
+        let q3Open = try XCTUnwrap(resOpen.output?.q3Infiltration.value(in: .watt))
+        let q3Curtain = try XCTUnwrap(resCurtain.output?.q3Infiltration.value(in: .watt))
+        XCTAssertGreaterThan(q3Open, 500.0)
+        XCTAssertEqual(q3Curtain, q3Open * 0.25, accuracy: q3Open * 1e-4)
+        XCTAssertTrue(resOpen.trace.sources.contains(where: { $0.sourceId == "ashrae-ch24-gosney-olama" }))
+
+        // 2. Solar radiation factor ξ = 1.15 increases Q1 strictly vs 1.0
+        let resShade = M02ColdRoomLoadCalculator.calculate(input: try makeInput(solarFactor: 1.0))
+        let resSun = M02ColdRoomLoadCalculator.calculate(input: try makeInput(solarFactor: 1.15))
+        XCTAssertTrue(resShade.isValid && resSun.isValid)
+        let q1Shade = try XCTUnwrap(resShade.output?.q1Transmission.value(in: .watt))
+        let q1Sun = try XCTUnwrap(resSun.output?.q1Transmission.value(in: .watt))
+        XCTAssertGreaterThan(q1Sun, q1Shade)
+        XCTAssertTrue(resSun.trace.sources.contains(where: { $0.sourceId == "sp-109-kurylev-solar-xi" }))
+
+        // 3. Invalid solar factor ξ < 1.0 or > 1.5 blocks cleanly
+        let resLowXi = M02ColdRoomLoadCalculator.calculate(input: try makeInput(solarFactor: 0.8))
+        XCTAssertEqual(resLowXi.status, .blocked)
+        XCTAssertTrue(resLowXi.blockers.contains(where: { $0.code == "M02_INVALID_SOLAR_FACTOR" }))
+
+        let resHighXi = M02ColdRoomLoadCalculator.calculate(input: try makeInput(solarFactor: 2.5))
+        XCTAssertEqual(resHighXi.status, .blocked)
+        XCTAssertTrue(resHighXi.blockers.contains(where: { $0.code == "M02_INVALID_SOLAR_FACTOR" }))
+
+        // 4. Invalid curtain effectiveness > 95% blocks cleanly
+        let badCurtain = M02DoorInfiltrationSpec(
+            doorHeight: try .meter(2.5),
+            doorWidth: try .meter(2.0),
+            openDurationPerDay: try .hours(2.0),
+            curtainEffectiveness: try .init(percent: 99.0)
+        )
+        let resBadCurtain = M02ColdRoomLoadCalculator.calculate(input: try makeInput(door: badCurtain))
+        XCTAssertEqual(resBadCurtain.status, .blocked)
+        XCTAssertTrue(resBadCurtain.blockers.contains(where: { $0.code == "M02_INVALID_CURTAIN_EFFECTIVENESS" }))
+    }
 }

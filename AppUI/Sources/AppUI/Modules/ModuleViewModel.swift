@@ -122,6 +122,7 @@ public final class ModuleWorkspaceViewModel {
     public var ambientRHText: String = "60.0"
     public var insulationThicknessMMText: String = "100.0"
     public var insulationConductivityText: String = ""
+    public var m02SolarFactorText: String = "1.0"
     public var dailyTurnoverText: String = "1500.0"
     public var storedMassText: String = "8000.0"
     public var incomingTempText: String = "18.0"
@@ -311,6 +312,7 @@ public final class ModuleWorkspaceViewModel {
         let ambientRHText: String
         let insulationThicknessMMText: String
         let insulationConductivityText: String
+        let m02SolarFactorText: String
         let dailyTurnoverText: String
         let storedMassText: String
         let incomingTempText: String
@@ -423,6 +425,7 @@ public final class ModuleWorkspaceViewModel {
             ambientRHText: ambientRHText,
             insulationThicknessMMText: insulationThicknessMMText,
             insulationConductivityText: insulationConductivityText,
+            m02SolarFactorText: m02SolarFactorText,
             dailyTurnoverText: dailyTurnoverText,
             storedMassText: storedMassText,
             incomingTempText: incomingTempText,
@@ -588,6 +591,9 @@ public final class ModuleWorkspaceViewModel {
             let rhAmbient = try Percentage(percent: try requireDouble(snapshot.ambientRHText, name: "ambientRHText"))
             let insul = try Length.millimeter(try requireDouble(snapshot.insulationThicknessMMText, name: "insulationThicknessMMText"))
             let lambda = try parseDouble(snapshot.insulationConductivityText).map { try ThermalConductivity.wPerMK($0) }
+            let solarFactor: DimensionlessRatio? = mode == .detailed
+                ? try DimensionlessRatio(rawRatio: try requireDouble(snapshot.m02SolarFactorText, name: "m02SolarFactorText"))
+                : nil
             let turnover = try Mass.kg(try requireDouble(snapshot.dailyTurnoverText, name: "dailyTurnoverText"))
             let stored = try Mass.kg(try requireDouble(snapshot.storedMassText, name: "storedMassText"))
             let tIn = try Temperature.celsius(try requireDouble(snapshot.incomingTempText, name: "incomingTempText"))
@@ -619,6 +625,7 @@ public final class ModuleWorkspaceViewModel {
                 ambientRelativeHumidity: rhAmbient,
                 insulationThickness: insul,
                 insulationThermalConductivity: lambda,
+                solarRadiationFactor: solarFactor,
                 productDailyTurnover: turnover,
                 storedProductMass: stored,
                 productIncomingTemp: tIn,
