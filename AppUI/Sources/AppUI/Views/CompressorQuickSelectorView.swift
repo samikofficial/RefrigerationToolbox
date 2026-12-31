@@ -143,6 +143,32 @@ public struct CompressorQuickSelectorView: View {
                         .tint(AppTheme.accent)
                     }
 
+                    if !env.unitPreferences.favoriteRefrigerants.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(env.unitPreferences.favoriteRefrigerants, id: \.self) { ref in
+                                    let isSelected = (refrigerant == ref)
+                                    Button {
+                                        refrigerant = ref
+                                    } label: {
+                                        Text(ref.rawValue)
+                                            .font(.caption.weight(.semibold))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(isSelected ? AppTheme.accent : AppTheme.pageBackground)
+                                            .foregroundStyle(isSelected ? .white : .primary)
+                                            .clipShape(Capsule())
+                                            .overlay(
+                                                Capsule()
+                                                    .strokeBorder(isSelected ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
                     Divider()
 
                     inputRow(
@@ -219,6 +245,8 @@ public struct CompressorQuickSelectorView: View {
                             Picker("", selection: $manufacturerFilter) {
                                 Text(isRU ? "Все" : "All").tag("all")
                                 Text("BITZER").tag("BITZER")
+                                Text("Dorin").tag("Dorin")
+                                Text("Frascold").tag("Frascold")
                                 Text("Copeland").tag("Copeland")
                             }
                             .pickerStyle(.menu)

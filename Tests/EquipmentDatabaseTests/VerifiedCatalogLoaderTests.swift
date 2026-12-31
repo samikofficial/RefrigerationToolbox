@@ -90,6 +90,72 @@ final class VerifiedCatalogLoaderTests: XCTestCase {
         XCTAssertEqual(counts["rating_grid_points"], 364)
     }
 
+    func testLoadVerifiedMultiBrandJSONCatalogsAndApprovals() throws {
+        let dir = try verifiedDirectoryURL()
+        let loader = VerifiedCatalogJSONLoader()
+        let bitzerBundle = try loader.loadBundle(fromVerifiedDirectory: dir)
+
+        let copelandData = try Data(contentsOf: dir.appendingPathComponent("copeland_stream_verified_v1.json"))
+        let dorinData = try Data(contentsOf: dir.appendingPathComponent("dorin_h_series_verified_v1.json"))
+        let frascoldData = try Data(contentsOf: dir.appendingPathComponent("frascold_recip_verified_v1.json"))
+
+        let copelandRecords = try loader.loadVerifiedBrandCatalog(from: copelandData)
+        let dorinRecords = try loader.loadVerifiedBrandCatalog(from: dorinData)
+        let frascoldRecords = try loader.loadVerifiedBrandCatalog(from: frascoldData)
+
+        XCTAssertEqual(copelandRecords.count, 1)
+        XCTAssertEqual(copelandRecords[0].model, "4MK-35")
+        XCTAssertEqual(copelandRecords[0].manufacturer, .copeland)
+        XCTAssertEqual(copelandRecords[0].displacement50Hz?.value(in: .cubicMetersPerHour) ?? 0.0, 99.4, accuracy: 1e-6)
+        XCTAssertEqual(copelandRecords[0].maxOperatingCurrent?.value(in: .ampere) ?? 0.0, 61.1, accuracy: 1e-6)
+
+        XCTAssertEqual(dorinRecords.count, 32)
+        let h101 = try XCTUnwrap(dorinRecords.first { $0.model == "H101CC" })
+        XCTAssertEqual(h101.manufacturer, .dorin)
+        XCTAssertEqual(h101.displacement50Hz?.value(in: .cubicMetersPerHour) ?? 0.0, 5.37, accuracy: 1e-6)
+
+        XCTAssertEqual(frascoldRecords.count, 2)
+        let q4 = try XCTUnwrap(frascoldRecords.first { $0.model == "Q4-25.1Y" })
+        XCTAssertEqual(q4.manufacturer, .frascold)
+        XCTAssertEqual(q4.displacement50Hz?.value(in: .cubicMetersPerHour) ?? 0.0, 24.7, accuracy: 1e-6)
+
+        let allRecords = bitzerBundle.ecolineV1Compressors + bitzerBundle.screwV1Compressors + copelandRecords + dorinRecords + frascoldRecords
+        let service = CompressorCatalogQueryService(
+            records: allRecords,
+            excludedOutOfScopeCount: bitzerBundle.ecolineOutOfScopeExcluded + bitzerBundle.screwOutOfScopeExcluded
+        )
+        XCTAssertEqual(service.records.count, 261)
+        XCTAssertEqual(service.query(CompressorCatalogFilter(manufacturers: [.dorin])).count, 32)
+        XCTAssertEqual(service.query(CompressorCatalogFilter(manufacturers: [.frascold])).count, 2)
+        XCTAssertEqual(service.query(CompressorCatalogFilter(manufacturers: [.copeland])).count, 1)
+
+        let approvalsURL = dir.appendingPathComponent("compressor_series_approvals_v1.json")
+        let approvals = try CompressorSeriesApprovalsLoader(fileURL: approvalsURL)
+        let tEvap = try Temperature.celsius(-10.0)
+        let tCond = try Temperature.celsius(40.0)
+
+        if case .approvedEnvelopeUnverified = approvals.check(manufacturer: .dorin, series: "H_SERIES", refrigerantCode: "R449A", tEvap: tEvap, tCond: tCond) {
+            // Expected
+        } else {
+            XCTFail("Expected Dorin H_SERIES to be approved (unverified envelope) for R449A")
+        }
+        if case .unsupportedRefrigerant = approvals.check(manufacturer: .dorin, series: "H_SERIES", refrigerantCode: "R717", tEvap: tEvap, tCond: tCond) {
+            // Expected
+        } else {
+            XCTFail("Expected Dorin H_SERIES to reject R717")
+        }
+        if case .approvedEnvelopeUnverified = approvals.check(manufacturer: .frascold, series: "Q_STANDARD", refrigerantCode: "R404A", tEvap: tEvap, tCond: tCond) {
+            // Expected
+        } else {
+            XCTFail("Expected Frascold Q_STANDARD to be approved (unverified envelope) for R404A")
+        }
+        if case .approvedVerifiedBounds = approvals.check(manufacturer: .copeland, series: "STREAM_4M", refrigerantCode: "R134a", tEvap: tEvap, tCond: tCond) {
+            // Expected
+        } else {
+            XCTFail("Expected Copeland STREAM_4M to be approved with verified bounds for R134a at -10/+40 C")
+        }
+    }
+
     private func sha256Hex(_ data: Data) -> String {
         let k: [UInt32] = [
             0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

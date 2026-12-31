@@ -13,6 +13,7 @@ public struct CatalogBrowserView: View {
     @State private var selectedTab: CatalogSectionTab = .handbook
     @State private var selectedHandbookCategory: String? = nil
     @State private var selectedSearchCategory: EquipmentSearchCategory? = nil
+    @State private var selectedManufacturerFilter: Manufacturer? = nil
     @State private var selectedSeriesFilter: String = "ALL"
     @State private var maxMRAText: String = ""
     @State private var sortOrder: CompressorSortOrder = .modelAscending
@@ -242,6 +243,21 @@ public struct CatalogBrowserView: View {
     private func bitzerCompressorsSections(isRU: Bool) -> some View {
         if let queryService = env.compressorQueryService {
             Section(isRU ? "Фильтры каталога" : "Catalog Filters") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        manufacturerFilterPill(isRU ? "Все" : "All", isSelected: selectedManufacturerFilter == nil) {
+                            selectedManufacturerFilter = nil
+                        }
+                        ForEach([Manufacturer.bitzer, .dorin, .frascold, .copeland], id: \.self) { mfg in
+                            manufacturerFilterPill(mfg.rawValue, isSelected: selectedManufacturerFilter == mfg) {
+                                selectedManufacturerFilter = mfg
+                            }
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+
                 Picker(isRU ? "Серия" : "Series", selection: $selectedSeriesFilter) {
                     Text(isRU ? "Все серии" : "All Series").tag("ALL")
                     ForEach(queryService.availableSeries, id: \.self) { series in
@@ -266,6 +282,7 @@ public struct CatalogBrowserView: View {
             }
             let filter = CompressorCatalogFilter(
                 series: selectedSeriesFilter == "ALL" ? nil : [selectedSeriesFilter],
+                manufacturers: selectedManufacturerFilter.map { [$0] },
                 searchText: searchText.isEmpty ? nil : searchText,
                 maxOperatingCurrent: parsedMaxMRA,
                 sortBy: sortOrder
@@ -274,8 +291,8 @@ public struct CatalogBrowserView: View {
 
             Section(
                 isRU
-                    ? "BITZER v1 (\(results.count) из \(queryService.records.count))"
-                    : "BITZER v1 (\(results.count) of \(queryService.records.count))"
+                    ? "\(selectedManufacturerFilter?.rawValue ?? "Все бренды") (\(results.count) из \(queryService.records.count))"
+                    : "\(selectedManufacturerFilter?.rawValue ?? "All Brands") (\(results.count) of \(queryService.records.count))"
             ) {
                 ForEach(results, id: \.compressorId) { comp in
                     compressorRow(comp)
@@ -293,9 +310,16 @@ public struct CatalogBrowserView: View {
     @ViewBuilder
     private func compressorRow(_ comp: CompressorRecord) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            HStack(spacing: 6) {
                 Text("\(comp.model)")
                     .font(.headline)
+                Text(comp.manufacturer.rawValue)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(AppTheme.accentTeal.opacity(0.14))
+                    .foregroundStyle(AppTheme.accentTeal)
+                    .clipShape(Capsule())
                 Spacer()
                 Text(comp.series)
                     .font(.caption2.weight(.semibold))
@@ -508,7 +532,22 @@ public struct CatalogBrowserView: View {
     private func refrigerantsSection(isRU: Bool) -> some View {
         Section(isRU ? "Поддерживаемые хладагенты" : "Supported Refrigerants") {
             ForEach(filteredRefrigerants, id: \.self) { ref in
+                let isFavorite = env.isFavoriteRefrigerant(ref)
                 HStack {
+                    Button {
+                        env.toggleFavoriteRefrigerant(ref)
+                    } label: {
+                        Image(systemName: isFavorite ? "star.fill" : "star")
+                            .foregroundStyle(isFavorite ? .orange : .secondary)
+                            .frame(width: 28, height: 28)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(
+                        isRU
+                            ? (isFavorite ? "Убрать \(ref.rawValue) из избранного" : "Добавить \(ref.rawValue) в избранное")
+                            : (isFavorite ? "Remove \(ref.rawValue) from favorites" : "Add \(ref.rawValue) to favorites")
+                    )
+
                     VStack(alignment: .leading, spacing: 2) {
                         Text(ref.rawValue)
                             .font(.headline)
@@ -563,6 +602,23 @@ public struct CatalogBrowserView: View {
         return Refrigerant.allCases.filter {
             $0.rawValue.localizedCaseInsensitiveContains(searchText)
         }
+    }
+
+    private func manufacturerFilterPill(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(isSelected ? AppTheme.accent : AppTheme.pageBackground)
+                .foregroundStyle(isSelected ? .white : .primary)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(isSelected ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder

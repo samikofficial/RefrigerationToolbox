@@ -144,6 +144,33 @@ public struct PTTableView: View {
                             .clipShape(Capsule())
                     }
 
+                    if !env.unitPreferences.favoriteRefrigerants.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(env.unitPreferences.favoriteRefrigerants, id: \.self) { ref in
+                                    let isSelected = (vm.refrigerant == ref)
+                                    Button {
+                                        vm.refrigerant = ref
+                                        vm.loadTable(env: env)
+                                    } label: {
+                                        Text(ref.rawValue)
+                                            .font(.caption.weight(.semibold))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 5)
+                                            .background(isSelected ? AppTheme.accent : AppTheme.pageBackground)
+                                            .foregroundStyle(isSelected ? .white : .primary)
+                                            .clipShape(Capsule())
+                                            .overlay(
+                                                Capsule()
+                                                    .strokeBorder(isSelected ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
                     if let live = vm.livePoint(env: env) {
                         HStack(spacing: 8) {
                             liveMetricBox(

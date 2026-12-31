@@ -32,6 +32,7 @@ public struct UnitDisplayPreferences: Sendable, Hashable {
     public var atmosphericStationLabel: String
     public var language: ReportLanguage
     public var wifiOnlyOTA: Bool
+    public var favoriteRefrigerants: [Refrigerant]
 
     public init(
         pressureScale: PressureDisplayScale = .gaugeBar,
@@ -39,7 +40,8 @@ public struct UnitDisplayPreferences: Sendable, Hashable {
         atmosphericReference: AtmosphericReference = .standardSeaLevel,
         atmosphericStationLabel: String = "ISO 2533 / Sea Level (1.01325 bar(a))",
         language: ReportLanguage = .ru,
-        wifiOnlyOTA: Bool = true
+        wifiOnlyOTA: Bool = true,
+        favoriteRefrigerants: [Refrigerant] = [.R404A, .R448A, .R134a]
     ) {
         self.pressureScale = pressureScale
         self.temperatureUnit = temperatureUnit
@@ -47,6 +49,7 @@ public struct UnitDisplayPreferences: Sendable, Hashable {
         self.atmosphericStationLabel = atmosphericStationLabel
         self.language = language
         self.wifiOnlyOTA = wifiOnlyOTA
+        self.favoriteRefrigerants = favoriteRefrigerants
     }
 
     public var isRU: Bool { language == .ru }
@@ -88,6 +91,25 @@ public final class AppEnvironment {
     public let appVersion: String = "1.0.0"
     public let appBuild: String = "1"
 
+    private static let favoritesDefaultsKey = "rt.favoriteRefrigerants.v1"
+
+    public func isFavoriteRefrigerant(_ refrigerant: Refrigerant) -> Bool {
+        unitPreferences.favoriteRefrigerants.contains(refrigerant)
+    }
+
+    public func toggleFavoriteRefrigerant(_ refrigerant: Refrigerant) {
+        var current = unitPreferences.favoriteRefrigerants
+        if let idx = current.firstIndex(of: refrigerant) {
+            if current.count > 1 {
+                current.remove(at: idx)
+            }
+        } else {
+            current.append(refrigerant)
+        }
+        unitPreferences.favoriteRefrigerants = current
+        UserDefaults.standard.set(current.map(\.rawValue), forKey: Self.favoritesDefaultsKey)
+    }
+
     private var tierObservationTask: Task<Void, Never>?
 
     public init(
@@ -101,7 +123,14 @@ public final class AppEnvironment {
     ) {
         self.projectStore = projectStore
         self.entitlements = entitlements
-        self.unitPreferences = unitPreferences
+        var resolvedPrefs = unitPreferences
+        if let savedFavs = UserDefaults.standard.stringArray(forKey: Self.favoritesDefaultsKey) {
+            let parsed = savedFavs.compactMap { Refrigerant(rawValue: $0) }
+            if !parsed.isEmpty {
+                resolvedPrefs.favoriteRefrigerants = parsed
+            }
+        }
+        self.unitPreferences = resolvedPrefs
 
         var loadErrors: [String] = []
 
@@ -132,8 +161,9 @@ public final class AppEnvironment {
         }
         self.secondaryFluidCatalog = loadedFluids
 
-        // 3. Load Verified BITZER v1 Catalog JSON + R410A Rating Grid Evaluator.
+        // 3. Load Verified BITZER v1 Catalog JSON + R410A Rating Grid Evaluator + Multi-Brand Verified Catalogs.
         var loadedBitzerBundle: VerifiedBitzerCatalogBundle?
+        var extraBrandRecords: [CompressorRecord] = []
         let loader = VerifiedCatalogJSONLoader()
         if let ecoURL = resourceBundle.url(forResource: "bitzer_ecoline_full_catalog", withExtension: "json"),
            let screwURL = resourceBundle.url(forResource: "bitzer_screw_full_catalog", withExtension: "json"),
@@ -151,13 +181,35 @@ public final class AppEnvironment {
                 )
                 loadedBitzerBundle = bundle
                 self.bitzerCatalogBundle = bundle
-                self.compressorQueryService = CompressorCatalogQueryService(bundle: bundle)
                 self.bitzerR410AEvaluator = try BitzerRatingGridEvaluator(points: gridPoints)
             } catch {
                 loadErrors.append("BITZER v1 catalog load error: \(error.localizedDescription)")
             }
         } else {
             loadErrors.append("Missing one or more bundled BITZER catalog JSON resources.")
+        }
+
+        for brandResource in ["copeland_stream_verified_v1", "dorin_h_series_verified_v1", "frascold_recip_verified_v1"] {
+            if let brandURL = resourceBundle.url(forResource: brandResource, withExtension: "json") {
+                do {
+                    let parsed = try loader.loadVerifiedBrandCatalog(from: try Data(contentsOf: brandURL))
+                    extraBrandRecords.append(contentsOf: parsed)
+                } catch {
+                    loadErrors.append("\(brandResource).json: \(error.localizedDescription)")
+                }
+            }
+        }
+
+        let allCompressors = (loadedBitzerBundle?.ecolineV1Compressors ?? [])
+            + (loadedBitzerBundle?.screwV1Compressors ?? [])
+            + extraBrandRecords
+        if !allCompressors.isEmpty {
+            let excludedCount = (loadedBitzerBundle?.ecolineOutOfScopeExcluded ?? 0)
+                + (loadedBitzerBundle?.screwOutOfScopeExcluded ?? 0)
+            self.compressorQueryService = CompressorCatalogQueryService(
+                records: allCompressors,
+                excludedOutOfScopeCount: excludedCount
+            )
         }
 
         // 3b. Load verified BITZER operating rules (VFD/FI windows & oil selection).
@@ -253,7 +305,7 @@ public final class AppEnvironment {
         }
 
         self.searchIndex = EquipmentSearchIndex(
-            compressors: (loadedBitzerBundle?.ecolineV1Compressors ?? []) + (loadedBitzerBundle?.screwV1Compressors ?? []),
+            compressors: allCompressors,
             secondaryFluids: loadedFluids?.tables ?? [],
             climateStations: loadedClimate,
             foodProducts: loadedFoods,

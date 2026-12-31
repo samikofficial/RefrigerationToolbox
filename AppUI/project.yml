@@ -98,6 +98,10 @@ targets:
         buildPhase: resources
       - path: ../data/verified/copeland_stream_verified_v1.json
         buildPhase: resources
+      - path: ../data/verified/dorin_h_series_verified_v1.json
+        buildPhase: resources
+      - path: ../data/verified/frascold_recip_verified_v1.json
+        buildPhase: resources
       - path: ../data/verified/bitzer_operating_rules.json
         buildPhase: resources
       - path: ../data/verified/equipment_catalog_v1.sqlite

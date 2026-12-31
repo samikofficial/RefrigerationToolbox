@@ -38,6 +38,46 @@ public struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
 
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(Refrigerant.allCases, id: \.self) { ref in
+                                let isFavorite = env.isFavoriteRefrigerant(ref)
+                                Button {
+                                    env.toggleFavoriteRefrigerant(ref)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: isFavorite ? "star.fill" : "star")
+                                            .font(.caption2)
+                                        Text(ref.rawValue)
+                                            .font(.caption.weight(.semibold))
+                                    }
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(isFavorite ? Color.orange.opacity(0.18) : AppTheme.pageBackground)
+                                    .foregroundStyle(isFavorite ? .orange : .primary)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(isFavorite ? Color.orange : AppTheme.subtleBorder, lineWidth: 1)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    Text(
+                        isRU
+                            ? "Закреплённые хладагенты отображаются вверху линейки P/T и подбора компрессора."
+                            : "Pinned refrigerants appear at the top of the P/T ruler and compressor selector."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                } header: {
+                    Text(isRU ? "Избранные хладагенты" : "Favorite Refrigerants")
+                }
+
                 Section(isRU ? "Атмосферное давление" : "Atmospheric Reference") {
                     LabeledContent(
                         isRU ? "Активное P_атм" : "Active P_atm",
