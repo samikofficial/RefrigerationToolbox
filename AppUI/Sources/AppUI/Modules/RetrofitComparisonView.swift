@@ -248,12 +248,12 @@ public struct RetrofitComparisonView: View {
                         .monospacedDigit()
                         LabeledContent(
                             isRU ? "Масло совместимо" : "Oil Compatible",
-                            value: retro.oilCompatible ? "PASS" : "CHECK / CHANGE"
+                            value: retro.oilCompatible ? (isRU ? "Норма" : "PASS") : (isRU ? "Проверить / заменить" : "CHECK / CHANGE")
                         )
                         .foregroundStyle(retro.oilCompatible ? .green : .orange)
                         LabeledContent(
                             isRU ? "Медь совместима" : "Copper Compatible",
-                            value: retro.copperCompatible ? "PASS" : "PROHIBITED"
+                            value: retro.copperCompatible ? (isRU ? "Норма" : "PASS") : (isRU ? "Запрещено" : "PROHIBITED")
                         )
                         .foregroundStyle(retro.copperCompatible ? .green : .red)
                     }

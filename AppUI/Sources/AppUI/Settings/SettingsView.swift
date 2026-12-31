@@ -98,7 +98,7 @@ public struct SettingsView: View {
                         UnitConverterView()
                     } label: {
                         Label(
-                            isRU ? "Конвертер величин (CoreUnits)" : "Engineering Unit Converter (CoreUnits)",
+                            isRU ? "Конвертер величин" : "Engineering Unit Converter",
                             systemImage: "arrow.left.arrow.right.square"
                         )
                     }

@@ -14,6 +14,7 @@ public struct ColdRoomToCompressorWizardView: View {
         let cycleResult: CalculationResult<M01CycleOutput>?
         let matches: [CompressorQuickSelectorView.MatchedCompressor]
         let noSeriesForRefrigerant: Bool
+        let roomTempC: Double?
         let t0C: Double?
         let tcC: Double?
         let assumptionsList: [String]
@@ -373,8 +374,8 @@ public struct ColdRoomToCompressorWizardView: View {
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
 
             // DIN EN 328 Air Cooler / Fin-Pitch Guidance
-            if let t0 = outcome.t0C {
-                let guidance = Self.airCoolerGuidance(roomTempC: (Double(chamberTempText.replacingOccurrences(of: ",", with: ".")) ?? 0), t0C: t0, isRU: isRU)
+            if let roomT = outcome.roomTempC, let t0 = outcome.t0C {
+                let guidance = Self.airCoolerGuidance(roomTempC: roomT, t0C: t0, isRU: isRU)
                 VStack(alignment: .leading, spacing: 4) {
                     Label(isRU ? "Ориентир по воздухоохладителю (DIN EN 328)" : "Air-Cooler Guidance (DIN EN 328)", systemImage: "wind")
                         .font(.caption.weight(.semibold))
@@ -593,6 +594,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 cycleResult: nil,
                 matches: [],
                 noSeriesForRefrigerant: false,
+                roomTempC: nil,
                 t0C: nil,
                 tcC: nil,
                 assumptionsList: [],
@@ -616,6 +618,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 cycleResult: nil,
                 matches: [],
                 noSeriesForRefrigerant: false,
+                roomTempC: nil,
                 t0C: nil,
                 tcC: nil,
                 assumptionsList: [],
@@ -663,6 +666,7 @@ public struct ColdRoomToCompressorWizardView: View {
                     cycleResult: nil,
                     matches: [],
                     noSeriesForRefrigerant: false,
+                    roomTempC: nil,
                     t0C: nil,
                     tcC: nil,
                     assumptionsList: [],
@@ -712,6 +716,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 cycleResult: cycRes,
                 matches: matches,
                 noSeriesForRefrigerant: !hasApprovedSeries,
+                roomTempC: tCh,
                 t0C: t0C,
                 tcC: tcC,
                 assumptionsList: assumptions,
@@ -723,6 +728,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 cycleResult: nil,
                 matches: [],
                 noSeriesForRefrigerant: false,
+                roomTempC: nil,
                 t0C: nil,
                 tcC: nil,
                 assumptionsList: [],
