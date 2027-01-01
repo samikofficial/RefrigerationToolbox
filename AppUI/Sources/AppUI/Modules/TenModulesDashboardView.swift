@@ -1,5 +1,8 @@
 import CalculationCore
+import CoreUnits
+import ReportEngine
 import SwiftUI
+import ThermoEngine
 
 /// Exact 10 engineering sections presented on the iPhone home tab,
 /// mapped cleanly onto `M01`–`M15` (`04-ios-appui-architecture.md` §3.1).
