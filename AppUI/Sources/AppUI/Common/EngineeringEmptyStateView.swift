@@ -47,5 +47,6 @@ public struct EngineeringEmptyStateView: View {
         .padding(AppTheme.cardPadding * 1.5)
         .frame(maxWidth: .infinity)
         .engineeringCard()
+        .accessibilityElement(children: .combine)
     }
 }

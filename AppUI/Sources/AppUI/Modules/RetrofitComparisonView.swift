@@ -63,6 +63,19 @@ public final class RetrofitComparisonViewModel {
         errorMessage = nil
     }
 
+    public func matchesPreset(_ preset: RetrofitPreset) -> Bool {
+        currentRefrigerant == preset.currentRefrigerant
+            && targetRefrigerant == preset.targetRefrigerant
+            && baselineOil == preset.baselineOil
+            && candidateOil == preset.candidateOil
+            && pipingMaterial == preset.pipingMaterial
+            && tempReference == preset.tempReference
+            && evapTempText == preset.evapTempText
+            && condTempText == preset.condTempText
+            && superheatText == preset.superheatText
+            && subcoolingText == preset.subcoolingText
+    }
+
     private struct Snapshot: Sendable {
         let currentRefrigerant: Refrigerant
         let targetRefrigerant: Refrigerant
@@ -262,10 +275,7 @@ public struct RetrofitComparisonView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Self.quickPresets) { preset in
-                            let isActive = (vm.currentRefrigerant == preset.currentRefrigerant
-                                && vm.targetRefrigerant == preset.targetRefrigerant
-                                && vm.evapTempText == preset.evapTempText
-                                && vm.condTempText == preset.condTempText)
+                            let isActive = vm.matchesPreset(preset)
                             Button {
                                 AppHaptics.selection()
                                 vm.applyPreset(preset)

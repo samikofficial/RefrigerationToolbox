@@ -50,5 +50,6 @@ public struct EngineeringSectionHeader: View {
             }
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

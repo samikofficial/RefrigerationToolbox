@@ -954,5 +954,25 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertEqual(EngineeringFormatting.electricCurrent(current, language: .ru), "14,50 А")
         XCTAssertEqual(EngineeringFormatting.electricCurrent(current, language: .en), "14.50 A")
     }
+
+    @MainActor
+    func testRetrofitViewModelMatchesPresetChecksAllPresetFields() {
+        let preset = RetrofitComparisonView.quickPresets[0]
+        let vm = RetrofitComparisonViewModel()
+        vm.applyPreset(preset)
+        XCTAssertTrue(vm.matchesPreset(preset))
+        vm.superheatText = "12.0"
+        XCTAssertFalse(vm.matchesPreset(preset))
+    }
+
+    @MainActor
+    func testScenarioViewModelMatchesPresetChecksAllPresetFields() {
+        let preset = ScenarioComparisonView.quickPresets[0]
+        let vm = ScenarioComparisonViewModel()
+        vm.applyPreset(preset)
+        XCTAssertTrue(vm.matchesPreset(preset))
+        vm.alt1Enabled = false
+        XCTAssertFalse(vm.matchesPreset(preset))
+    }
 }
 #endif

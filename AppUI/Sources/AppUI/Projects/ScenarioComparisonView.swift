@@ -86,6 +86,24 @@ public final class ScenarioComparisonViewModel {
         errorMessage = nil
     }
 
+    public func matchesPreset(_ preset: ScenarioPreset) -> Bool {
+        baselineRefrigerant == preset.baselineRefrigerant
+            && alt1Enabled
+            && alt1Refrigerant == preset.alt1Refrigerant
+            && alt1CapexDeltaText == preset.alt1CapexDeltaText
+            && alt2Enabled
+            && alt2Refrigerant == preset.alt2Refrigerant
+            && alt2CapexDeltaText == preset.alt2CapexDeltaText
+            && coolingLoadKWText == preset.coolingLoadKWText
+            && evapTempText == preset.evapTempText
+            && condTempText == preset.condTempText
+            && superheatText == preset.superheatText
+            && subcoolingText == preset.subcoolingText
+            && annualHoursText == preset.annualHoursText
+            && tariffRUBPerKWhText == preset.tariffRUBPerKWhText
+            && tempReference == preset.tempReference
+    }
+
     private struct AlternativeSpec: Sendable {
         let id: String
         let refrigerant: Refrigerant
@@ -473,10 +491,7 @@ public struct ScenarioComparisonView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Self.quickPresets) { preset in
-                            let isActive = (vm.baselineRefrigerant == preset.baselineRefrigerant
-                                && vm.alt1Refrigerant == preset.alt1Refrigerant
-                                && vm.evapTempText == preset.evapTempText
-                                && vm.condTempText == preset.condTempText)
+                            let isActive = vm.matchesPreset(preset)
                             Button {
                                 AppHaptics.selection()
                                 vm.applyPreset(preset)

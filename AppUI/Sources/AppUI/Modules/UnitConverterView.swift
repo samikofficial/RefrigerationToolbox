@@ -2,6 +2,9 @@ import CoreUnits
 import Foundation
 import ReportEngine
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Pure thin field engineering unit converter backed 100% by `CoreUnits`.
 /// Contains ZERO manual conversion constants and explicitly separates `bar(a)`/`bar(g)`
@@ -61,6 +64,7 @@ public struct UnitConverterView: View {
     @State private var thermalPowerUnit: ThermalPower.Unit = .kilowatt
     @State private var massFlowUnit: MassFlow.Unit = .kgPerHour
     @State private var volumeFlowUnit: VolumeFlow.Unit = .cubicMetersPerHour
+    @State private var copiedUnit: String? = nil
 
     public init() {}
 
@@ -88,6 +92,7 @@ public struct UnitConverterView: View {
                                     .clipShape(Capsule())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(isActive ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 2)
@@ -196,7 +201,7 @@ public struct UnitConverterView: View {
             switch convertedPayload(raw: raw, isRU: isRU, atm: atm, lang: lang) {
             case .success(let payload):
                 ForEach(payload.rows, id: \.unit) { row in
-                    valueRow(row.unit, row.value)
+                    valueRow(row.unit, row.value, isRU: isRU)
                 }
             case .failure(let error):
                 Label(
@@ -335,16 +340,38 @@ public struct UnitConverterView: View {
         }
     }
 
-    private func valueRow(_ unit: String, _ value: String) -> some View {
-        HStack {
-            Text(unit)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .font(.body.monospacedDigit().weight(.semibold))
+    private func valueRow(_ unit: String, _ value: String, isRU: Bool) -> some View {
+        let isCopied = (copiedUnit == unit)
+        return Button {
+            #if canImport(UIKit)
+            UIPasteboard.general.string = "\(value) \(unit)"
+            #endif
+            AppHaptics.selection()
+            copiedUnit = unit
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if copiedUnit == unit {
+                    copiedUnit = nil
+                }
+            }
+        } label: {
+            HStack {
+                Text(unit)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(value)
+                    .font(.body.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.primary)
+                Image(systemName: isCopied ? "checkmark.circle.fill" : "doc.on.doc")
+                    .font(.caption)
+                    .foregroundStyle(isCopied ? AppTheme.statusValid : .tertiary)
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(isRU ? "Нажмите, чтобы скопировать значение" : "Tap to copy value")
     }
 
     public static func formatShareText(
