@@ -182,7 +182,7 @@ public struct TenModulesDashboardView: View {
                         } label: {
                             heroCard(
                                 title: isRU ? "Камера → Компрессор" : "Room → Compressor",
-                                subtitle: isRU ? "Параметры камеры → нагрузка и подбор BITZER" : "Room duty → heat load & BITZER selection",
+                                subtitle: isRU ? "Параметры камеры → нагрузка и подбор компрессора" : "Room duty → heat load & compressor selection",
                                 systemImage: "snowflake.circle.fill",
                                 gradient: AppTheme.heroGradient
                             )
@@ -297,6 +297,7 @@ public struct TenModulesDashboardView: View {
         .padding(AppTheme.cardPadding)
         .background(gradient)
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -317,6 +318,7 @@ public struct TenModulesDashboardView: View {
             Capsule()
                 .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
         )
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -345,5 +347,6 @@ public struct TenModulesDashboardView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
         .engineeringCard()
+        .accessibilityElement(children: .combine)
     }
 }

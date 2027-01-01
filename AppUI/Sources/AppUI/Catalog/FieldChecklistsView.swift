@@ -425,6 +425,7 @@ public struct FieldChecklistDetailView: View {
     public let checklist: FieldChecklist
     @Binding private var completedIDs: Set<String>
     @Environment(AppEnvironment.self) private var env
+    @State private var showResetConfirmation: Bool = false
 
     public init(checklist: FieldChecklist, completedIDs: Binding<Set<String>>) {
         self.checklist = checklist
@@ -568,10 +569,20 @@ public struct FieldChecklistDetailView: View {
                 .accessibilityLabel(isRU ? "Поделиться чек-листом" : "Share Checklist")
 
                 Button(isRU ? "Сбросить" : "Reset") {
-                    resetChecklist()
+                    showResetConfirmation = true
                 }
                 .disabled(doneCount == 0)
             }
+        }
+        .confirmationDialog(
+            isRU ? "Сбросить отметки чек-листа?" : "Reset checklist progress?",
+            isPresented: $showResetConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(isRU ? "Сбросить (\(doneCount))" : "Reset (\(doneCount))", role: .destructive) {
+                resetChecklist()
+            }
+            Button(isRU ? "Отмена" : "Cancel", role: .cancel) {}
         }
     }
 
@@ -581,7 +592,12 @@ public struct FieldChecklistDetailView: View {
         } else {
             completedIDs.insert(id)
         }
-        AppHaptics.selection()
+        let allDone = !checklist.steps.isEmpty && checklist.steps.allSatisfy { completedIDs.contains($0.id) }
+        if allDone {
+            AppHaptics.notifySuccess()
+        } else {
+            AppHaptics.selection()
+        }
         FieldChecklistStore.saveCompletedIDs(completedIDs)
     }
 

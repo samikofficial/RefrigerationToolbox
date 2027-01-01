@@ -39,6 +39,7 @@ public struct HelpInfoButton: View {
         let isRU = env.unitPreferences.isRU
 
         Button {
+            AppHaptics.selection()
             isPresented = true
         } label: {
             Image(systemName: "questionmark.circle")
@@ -125,6 +126,7 @@ public struct QuickGuideBanner: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: isExpanded ? 10 : 0) {
             Button {
+                AppHaptics.selection()
                 withAnimation(.easeInOut(duration: 0.2)) {
                     isExpanded.toggle()
                 }
@@ -143,6 +145,7 @@ public struct QuickGuideBanner: View {
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(isExpanded ? .isSelected : [])
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: 6) {
