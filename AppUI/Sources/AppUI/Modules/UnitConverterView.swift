@@ -64,7 +64,10 @@ public struct UnitConverterView: View {
     @State private var thermalPowerUnit: ThermalPower.Unit = .kilowatt
     @State private var massFlowUnit: MassFlow.Unit = .kgPerHour
     @State private var volumeFlowUnit: VolumeFlow.Unit = .cubicMetersPerHour
+    #if canImport(UIKit)
     @State private var copiedUnit: String? = nil
+    @State private var copyResetTask: Task<Void, Never>? = nil
+    #endif
 
     public init() {}
 
@@ -342,19 +345,18 @@ public struct UnitConverterView: View {
     }
 
     private func valueRow(_ unit: String, _ value: String, isRU: Bool) -> some View {
+        #if canImport(UIKit)
         let isCopied = (copiedUnit == unit)
         return Button {
-            #if canImport(UIKit)
             UIPasteboard.general.string = "\(value) \(unit)"
             AppHaptics.selection()
             copiedUnit = unit
-            Task { @MainActor in
+            copyResetTask?.cancel()
+            copyResetTask = Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
-                if copiedUnit == unit {
-                    copiedUnit = nil
-                }
+                guard !Task.isCancelled, copiedUnit == unit else { return }
+                copiedUnit = nil
             }
-            #endif
         } label: {
             HStack {
                 Text(unit)
@@ -371,7 +373,23 @@ public struct UnitConverterView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(
+            isCopied
+                ? (isRU ? "Скопировано \(value) \(unit)" : "Copied \(value) \(unit)")
+                : "\(value) \(unit)"
+        )
         .accessibilityHint(isRU ? "Нажмите, чтобы скопировать значение" : "Tap to copy value")
+        #else
+        return HStack {
+            Text(unit)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+                .font(.body.monospacedDigit().weight(.semibold))
+                .foregroundStyle(.primary)
+        }
+        #endif
     }
 
     public static func formatShareText(

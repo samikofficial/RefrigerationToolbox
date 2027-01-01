@@ -780,7 +780,7 @@ public struct CatalogBrowserView: View {
                 ForEach(results.msps, id: \.orderNumber) { msp in
                     let analogs = M13ElectricalApparatusCatalog.crossReferenceMSP(for: msp)
                     VStack(alignment: .leading, spacing: 3) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        HStack(alignment: .center, spacing: 6) {
                             Text(msp.orderNumber)
                                 .font(.subheadline.monospaced().weight(.bold))
                             Text(msp.brand.rawValue)

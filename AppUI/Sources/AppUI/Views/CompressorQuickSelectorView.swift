@@ -311,6 +311,17 @@ public struct CompressorQuickSelectorView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Подбор компрессора" : "Compressor Selector")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    AppHaptics.selection()
+                    resetToDefaults()
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                }
+                .accessibilityLabel(isRU ? "Сбросить параметры подбора" : "Reset compressor selector inputs")
+            }
+        }
         .onAppear {
             if autoEvaluate && outcome == nil {
                 outcome = Self.evaluate(
@@ -334,6 +345,23 @@ public struct CompressorQuickSelectorView: View {
                 DiagnosticReportExportSheet(section: sec)
             }
         }
+    }
+
+    private func resetToDefaults() {
+        isDetailed = false
+        refrigerant = .R448A
+        capacityText = "10.0"
+        evapTempText = "-10"
+        condTempText = "40"
+        superheatText = "7"
+        subcoolingText = "3"
+        typeFilter = .all
+        frequencyHz = 50
+        manufacturerFilter = "all"
+        parallelCount = 1
+        outcome = nil
+        exportedSection = nil
+        reportExportError = nil
     }
 
     private func buildM01ReportSection(

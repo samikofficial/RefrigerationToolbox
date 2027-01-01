@@ -296,6 +296,17 @@ public struct ColdRoomToCompressorWizardView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Подбор камеры" : "Cold Room Wizard")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    AppHaptics.selection()
+                    resetToDefaults()
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                }
+                .accessibilityLabel(isRU ? "Сбросить параметры камеры" : "Reset cold room inputs")
+            }
+        }
         .onAppear {
             if autoEvaluate && outcome == nil {
                 outcome = Self.evaluate(
@@ -358,6 +369,27 @@ public struct ColdRoomToCompressorWizardView: View {
             }
         }
         return (result, errors)
+    }
+
+    private func resetToDefaults() {
+        isDetailed = false
+        lengthText = "6.0"
+        widthText = "4.0"
+        heightText = "3.0"
+        chamberTempText = "0"
+        ambientTempText = "32"
+        refrigerant = .R448A
+        includeProductLoad = true
+        selectedProductId = "beef_lean"
+        insulationMMText = "100"
+        dailyTurnoverText = "1500"
+        storedMassText = "8000"
+        incomingTempText = "18"
+        deltaTEvapText = "7"
+        deltaTCondText = "12"
+        outcome = nil
+        exportedSections = []
+        reportExportError = nil
     }
 
     @ViewBuilder
