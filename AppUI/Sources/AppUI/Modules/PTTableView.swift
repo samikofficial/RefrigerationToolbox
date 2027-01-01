@@ -2,8 +2,12 @@ import CalculationCore
 import CoreUnits
 import Foundation
 import Observation
+import ReportEngine
 import SwiftUI
 import ThermoEngine
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// `@MainActor @Observable` view model for the interactive Refrigerant P/T Table & Field Ruler.
 /// Delegates 100% of saturation lookups to `M11RefrigerantPTCalculator` / `ThermoProvider`
@@ -120,8 +124,48 @@ public final class PTTableViewModel {
 public struct PTTableView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var vm = PTTableViewModel()
+    @State private var copiedLiveReadout: Bool = false
 
     public init() {}
+
+    public static func formatLiveReadout(
+        refrigerant: Refrigerant,
+        pGaugeBar: Double,
+        pAbsBar: Double,
+        bubbleC: Double,
+        dewC: Double,
+        glideK: Double,
+        shscDeltaK: Double?,
+        isSuperheat: Bool,
+        isRU: Bool
+    ) -> String {
+        let lang: ReportLanguage = isRU ? .ru : .en
+        let pG = EngineeringFormatting.formatNumber(pGaugeBar, decimals: 2, language: lang)
+        let pA = EngineeringFormatting.formatNumber(pAbsBar, decimals: 2, language: lang)
+        let b = EngineeringFormatting.formatNumber(bubbleC, decimals: 1, language: lang)
+        let d = EngineeringFormatting.formatNumber(dewC, decimals: 1, language: lang)
+        let g = EngineeringFormatting.formatNumber(glideK, decimals: 2, language: lang)
+
+        var lines: [String] = isRU
+            ? [
+                "\(refrigerant.rawValue) • \(pG) бар(и) / \(pA) бар(а)",
+                "Кипение (bubble): \(b) °C • Роса (dew): \(d) °C • Глайд: \(g) К"
+            ]
+            : [
+                "\(refrigerant.rawValue) • \(pG) bar(g) / \(pA) bar(a)",
+                "Bubble: \(b) °C • Dew: \(d) °C • Glide: \(g) K"
+            ]
+
+        if let delta = shscDeltaK {
+            let deltaStr = EngineeringFormatting.formatNumber(delta, decimals: 1, language: lang)
+            if isRU {
+                lines.append(isSuperheat ? "Перегрев (SH): \(deltaStr) К" : "Переохлаждение (SC): \(deltaStr) К")
+            } else {
+                lines.append(isSuperheat ? "Superheat (SH): \(deltaStr) K" : "Subcooling (SC): \(deltaStr) K")
+            }
+        }
+        return lines.joined(separator: "\n")
+    }
 
     public var body: some View {
         let isRU = env.unitPreferences.isRU
@@ -209,6 +253,42 @@ public struct PTTableView: View {
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                         }
+                        #if canImport(UIKit)
+                        Button {
+                            UIPasteboard.general.string = Self.formatLiveReadout(
+                                refrigerant: vm.refrigerant,
+                                pGaugeBar: live.pGaugeBar,
+                                pAbsBar: live.pAbsBar,
+                                bubbleC: live.bubbleC,
+                                dewC: live.dewC,
+                                glideK: live.glideK,
+                                shscDeltaK: vm.liveSHSC(live: live),
+                                isSuperheat: vm.liveCheckMode == 0,
+                                isRU: isRU
+                            )
+                            AppHaptics.selection()
+                            copiedLiveReadout = true
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                                copiedLiveReadout = false
+                            }
+                        } label: {
+                            Label(
+                                copiedLiveReadout
+                                    ? (isRU ? "Скопировано" : "Copied")
+                                    : (isRU ? "Скопировать P/T" : "Copy P/T"),
+                                systemImage: copiedLiveReadout ? "checkmark.circle.fill" : "doc.on.doc"
+                            )
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(copiedLiveReadout ? AppTheme.statusValid : AppTheme.accent)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(
+                            isRU
+                                ? "Скопировать текущие показания давления и температуры"
+                                : "Copy live pressure and temperature readout"
+                        )
+                        #endif
                     } else {
                         let sliderStr = EngineeringFormatting.formatNumber(vm.sliderTempC, decimals: 1, language: lang)
                         Text(

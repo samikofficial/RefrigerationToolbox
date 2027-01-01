@@ -993,6 +993,16 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
             EngineeringFormatting.pressure(p, preferredScale: .gaugeBar, atmosphericReference: .standardSeaLevel, language: .en),
             "4.000 bar(g)"
         )
+        XCTAssertEqual(EngineeringFormatting.pressureAbsolute(p.asAbsolute, language: .ru), "5,013 бар(а)")
+        XCTAssertEqual(EngineeringFormatting.pressureAbsolute(p.asAbsolute, language: .en), "5.013 bar(a)")
+        XCTAssertEqual(
+            EngineeringFormatting.pressureGauge(p.asGauge(relativeTo: .standardSeaLevel), language: .ru),
+            "4,000 бар(и)"
+        )
+        XCTAssertEqual(
+            EngineeringFormatting.pressureGauge(p.asGauge(relativeTo: .standardSeaLevel), language: .en),
+            "4.000 bar(g)"
+        )
 
         let t = try Temperature.celsius(-10.5)
         XCTAssertEqual(EngineeringFormatting.temperature(t, unit: .celsius, language: .ru), "-10,50 °C")
@@ -1059,6 +1069,75 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
 
         let svgRU = EngineeringFormatting.localizedError(PHDiagramSVGError.emptyDomeCurve, isRU: true)
         XCTAssertTrue(svgRU.contains("lg p–h"))
+    }
+
+    func testPTTableViewFormatLiveReadoutFormatsRUAndENWithOptionalSHSC() {
+        let ru = PTTableView.formatLiveReadout(
+            refrigerant: .R448A,
+            pGaugeBar: 3.45,
+            pAbsBar: 4.46,
+            bubbleC: -10.2,
+            dewC: -5.4,
+            glideK: 4.8,
+            shscDeltaK: 7.5,
+            isSuperheat: true,
+            isRU: true
+        )
+        XCTAssertTrue(ru.contains("R448A • 3,45 бар(и) / 4,46 бар(а)"))
+        XCTAssertTrue(ru.contains("Кипение (bubble): -10,2 °C • Роса (dew): -5,4 °C • Глайд: 4,80 К"))
+        XCTAssertTrue(ru.contains("Перегрев (SH): 7,5 К"))
+
+        let en = PTTableView.formatLiveReadout(
+            refrigerant: .R448A,
+            pGaugeBar: 3.45,
+            pAbsBar: 4.46,
+            bubbleC: -10.2,
+            dewC: -5.4,
+            glideK: 4.8,
+            shscDeltaK: 3.2,
+            isSuperheat: false,
+            isRU: false
+        )
+        XCTAssertTrue(en.contains("R448A • 3.45 bar(g) / 4.46 bar(a)"))
+        XCTAssertTrue(en.contains("Bubble: -10.2 °C • Dew: -5.4 °C • Glide: 4.80 K"))
+        XCTAssertTrue(en.contains("Subcooling (SC): 3.2 K"))
+
+        let noSHSC = PTTableView.formatLiveReadout(
+            refrigerant: .R134a,
+            pGaugeBar: 2.0,
+            pAbsBar: 3.01,
+            bubbleC: 0.5,
+            dewC: 0.5,
+            glideK: 0.0,
+            shscDeltaK: nil,
+            isSuperheat: true,
+            isRU: false
+        )
+        XCTAssertEqual(noSHSC.split(separator: "\n").count, 2)
+    }
+
+    func testModuleWorkspaceFormatSwitchgearSummaryIncludesSelectedPartNumbers() {
+        let msp = M13ElectricalApparatusCatalog.siemensMSPs[0]
+        let cont = M13ElectricalApparatusCatalog.siemensContactors[0]
+        let r1 = M13ElectricalApparatusCatalog.siemensRCBOs1PN[0]
+        let rec = M13BrandSwitchgearRecommendation(
+            brand: .siemens,
+            motorStarterProtector: msp,
+            mspRecommendedSetting: nil,
+            contactor: cont,
+            contactorCount: 2,
+            rcbo1PN: r1,
+            rcbo3PN: nil
+        )
+
+        let ru = ModuleWorkspaceView.formatSwitchgearSummary(rec: rec, isRU: true)
+        XCTAssertTrue(ru.contains("Siemens SIRIUS / SENTRON"))
+        XCTAssertTrue(ru.contains("MSP: \(msp.orderNumber) (\(msp.frameSize))"))
+        XCTAssertTrue(ru.contains("Контактор: \(cont.orderNumber) × 2"))
+        XCTAssertTrue(ru.contains("RCBO 1P+N: \(r1.typeDesignation) (\(r1.orderNumber))"))
+
+        let en = ModuleWorkspaceView.formatSwitchgearSummary(rec: rec, isRU: false)
+        XCTAssertTrue(en.contains("Contactor: \(cont.orderNumber) × 2"))
     }
 }
 #endif

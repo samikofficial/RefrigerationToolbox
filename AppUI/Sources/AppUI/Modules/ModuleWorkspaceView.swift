@@ -6,6 +6,9 @@ import ReportEngine
 import ReportEnginePDF
 import SwiftUI
 import ThermoEngine
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Unified module workspace implementing `04-ios-appui-architecture.md` §3.2:
 /// - Fast vs Detailed mode switch + non-dismissible `.fast` assumptions banner
@@ -19,10 +22,37 @@ public struct ModuleWorkspaceView: View {
     @State private var vm: ModuleWorkspaceViewModel
     @State private var showTraceSheet: Bool = false
     @State private var showReportSheet: Bool = false
+    @State private var copiedSwitchgearBrandRaw: String? = nil
 
     public init(section: EngineeringSection) {
         self.section = section
         self._vm = State(initialValue: ModuleWorkspaceViewModel(activeModule: section.subModules[0]))
+    }
+
+    public static func formatSwitchgearSummary(
+        rec: M13BrandSwitchgearRecommendation,
+        isRU: Bool
+    ) -> String {
+        var lines: [String] = [
+            rec.brand == .siemens ? "Siemens SIRIUS / SENTRON" : "ABB MS / AF / DS"
+        ]
+        if let msp = rec.motorStarterProtector {
+            var line = "MSP: \(msp.orderNumber) (\(msp.frameSize))"
+            if let legacy = msp.legacyOrderNumber {
+                line += isRU ? " [замена \(legacy)]" : " [replaces \(legacy)]"
+            }
+            lines.append(line)
+        }
+        if let cont = rec.contactor {
+            lines.append("\(isRU ? "Контактор" : "Contactor"): \(cont.orderNumber) × \(rec.contactorCount)")
+        }
+        if let r1 = rec.rcbo1PN {
+            lines.append("RCBO 1P+N: \(r1.typeDesignation) (\(r1.orderNumber))")
+        }
+        if let r3 = rec.rcbo3PN {
+            lines.append("RCBO 3P+N: \(r3.typeDesignation) (\(r3.orderNumber))")
+        }
+        return lines.joined(separator: "\n")
     }
 
     public var body: some View {
@@ -695,6 +725,33 @@ public struct ModuleWorkspaceView: View {
                     .background(rec.brand == .siemens ? Color.teal.opacity(0.16) : Color.red.opacity(0.14))
                     .foregroundStyle(rec.brand == .siemens ? .teal : .red)
                     .clipShape(Capsule())
+                #if canImport(UIKit)
+                let isCopied = (copiedSwitchgearBrandRaw == rec.brand.rawValue)
+                Button {
+                    let brandRaw = rec.brand.rawValue
+                    UIPasteboard.general.string = Self.formatSwitchgearSummary(rec: rec, isRU: isRU)
+                    AppHaptics.selection()
+                    copiedSwitchgearBrandRaw = brandRaw
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        if copiedSwitchgearBrandRaw == brandRaw {
+                            copiedSwitchgearBrandRaw = nil
+                        }
+                    }
+                } label: {
+                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isCopied ? AppTheme.statusValid : .secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(
+                    isRU
+                        ? "Скопировать артикулы \(rec.brand.rawValue)"
+                        : "Copy \(rec.brand.rawValue) part numbers"
+                )
+                #endif
             }
 
             // Motor Starter Protector (MSP)
