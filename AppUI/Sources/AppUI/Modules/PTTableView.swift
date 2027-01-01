@@ -168,6 +168,7 @@ public struct PTTableView: View {
                                             )
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 }
                             }
                         }
@@ -298,6 +299,7 @@ public struct PTTableView: View {
                     .foregroundStyle(.secondary)
 
                 Button {
+                    AppHaptics.impactLight()
                     vm.loadTable(env: env)
                 } label: {
                     HStack {
@@ -507,5 +509,6 @@ public struct PTTableView: View {
         .padding(10)
         .background(AppTheme.pageBackground)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }

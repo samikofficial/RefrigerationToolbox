@@ -473,6 +473,10 @@ public struct ScenarioComparisonView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Self.quickPresets) { preset in
+                            let isActive = (vm.baselineRefrigerant == preset.baselineRefrigerant
+                                && vm.alt1Refrigerant == preset.alt1Refrigerant
+                                && vm.evapTempText == preset.evapTempText
+                                && vm.condTempText == preset.condTempText)
                             Button {
                                 AppHaptics.selection()
                                 vm.applyPreset(preset)
@@ -481,15 +485,16 @@ public struct ScenarioComparisonView: View {
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
-                                    .background(AppTheme.pageBackground)
-                                    .foregroundStyle(.primary)
+                                    .background(isActive ? AppTheme.accent : AppTheme.pageBackground)
+                                    .foregroundStyle(isActive ? .white : .primary)
                                     .clipShape(Capsule())
                                     .overlay(
                                         Capsule()
-                                            .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
+                                            .strokeBorder(isActive ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
                                     )
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(isActive ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 2)
@@ -589,6 +594,7 @@ public struct ScenarioComparisonView: View {
                 NumericQuantityField(label: isRU ? "Тариф э/э" : "Electricity Tariff", unit: isRU ? "₽/кВт·ч" : "RUB/kWh", text: $vm.tariffRUBPerKWhText, isRU: isRU)
 
                 Button {
+                    AppHaptics.impactLight()
                     vm.runComparison(env: env)
                 } label: {
                     HStack {

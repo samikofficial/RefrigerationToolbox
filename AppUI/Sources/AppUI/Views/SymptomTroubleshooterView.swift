@@ -765,7 +765,10 @@ public struct SymptomTroubleshooterView: View {
     }
 
     private func filterChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            AppHaptics.selection()
+            action()
+        } label: {
             Text(title)
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 12)
@@ -779,6 +782,7 @@ public struct SymptomTroubleshooterView: View {
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

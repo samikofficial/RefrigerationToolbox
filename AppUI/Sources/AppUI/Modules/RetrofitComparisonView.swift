@@ -262,6 +262,10 @@ public struct RetrofitComparisonView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Self.quickPresets) { preset in
+                            let isActive = (vm.currentRefrigerant == preset.currentRefrigerant
+                                && vm.targetRefrigerant == preset.targetRefrigerant
+                                && vm.evapTempText == preset.evapTempText
+                                && vm.condTempText == preset.condTempText)
                             Button {
                                 AppHaptics.selection()
                                 vm.applyPreset(preset)
@@ -270,15 +274,16 @@ public struct RetrofitComparisonView: View {
                                     .font(.caption.weight(.semibold))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 7)
-                                    .background(AppTheme.pageBackground)
-                                    .foregroundStyle(.primary)
+                                    .background(isActive ? AppTheme.accent : AppTheme.pageBackground)
+                                    .foregroundStyle(isActive ? .white : .primary)
                                     .clipShape(Capsule())
                                     .overlay(
                                         Capsule()
-                                            .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
+                                            .strokeBorder(isActive ? AppTheme.accent : AppTheme.subtleBorder, lineWidth: 1)
                                     )
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(isActive ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 2)
@@ -352,6 +357,7 @@ public struct RetrofitComparisonView: View {
                 )
 
                 Button {
+                    AppHaptics.impactLight()
                     vm.runComparison(env: env)
                 } label: {
                     HStack {
