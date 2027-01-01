@@ -55,7 +55,7 @@ jobs:
           shasum -a 256 RefrigerationToolbox-unsigned.ipa
 
       - name: Upload unsigned IPA artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: RefrigerationToolbox-unsigned-ipa
           path: RefrigerationToolbox-unsigned.ipa
