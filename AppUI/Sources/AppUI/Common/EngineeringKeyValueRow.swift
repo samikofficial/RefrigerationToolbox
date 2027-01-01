@@ -56,5 +56,6 @@ public struct EngineeringKeyValueRow: View {
             }
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

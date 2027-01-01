@@ -49,5 +49,6 @@ public struct EngineeringSourceCitationRow: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

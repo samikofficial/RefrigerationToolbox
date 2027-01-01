@@ -1303,6 +1303,7 @@ public struct DiagnosticToolDetailView: View {
     // MARK: - Throwing Helpers (Isolated Outside @ViewBuilder)
 
     private func runDefrost() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<DefrostEnergyInput, Error> {
             let p = try ElectricalPower.kW(try parseFinite(defrostPowerKWText, label: "Defrost power (kW)"))
@@ -1328,6 +1329,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runHeatRecovery() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<HeatRecoveryInput, Error> {
             let mDot = try MassFlow.kgPerSecond(try parseFinite(hrMassFlowKgSText, label: "Ref. mass flow (kg/s)"))
@@ -1360,6 +1362,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runTariff() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<EnergyTariffInput, Error> {
             let p = try ElectricalPower.kW(try parseFinite(tariffPowerKWText, label: "Avg power (kW)"))
@@ -1390,6 +1393,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runSHSC() {
+        AppHaptics.impactLight()
         inputError = nil
         condensationResult = nil
         let built = Result<SuperheatSubcoolingInput, Error> {
@@ -1416,6 +1420,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runCondensation() {
+        AppHaptics.impactLight()
         inputError = nil
         shscResult = nil
         let atm = env.unitPreferences.atmosphericReference
@@ -1441,6 +1446,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runOilReturn() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<OilReturnVelocityInput, Error> {
             let mDot = try MassFlow.kgPerSecond(try parseFinite(oilMassFlowText, label: "Mass flow (kg/s)"))
@@ -1469,6 +1475,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runFlashGas() {
+        AppHaptics.impactLight()
         inputError = nil
         let atm = env.unitPreferences.atmosphericReference
         let built = Result<LiquidLineFlashGasInput, Error> {
@@ -1498,6 +1505,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runInsulation() {
+        AppHaptics.impactLight()
         inputError = nil
         let atm = env.unitPreferences.atmosphericReference
         let built = Result<InsulationThicknessInput, Error> {
@@ -1526,6 +1534,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runPullDown() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<ColdRoomPullDownInput, Error> {
             let mass = try Mass(value: try parseFinite(pdMassKgText, label: "Product mass (kg)"), unit: .kilogram)
@@ -1554,6 +1563,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runFouling() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<CondenserFoulingImpactInput, Error> {
             let uClean = try HeatTransferCoeff.wPerM2K(try parseFinite(foulCleanUText, label: "Clean U"))
@@ -1644,6 +1654,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runTXV() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<EvaporatorValveSizingInput, Error> {
             let mDot = try MassFlow.kgPerSecond(try parseFinite(txvMassFlowText, label: "Mass flow (kg/s)"))
@@ -1743,6 +1754,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runPRV() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<PressureReliefValveSizingInput, Error> {
             let d = try Length.meter(try parseFinite(prvDiameterMText, label: "Vessel diameter D (m)"))
@@ -1839,6 +1851,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runVFDDerating() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<CompressorPowerDeratingInput, Error> {
             let pNom = try ElectricalPower.kW(try parseFinite(derateNominalPowerKWText, label: "Nominal power (kW)"))
@@ -1940,6 +1953,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runCoolingTower() {
+        AppHaptics.impactLight()
         inputError = nil
         let atm = env.unitPreferences.atmosphericReference
         let built = Result<CoolingTowerInput, Error> {
@@ -2060,6 +2074,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runRefrigerantCharge() {
+        AppHaptics.impactLight()
         inputError = nil
         let isRU = env.unitPreferences.isRU
         let built = Result<RefrigerantChargeEstimateInput, Error> {
@@ -2169,6 +2184,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runPumpPower() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<PumpHydraulicPowerInput, Error> {
             let flow = try VolumeFlow(value: try parseFinite(pumpFlowM3HText, label: "Flow rate (m³/h)"), unit: .cubicMetersPerHour)
@@ -2263,6 +2279,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runSubcooler() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<SubcoolerEffectivenessInput, Error> {
             let tHIn = try Temperature.celsius(try parseFinite(scHotInCText, label: "Hot liquid inlet (°C)"))
@@ -2357,6 +2374,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runExpansionVessel() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<ThermalExpansionInput, Error> {
             let vSys = try Volume(value: try parseFinite(teSysVolLText, label: "System volume (L)"), unit: .liter)
@@ -2455,6 +2473,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runPipeHeatGain() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<PipeHeatGainInput, Error> {
             let rI = try Length(value: try parseFinite(phgInnerRmmText, label: "Pipe outer radius r_i (mm)"), unit: .millimeter)
@@ -2555,6 +2574,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runVentilationLoad() {
+        AppHaptics.impactLight()
         inputError = nil
         let atm = env.unitPreferences.atmosphericReference
         let built = Result<VentilationCoolingLoadInput, Error> {
@@ -2659,6 +2679,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runCoolingWaterBlowdown() {
+        AppHaptics.impactLight()
         inputError = nil
         let built = Result<CoolingWaterBlowdownInput, Error> {
             let q = try ThermalPower.kW(try parseFinite(cwHeatKWText, label: "Heat rejection (kW)"))
@@ -2837,6 +2858,7 @@ public struct DiagnosticToolDetailView: View {
     }
 
     private func runCoolingLoadDiversity() {
+        AppHaptics.impactLight()
         inputError = nil
         let isRU = env.unitPreferences.isRU
         let built = Result<CoolingLoadDiversityInput, Error> {

@@ -65,5 +65,6 @@ public struct EngineeringMetricCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .engineeringCard()
+        .accessibilityElement(children: .combine)
     }
 }

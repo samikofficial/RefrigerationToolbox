@@ -62,5 +62,6 @@ public struct EngineeringBannerView: View {
                 .stroke(tint.opacity(0.35), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
