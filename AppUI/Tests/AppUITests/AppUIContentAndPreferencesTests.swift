@@ -941,5 +941,18 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         vm.filterText = "9.99"
         XCTAssertEqual(vm.filteredRows(from: [row]).count, 0)
     }
+
+    func testBarometerErrorOutOfPhysicalRangeUsesDeterministicRUAndENFormatting() {
+        let ru = BarometerError.outOfPhysicalRange(1.2345).localizedDescription(isRU: true)
+        XCTAssertTrue(ru.contains("1,2345 бар (абс.)"))
+        let en = BarometerError.outOfPhysicalRange(1.2345).localizedDescription(isRU: false)
+        XCTAssertTrue(en.contains("1.2345 bar(a)"))
+    }
+
+    func testEngineeringFormattingElectricCurrentUsesLocalizedUnit() throws {
+        let current = try ElectricCurrent.amperes(14.5)
+        XCTAssertEqual(EngineeringFormatting.electricCurrent(current, language: .ru), "14,50 А")
+        XCTAssertEqual(EngineeringFormatting.electricCurrent(current, language: .en), "14.50 A")
+    }
 }
 #endif

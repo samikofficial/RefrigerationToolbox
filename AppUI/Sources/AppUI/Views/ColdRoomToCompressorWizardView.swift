@@ -135,6 +135,7 @@ public struct ColdRoomToCompressorWizardView: View {
                                 ForEach(env.unitPreferences.favoriteRefrigerants, id: \.self) { ref in
                                     let isSelected = (refrigerant == ref)
                                     Button {
+                                        AppHaptics.selection()
                                         refrigerant = ref
                                     } label: {
                                         Text(ref.rawValue)
@@ -150,6 +151,7 @@ public struct ColdRoomToCompressorWizardView: View {
                                             )
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 }
                             }
                         }
@@ -199,6 +201,7 @@ public struct ColdRoomToCompressorWizardView: View {
                             HStack(spacing: 6) {
                                 ForEach(["60", "80", "100", "120", "150"], id: \.self) { mm in
                                     Button {
+                                        AppHaptics.selection()
                                         insulationMMText = mm
                                     } label: {
                                         Text(mm)
@@ -210,6 +213,7 @@ public struct ColdRoomToCompressorWizardView: View {
                                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(insulationMMText == mm ? .isSelected : [])
                                 }
                             }
                         }
@@ -249,6 +253,7 @@ public struct ColdRoomToCompressorWizardView: View {
 
                 // Action Button
                 Button {
+                    AppHaptics.impactLight()
                     reportExportError = nil
                     outcome = Self.evaluate(
                         env: env,
@@ -358,6 +363,7 @@ public struct ColdRoomToCompressorWizardView: View {
     private func chamberPresetChip(title: String, temp: String, insMM: String, dT: String) -> some View {
         let isActive = chamberTempText == temp && insulationMMText == insMM && deltaTEvapText == dT
         Button {
+            AppHaptics.selection()
             chamberTempText = temp
             insulationMMText = insMM
             deltaTEvapText = dT
@@ -374,6 +380,7 @@ public struct ColdRoomToCompressorWizardView: View {
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     @ViewBuilder

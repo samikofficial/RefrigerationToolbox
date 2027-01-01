@@ -79,7 +79,7 @@ public enum EngineeringFormatting {
     }
 
     public static func electricCurrent(_ value: ElectricCurrent, language: ReportLanguage = .ru, decimals: Int = 2) -> String {
-        "\(formatNumber(value.value(in: .ampere), decimals: decimals, language: language)) A"
+        "\(formatNumber(value.value(in: .ampere), decimals: decimals, language: language)) \(language == .ru ? "А" : "A")"
     }
 
     public static func angle(_ value: Angle, language: ReportLanguage = .ru, decimals: Int = 1) -> String {

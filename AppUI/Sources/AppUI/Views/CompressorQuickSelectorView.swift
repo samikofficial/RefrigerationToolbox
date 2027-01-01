@@ -153,6 +153,7 @@ public struct CompressorQuickSelectorView: View {
                                 ForEach(env.unitPreferences.favoriteRefrigerants, id: \.self) { ref in
                                     let isSelected = (refrigerant == ref)
                                     Button {
+                                        AppHaptics.selection()
                                         refrigerant = ref
                                     } label: {
                                         Text(ref.rawValue)
@@ -168,6 +169,7 @@ public struct CompressorQuickSelectorView: View {
                                             )
                                     }
                                     .buttonStyle(.plain)
+                                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                                 }
                             }
                         }
@@ -269,6 +271,7 @@ public struct CompressorQuickSelectorView: View {
 
                 // Primary Action Button
                 Button {
+                    AppHaptics.impactLight()
                     reportExportError = nil
                     outcome = Self.evaluate(
                         env: env,
@@ -348,6 +351,7 @@ public struct CompressorQuickSelectorView: View {
     private func presetChip(title: String, t0: String, tc: String) -> some View {
         let isActive = evapTempText == t0 && condTempText == tc
         Button {
+            AppHaptics.selection()
             evapTempText = t0
             condTempText = tc
         } label: {
@@ -363,6 +367,7 @@ public struct CompressorQuickSelectorView: View {
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     @ViewBuilder

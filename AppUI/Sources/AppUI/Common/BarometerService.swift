@@ -1,5 +1,6 @@
 import CoreUnits
 import Foundation
+import ReportEngine
 #if canImport(CoreMotion)
 import CoreMotion
 #endif
@@ -26,12 +27,10 @@ public enum BarometerError: Error, Sendable, Equatable {
                 ? "Не удалось получить показания барометра за отведённое время. Повторите попытку."
                 : "Timed out waiting for a barometer reading. Please try again."
         case .outOfPhysicalRange(let barAbs):
-            return String(
-                format: isRU
-                    ? "Показание барометра (%.4f бар абс.) вне допустимого физического диапазона 0,50–1,15 бар (абс.)."
-                    : "Barometer reading (%.4f bar(a)) is outside physical range 0.50–1.15 bar(a).",
-                barAbs
-            )
+            let pStr = EngineeringFormatting.formatNumber(barAbs, decimals: 4, language: isRU ? .ru : .en)
+            return isRU
+                ? "Показание барометра (\(pStr) бар (абс.)) вне допустимого физического диапазона 0,50–1,15 бар (абс.)."
+                : "Barometer reading (\(pStr) bar(a)) is outside physical range 0.50–1.15 bar(a)."
         }
     }
 }

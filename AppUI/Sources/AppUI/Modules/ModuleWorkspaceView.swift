@@ -623,11 +623,12 @@ public struct ModuleWorkspaceView: View {
                     Section(isRU ? "Спецификация щита по фидерам (Siemens / ABB)" : "Panel Feeder BOM (Siemens / ABB)") {
                         ForEach(out.loadSwitchgearSelections, id: \.loadId) { sel in
                             let eval = out.loadEvaluations.first { $0.id == sel.loadId }
-                            let currentStr = eval.map { "\(fmt($0.runningCurrent.value(in: .ampere), decimals: 2, isRU: isRU)) \(isRU ? "А" : "A")" } ?? (isRU ? "н/д" : "n/a")
-                            let siemensMSP = sel.siemens.motorStarterProtector?.orderNumber ?? "n/a"
-                            let siemensCont = sel.siemens.contactor.map { "\($0.orderNumber)×\(sel.siemens.contactorCount)" } ?? "n/a"
-                            let abbMSP = sel.abb.motorStarterProtector?.orderNumber ?? "n/a"
-                            let abbCont = sel.abb.contactor.map { "\($0.orderNumber)×\(sel.abb.contactorCount)" } ?? "n/a"
+                            let na = isRU ? "н/д" : "n/a"
+                            let currentStr = eval.map { "\(fmt($0.runningCurrent.value(in: .ampere), decimals: 2, isRU: isRU)) \(isRU ? "А" : "A")" } ?? na
+                            let siemensMSP = sel.siemens.motorStarterProtector?.orderNumber ?? na
+                            let siemensCont = sel.siemens.contactor.map { "\($0.orderNumber)×\(sel.siemens.contactorCount)" } ?? na
+                            let abbMSP = sel.abb.motorStarterProtector?.orderNumber ?? na
+                            let abbCont = sel.abb.contactor.map { "\($0.orderNumber)×\(sel.abb.contactorCount)" } ?? na
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text(sel.loadId)

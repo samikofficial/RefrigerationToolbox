@@ -189,7 +189,10 @@ public struct CatalogBrowserView: View {
     }
 
     private func handbookCategoryChip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            AppHaptics.selection()
+            action()
+        } label: {
             Text(title)
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 10)
@@ -199,6 +202,7 @@ public struct CatalogBrowserView: View {
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: - Unified Offline Global Search (EquipmentSearchIndex)
@@ -969,6 +973,7 @@ public struct CatalogBrowserView: View {
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     private func humanCategory(_ category: EquipmentSearchCategory, isRU: Bool) -> String {
