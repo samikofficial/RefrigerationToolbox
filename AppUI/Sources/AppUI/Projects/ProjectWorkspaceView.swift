@@ -431,6 +431,7 @@ public struct ProjectWorkspaceView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isRU ? "Проекты" : "Projects")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {

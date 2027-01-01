@@ -282,6 +282,7 @@ public struct DiagnosticToolDetailView: View {
             }
             .padding(AppTheme.cardPadding)
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? tool.titleRU : tool.titleEN)
         .sheet(isPresented: $showReportExportSheet) {
             if let section = buildCurrentReportSection(isRU: isRU) {

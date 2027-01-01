@@ -797,6 +797,7 @@ public struct ScenarioComparisonView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Сравнение сценариев" : "Scenario Comparison")
         .toolbar {
             if let res = vm.comparisonResult,

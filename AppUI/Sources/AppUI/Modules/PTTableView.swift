@@ -375,6 +375,7 @@ public struct PTTableView: View {
             text: $vm.filterText,
             prompt: isRU ? "Фильтр по T (°C) или P (bar)" : "Filter by T (°C) or P (bar)"
         )
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Линейка P/T" : "P/T Field Ruler")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

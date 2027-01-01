@@ -108,6 +108,7 @@ public struct UnitConverterView: View {
                 outputRows(isRU: isRU, atm: atm, lang: lang)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Конвертер величин" : "Unit Converter")
         .toolbar {
             if let shareText = currentShareText(isRU: isRU, atm: atm, lang: lang) {
@@ -345,7 +346,6 @@ public struct UnitConverterView: View {
         return Button {
             #if canImport(UIKit)
             UIPasteboard.general.string = "\(value) \(unit)"
-            #endif
             AppHaptics.selection()
             copiedUnit = unit
             Task { @MainActor in
@@ -354,6 +354,7 @@ public struct UnitConverterView: View {
                     copiedUnit = nil
                 }
             }
+            #endif
         } label: {
             HStack {
                 Text(unit)
@@ -370,7 +371,6 @@ public struct UnitConverterView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
         .accessibilityHint(isRU ? "Нажмите, чтобы скопировать значение" : "Tap to copy value")
     }
 

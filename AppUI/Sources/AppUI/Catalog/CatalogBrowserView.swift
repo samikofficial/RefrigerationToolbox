@@ -106,6 +106,7 @@ public struct CatalogBrowserView: View {
                 text: $searchText,
                 prompt: isRU ? "Поиск статьи, модели, артикула или газа" : "Search guide, model, article, or refrigerant"
             )
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isRU ? "Справочник" : "Handbook")
             .onAppear {
                 if selectedR410AModel.isEmpty, let first = env.bitzerR410AEvaluator?.availableModels.first {

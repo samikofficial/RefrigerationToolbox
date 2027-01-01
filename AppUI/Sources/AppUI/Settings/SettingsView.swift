@@ -271,6 +271,7 @@ public struct SettingsView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isRU ? "Настройки" : "Settings")
             .sheet(isPresented: $showPaywall) {
                 ProPaywallSheet()

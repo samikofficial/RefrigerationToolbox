@@ -489,6 +489,7 @@ public struct RetrofitComparisonView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Сравнение и ретрофит" : "Retrofit Comparison")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

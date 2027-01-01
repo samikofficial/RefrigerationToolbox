@@ -148,6 +148,7 @@ public struct ModuleWorkspaceView: View {
                 resultSection(payload: payload, isRU: isRU)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("\(section.indexNumber). \(section.title(isRU: isRU))")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showTraceSheet) {

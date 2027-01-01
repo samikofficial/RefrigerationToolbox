@@ -308,6 +308,7 @@ public struct CompressorQuickSelectorView: View {
             .padding(AppTheme.cardPadding)
         }
         .background(AppTheme.pageBackground)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Подбор компрессора" : "Compressor Selector")
         .navigationBarTitleDisplayMode(.large)
         .onAppear {
