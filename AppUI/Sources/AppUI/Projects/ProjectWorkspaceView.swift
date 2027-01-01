@@ -612,7 +612,9 @@ public struct ProjectWorkspaceView: View {
                             Text(isRU ? "Авто (первый с MRA)" : "Auto (first with MRA)").tag("")
                             ForEach(candidates, id: \.compressorId) { rec in
                                 let mra = rec.maxOperatingCurrent?.value(in: .ampere) ?? 0
-                                Text("\(rec.manufacturer.rawValue) \(rec.model) (\(String(format: "%.1f", mra)) A)").tag(rec.compressorId)
+                                let lang: ReportLanguage = isRU ? .ru : .en
+                                let mraStr = EngineeringFormatting.formatNumber(mra, decimals: 1, language: lang)
+                                Text("\(rec.manufacturer.rawValue) \(rec.model) (\(mraStr) \(isRU ? "А" : "A"))").tag(rec.compressorId)
                             }
                         }
                     }
@@ -680,6 +682,7 @@ public struct ProjectWorkspaceView: View {
 
     @ViewBuilder
     private func plantPipelineSummaryCard(plant: PlantWorkflowResult, isRU: Bool) -> some View {
+        let lang: ReportLanguage = isRU ? .ru : .en
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: plant.isValid ? "checkmark.circle.fill" : "xmark.octagon.fill")
@@ -705,11 +708,13 @@ public struct ProjectWorkspaceView: View {
                         HStack(spacing: 8) {
                             pipelineStageBadge("M01", color: AppTheme.lowPressure)
                             if let q0KW {
-                                pipelineMetric(isRU ? "Q₀" : "Q₀", value: String(format: "%.2f %@", q0KW, isRU ? "кВт" : "kW"))
+                                let q0Str = EngineeringFormatting.formatNumber(q0KW, decimals: 2, language: lang)
+                                pipelineMetric("Q₀", value: isRU ? "\(q0Str) кВт" : "\(q0Str) kW")
                             }
-                            pipelineMetric(copLabel, value: String(format: "%.2f", copValue))
+                            pipelineMetric(copLabel, value: EngineeringFormatting.formatNumber(copValue, decimals: 2, language: lang))
                             if let pElKW {
-                                pipelineMetric(isRU ? "P_эл" : "Pₑₗ", value: String(format: "%.2f %@", pElKW, isRU ? "кВт" : "kW"))
+                                let pElStr = EngineeringFormatting.formatNumber(pElKW, decimals: 2, language: lang)
+                                pipelineMetric(isRU ? "P_эл" : "Pₑₗ", value: isRU ? "\(pElStr) кВт" : "\(pElStr) kW")
                             }
                             Spacer(minLength: 0)
                         }
@@ -719,13 +724,16 @@ public struct ProjectWorkspaceView: View {
                         HStack(spacing: 8) {
                             pipelineStageBadge("M04", color: AppTheme.highPressure)
                             if let area = m04.requiredArea {
-                                pipelineMetric(isRU ? "F конд." : "Area", value: String(format: "%.2f m²", area.value(in: .squareMeter)))
+                                let areaStr = EngineeringFormatting.formatNumber(area.value(in: .squareMeter), decimals: 2, language: lang)
+                                pipelineMetric(isRU ? "F конд." : "Area", value: isRU ? "\(areaStr) м²" : "\(areaStr) m²")
                             }
-                            pipelineMetric("LMTD", value: String(format: "%.1f K", m04.lmtd.value(in: .kelvinDelta)))
+                            let lmtdStr = EngineeringFormatting.formatNumber(m04.lmtd.value(in: .kelvinDelta), decimals: 1, language: lang)
+                            pipelineMetric("LMTD", value: isRU ? "\(lmtdStr) К" : "\(lmtdStr) K")
                             if let rating = m04.standardRatingAssessment {
+                                let capStr = EngineeringFormatting.formatNumber(rating.equivalentNominalCapacity.value(in: .kilowatt), decimals: 1, language: lang)
                                 pipelineMetric(
                                     rating.condition.rawValue,
-                                    value: String(format: "%.1f %@", rating.equivalentNominalCapacity.value(in: .kilowatt), isRU ? "кВт" : "kW")
+                                    value: isRU ? "\(capStr) кВт" : "\(capStr) kW"
                                 )
                             }
                             Spacer(minLength: 0)
@@ -750,9 +758,10 @@ public struct ProjectWorkspaceView: View {
                     if let m06 = plant.m06Vessels?.output {
                         HStack(spacing: 8) {
                             pipelineStageBadge("M06", color: AppTheme.highPressure)
+                            let recStr = EngineeringFormatting.formatNumber(m06.requiredReceiverVolume.value(in: .liter), decimals: 1, language: lang)
                             pipelineMetric(
                                 isRU ? "Ресивер" : "Receiver",
-                                value: String(format: "%.1f %@", m06.requiredReceiverVolume.value(in: .liter), isRU ? "л" : "L")
+                                value: isRU ? "\(recStr) л" : "\(recStr) L"
                             )
                             Spacer(minLength: 0)
                         }
@@ -761,9 +770,10 @@ public struct ProjectWorkspaceView: View {
                     if let m08 = plant.m08Charge?.output?.charge {
                         HStack(spacing: 8) {
                             pipelineStageBadge("M08", color: AppTheme.accentTeal)
+                            let chStr = EngineeringFormatting.formatNumber(m08.totalCharge.value(in: .kilogram), decimals: 2, language: lang)
                             pipelineMetric(
                                 isRU ? "Заправка" : "Charge",
-                                value: String(format: "%.2f %@", m08.totalCharge.value(in: .kilogram), isRU ? "кг" : "kg")
+                                value: isRU ? "\(chStr) кг" : "\(chStr) kg"
                             )
                             Spacer(minLength: 0)
                         }
@@ -772,14 +782,16 @@ public struct ProjectWorkspaceView: View {
                     if let m13 = plant.m13Electrical?.output {
                         HStack(spacing: 8) {
                             pipelineStageBadge("M13", color: AppTheme.accent)
+                            let iStr = EngineeringFormatting.formatNumber(m13.totalRunningCurrent.value(in: .ampere), decimals: 1, language: lang)
                             pipelineMetric(
                                 "I",
-                                value: String(format: "%.1f A", m13.totalRunningCurrent.value(in: .ampere))
+                                value: isRU ? "\(iStr) А" : "\(iStr) A"
                             )
                             if let cable = m13.cableResult {
+                                let cStr = EngineeringFormatting.formatNumber(cable.selectedCrossSection.value(in: .squareMillimeter), decimals: 1, language: lang)
                                 pipelineMetric(
                                     isRU ? "Кабель" : "Cable",
-                                    value: String(format: "%.1f %@", cable.selectedCrossSection.value(in: .squareMillimeter), isRU ? "мм²" : "mm²")
+                                    value: isRU ? "\(cStr) мм²" : "\(cStr) mm²"
                                 )
                             }
                             Spacer(minLength: 0)
@@ -834,6 +846,7 @@ public struct ProjectWorkspaceView: View {
                 .font(.caption2.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.primary)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -107,10 +107,10 @@ public final class PTTableViewModel {
         let q = filterText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
         guard !q.isEmpty else { return rows }
         return rows.filter { row in
-            let tB = String(format: "%.1f", row.bubbleTemp.value(in: .celsius))
-            let tD = String(format: "%.1f", row.dewTemp.value(in: .celsius))
-            let pA = String(format: "%.2f", row.pressureAbs.value(in: .bar))
-            let pG = String(format: "%.2f", row.pressureGauge.value(in: .bar))
+            let tB = EngineeringFormatting.formatNumber(row.bubbleTemp.value(in: .celsius), decimals: 1, language: .en)
+            let tD = EngineeringFormatting.formatNumber(row.dewTemp.value(in: .celsius), decimals: 1, language: .en)
+            let pA = EngineeringFormatting.formatNumber(row.pressureAbs.value(in: .bar), decimals: 2, language: .en)
+            let pG = EngineeringFormatting.formatNumber(row.pressureGauge.value(in: .bar), decimals: 2, language: .en)
             return tB.contains(q) || tD.contains(q) || pA.contains(q) || pG.contains(q)
         }
     }
@@ -209,10 +209,11 @@ public struct PTTableView: View {
                             .foregroundStyle(.secondary)
                         }
                     } else {
+                        let sliderStr = EngineeringFormatting.formatNumber(vm.sliderTempC, decimals: 1, language: lang)
                         Text(
                             isRU
-                                ? "Температура \(String(format: "%.1f", vm.sliderTempC)) °C вне диапазона таблиц \(vm.refrigerant.rawValue)."
-                                : "Temperature \(String(format: "%.1f", vm.sliderTempC)) °C is outside \(vm.refrigerant.rawValue) table bounds."
+                                ? "Температура \(sliderStr) °C вне диапазона таблиц \(vm.refrigerant.rawValue)."
+                                : "Temperature \(sliderStr) °C is outside \(vm.refrigerant.rawValue) table bounds."
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)

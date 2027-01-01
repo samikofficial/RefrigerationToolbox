@@ -917,5 +917,29 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         XCTAssertTrue(freezeEN.contains("ΔT₁ ≈ 8 K"))
         XCTAssertTrue(freezeEN.contains("7–10 mm"))
     }
+
+    func testPTTableViewModelFilteredRowsMatchesCommaAndDotDecimalQueries() throws {
+        let pAbs = try AbsolutePressure.bar(3.45)
+        let row = M11SaturationPoint(
+            pressureAbs: pAbs,
+            pressureGauge: pAbs.gauge(relativeTo: .standardSeaLevel),
+            bubbleTemp: try Temperature.celsius(-10.2),
+            dewTemp: try Temperature.celsius(-5.4),
+            midpointTemp: try Temperature.celsius(-7.8),
+            glide: try TemperatureDelta.kelvinDelta(4.8)
+        )
+        let vm = PTTableViewModel()
+        vm.filterText = "3,45"
+        XCTAssertEqual(vm.filteredRows(from: [row]).count, 1)
+
+        vm.filterText = "3.45"
+        XCTAssertEqual(vm.filteredRows(from: [row]).count, 1)
+
+        vm.filterText = "-10,2"
+        XCTAssertEqual(vm.filteredRows(from: [row]).count, 1)
+
+        vm.filterText = "9.99"
+        XCTAssertEqual(vm.filteredRows(from: [row]).count, 0)
+    }
 }
 #endif

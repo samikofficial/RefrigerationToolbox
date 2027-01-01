@@ -435,14 +435,18 @@ public struct RetrofitComparisonView: View {
                     }
 
                     Section(isRU ? "Относительные изменения и совместимость" : "Deltas & Compatibility") {
+                        let volPct = retro.volumetricCapacityChangeFraction.rawRatio * 100.0
+                        let volStr = (volPct >= 0 ? "+" : "") + EngineeringFormatting.formatNumber(volPct, decimals: 1, language: lang) + " %"
+                        let copPct = retro.copChangeFraction.rawRatio * 100.0
+                        let copStr = (copPct >= 0 ? "+" : "") + EngineeringFormatting.formatNumber(copPct, decimals: 1, language: lang) + " %"
                         LabeledContent(
                             isRU ? "Δ Объемн. Q₀" : "Δ Volumetric Q₀",
-                            value: String(format: "%+.1f %%", retro.volumetricCapacityChangeFraction.rawRatio * 100.0)
+                            value: volStr
                         )
                         .monospacedDigit()
                         LabeledContent(
                             "Δ COP_theo",
-                            value: String(format: "%+.1f %%", retro.copChangeFraction.rawRatio * 100.0)
+                            value: copStr
                         )
                         .monospacedDigit()
                         LabeledContent(

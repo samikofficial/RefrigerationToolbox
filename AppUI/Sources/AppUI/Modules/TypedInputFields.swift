@@ -1,5 +1,6 @@
 import CalculationCore
 import CoreUnits
+import ReportEngine
 import SwiftUI
 import ThermoEngine
 
@@ -69,16 +70,12 @@ public struct PressureInputField: View {
                     .clipShape(Capsule())
             }
 
+            let atmRU = EngineeringFormatting.formatNumber(atmosphericReference.pressure.value(in: .bar), decimals: 3, language: .ru)
+            let atmEN = EngineeringFormatting.formatNumber(atmosphericReference.pressure.value(in: .bar), decimals: 5, language: .en)
             Text(
                 isRU
-                    ? String(
-                        format: "Атмосфера: %.3f бар • Манометр показывает изб. (0 на воздухе)",
-                        atmosphericReference.pressure.value(in: .bar)
-                    )
-                    : String(
-                        format: "P_atm = %.5f bar(a) • Gauge reads 0 in open air",
-                        atmosphericReference.pressure.value(in: .bar)
-                    )
+                    ? "Атмосфера: \(atmRU) бар (абс.) • Манометр показывает изб. (0 на воздухе)"
+                    : "P_atm = \(atmEN) bar(a) • Gauge reads 0 in open air"
             )
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.secondary)
@@ -103,10 +100,10 @@ public struct PressureInputField: View {
             case (.absoluteBar, .gaugeBar):
                 let absP = try AbsolutePressure.bar(raw)
                 let gaugeP = absP.gauge(relativeTo: atmosphericReference)
-                valueText = String(format: "%.3f", gaugeP.value(in: .bar))
+                valueText = EngineeringFormatting.formatNumber(gaugeP.value(in: .bar), decimals: 3, language: .en)
             case (.gaugeBar, .absoluteBar):
                 let gaugeP = try GaugePressure(value: raw, unit: .bar, reference: atmosphericReference)
-                valueText = String(format: "%.3f", gaugeP.absolute.value(in: .bar))
+                valueText = EngineeringFormatting.formatNumber(gaugeP.absolute.value(in: .bar), decimals: 3, language: .en)
             default:
                 break
             }
