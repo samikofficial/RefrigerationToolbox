@@ -1,0 +1,27 @@
+name: Feature Request
+description: Propose a new engineering capability, equipment catalog series, or UX improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: Describe the real-world refrigeration engineering or field-service problem this solves.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Outline the expected inputs, outputs, UI flow, or module boundary.
+    validations:
+      required: true
+  - type: textarea
+    id: normative_ref
+    attributes:
+      label: Normative / Manufacturer Reference (optional)
+      description: Cite any applicable GOST, SP, EN, AHRI, ASHRAE, or official manufacturer catalog/documentation.
+      placeholder: "e.g., EN 12900, SP 109.13330, official datasheet version & URL"
+    validations:
+      required: false

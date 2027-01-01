@@ -26,6 +26,9 @@ research/rea/raw/
 *.p8
 *.p12
 
+# Local scratch artifacts (never commit)
+scratch/
+
 # Graphify local knowledge graph artifacts
 graphify-out/
 sources/graphify-out/

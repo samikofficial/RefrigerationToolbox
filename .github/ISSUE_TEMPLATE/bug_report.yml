@@ -1,0 +1,90 @@
+name: Bug Report
+description: Report a calculation defect, UI issue, or crash in Refrigeration Toolbox
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! For security vulnerabilities, please use [GitHub Security Advisories](https://github.com/samikofficial/RefrigerationToolbox/security/advisories/new) instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Module
+      options:
+        - M01 Single-Stage Cycle
+        - M02 Cold Room Load
+        - M03 Compressor Selection & Envelope
+        - M04 Heat Exchangers
+        - M05 Expansion Valve & Piping
+        - M06 Receiver & Vessels
+        - M07 Two-Stage & Economizer
+        - M08 Charge & EN 378-1 Safety
+        - M09 Annual Energy & COP
+        - M10 Project Composer & BOM
+        - M11 P/T & SH/SC Diagnostics
+        - M12 Product Cooling / Freezing
+        - M13 Electrical & Switchgear
+        - M14 Marine (RMRS)
+        - M15 Chillers & Secondary Fluids
+        - AppUI (iOS SwiftUI)
+        - CoreUnits / ThermoEngine / EquipmentDatabase
+        - ReportEngine / ProjectStore / CatalogUpdate
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: refrigerant
+    attributes:
+      label: Refrigerant (if applicable)
+      options:
+        - N/A
+        - R404A
+        - R134a
+        - R507
+        - R448A
+        - R449A
+        - R32
+        - R410A
+        - R290
+        - R717
+    validations:
+      required: false
+  - type: dropdown
+    id: pressure_scale
+    attributes:
+      label: Pressure Scale (if applicable)
+      options:
+        - N/A
+        - Gauge — bar(g)
+        - Absolute — bar(a)
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: Steps to Reproduce
+      description: Provide minimal inputs, mode (Fast / Detailed), and saturation basis (dew / bubble / midpoint) if relevant.
+      placeholder: |
+        1. Select module / screen...
+        2. Enter inputs...
+        3. Observe result...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs Actual Behavior
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Commit/tag, platform (e.g., iOS 18 / Xcode 16, Docker Linux swift:6.0), and language (RU / EN).
+      placeholder: "v0.1.0-alpha, Docker swift:6.0 (Linux), EN"
+    validations:
+      required: false

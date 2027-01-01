@@ -1,0 +1,35 @@
+name: Engineering Verification / Golden Test
+description: Submit an official manufacturer Golden Test case or verified normative reference
+title: "[Verification]: "
+labels: ["verification", "golden-test"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do **not** attach copyrighted proprietary PDFs directly to issues. Reference official public documentation, version, and SHA-256 checksum instead.
+  - type: dropdown
+    id: target_module
+    attributes:
+      label: Module / Refrigerant / Equipment Target
+      options:
+        - ThermoEngine (CoolProp / saturation tables)
+        - M01–M07 Cycle / Load / Compressor / HX / Piping
+        - M08–M15 Charge / Energy / Freezing / Electrical / Marine / Chillers
+        - Equipment Catalog (BITZER / Dorin / Copeland / Frascold / Siemens / ABB)
+        - Normative Reference (GOST / SP / PUE-7 / RMRS / ASHRAE)
+    validations:
+      required: true
+  - type: textarea
+    id: source_provenance
+    attributes:
+      label: Official Source & Provenance
+      description: Document title, edition/date, publisher, official URL, and SHA-256 (if applicable).
+    validations:
+      required: true
+  - type: textarea
+    id: reference_values
+    attributes:
+      label: Inputs & Expected Reference Values
+      description: Include explicit units, bar(a) vs bar(g), dew/bubble/midpoint basis, frequency (50/60 Hz), and SH/SC conditions.
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report (Private)
+    url: https://github.com/samikofficial/RefrigerationToolbox/security/advisories/new
+    about: Please report security vulnerabilities privately via GitHub Security Advisories (see SECURITY.md).
+  - name: Engineering Rules & Verification Status
+    url: https://github.com/samikofficial/RefrigerationToolbox/blob/master/AGENTS.md
+    about: Review mandatory engineering invariants (CoreUnits, bubble/dew, envelopes, provenance) before filing issues.

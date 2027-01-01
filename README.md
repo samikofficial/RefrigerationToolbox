@@ -1,6 +1,11 @@
 # Refrigeration Toolbox
 
-Professional native iOS (iPhone, Swift / SwiftUI) engineering application for refrigeration engineers, designers, and HVAC-R specialists (RF normative profile: ГОСТ / СП / ПУЭ-7 / РМРС + EN 12900 / AHRI 540).
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Swift 6.0](https://img.shields.io/badge/Swift-6.0-F05138.svg?logo=swift&logoColor=white)](Package.swift)
+[![Platform: iOS 17+](https://img.shields.io/badge/Platform-iOS%2017%2B-000000.svg?logo=apple&logoColor=white)](AppUI/)
+[![Core Tests: 227 passing](https://img.shields.io/badge/Core%20Tests-227%20passing-brightgreen.svg)](#build-test--ci)
+
+Professional native iOS (iPhone, Swift 6 / SwiftUI) engineering application for refrigeration engineers, designers, and HVAC-R specialists (RF normative profile: ГОСТ / СП / ПУЭ-7 / РМРС + EN 12900 / AHRI 540).
 
 **Primary invariant (`AGENTS.md`):** Engineering accuracy, traceability, and reproducibility always outweigh development speed and visual polish. No invented constants, no hidden refrigerant substitution, no extrapolation outside verified operating envelopes, and strict typed physical quantities (`CoreUnits`) across all module boundaries.
 
@@ -29,9 +34,16 @@ Professional native iOS (iPhone, Swift / SwiftUI) engineering application for re
 
 ## Verified Data & SQLite Catalog
 
-- `data/verified/equipment_catalog_v1.sqlite` (reproducible via `tools/catalog-etl/build_catalog.py`): 224 unique v1 BITZER compressors (`136` ECOLINE + `90` Screw), `243` electrical rows, `256` `R410A` rating-grid points, `105` CoolProp 8.1.0 `INCOMP` secondary-fluid rows (`Water`, `MEG 20–50%`, `MPG 20–50%`), plus 4 RF/ASHRAE normative reference tables (`ПУЭ-7`, `СП 131.13330.2020`, `ASHRAE Table 3`, `РМРС` tagged `pending_pdf_verification` until official PDFs are archived in `sources/originals/`).
+- `data/verified/equipment_catalog_v1.sqlite` (reproducible via `tools/catalog-etl/build_catalog.py`): **259 unique verified compressor models** across 4 brands (`BITZER: 224` [`136` ECOLINE + `90` Screw with 2 overlapping models], `Dorin: 32`, `Copeland: 1`, `Frascold: 2`), `105` CoolProp 8.1.0 `INCOMP` secondary-fluid rows (`Water`, `MEG 20–50%`, `MPG 20–50%`), plus 4 RF/ASHRAE normative reference tables (`ПУЭ-7`, `СП 131.13330.2020`, `ASHRAE Table 3`, `РМРС` tagged `pending_pdf_verification` until official PDFs are archived in `sources/originals/`).
+- Swift module catalogs (`CalculationCore`): verified Siemens & ABB switchgear series (`M13`) and EN 328 / EN 327 & Güntner / thermofin® heat exchanger series (`M04`).
 - `data/verified/thermo_saturation_tables_v1.json` (CoolProp `8.1.0` HEOS, `645` saturation points) & `thermo_cycle_reference_cases.json` (`21` HEOS reference cycle cases).
 - Contract schemas in `schemas/` (`catalog_manifest.schema.json`, `rtproj_archive.schema.json`), validated by `tools/catalog-etl/validate_schemas.py`.
+
+## Native iOS `AppUI` Highlights
+
+- **RU/EN localization** with plain-language labels, 17 inline `(?)` parameter help cards, 11 offline handbook articles, 12-symptom troubleshooter, and 4 persistent field checklists.
+- **Interactive field workflows:** Cold-room-to-compressor wizard, quick compressor selector, **22 offline diagnostic tools** (with persistent pinning), iPhone barometer (`CMAltimeter`) integration, and one-tap clipboard copy/sharing.
+- **Interactive charts & accessibility:** Swift Charts (`p-h` diagram, operating envelope, seasonal energy), VoiceOver summaries, haptics, Light/Dark adaptive surfaces, and interactive keyboard dismissal.
 
 ## Build, Test & CI
 
@@ -53,7 +65,15 @@ xcodebuild test -project RefrigerationToolbox.xcodeproj -scheme RefrigerationToo
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
 ```
 
-GitHub Actions workflows: `.github/workflows/swift-core-ci.yml` (`swift:6.0` + SQLite + schema checks) and `.github/workflows/ios-appui-macos-ci.yml` (`macos-15` Xcode 16 build & test).
+CI & build automation: GitHub Actions workflows (`.github/workflows/swift-core-ci.yml`, `.github/workflows/ios-appui-macos-ci.yml`, `.github/workflows/ios-unsigned-ipa.yml`, currently `workflow_dispatch:`) and [`codemagic.yaml`](codemagic.yaml) (`ios-unsigned-ipa` for free-tier Mac M2 builds).
+
+## Open Source & Governance
+
+- **License:** [Apache License 2.0](LICENSE)
+- **Contributing & Engineering Rules:** [CONTRIBUTING.md](CONTRIBUTING.md) · [AGENTS.md](AGENTS.md)
+- **Security Policy:** [SECURITY.md](SECURITY.md)
+- **Code of Conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 
 ## Engineering Verification Status (`AGENTS.md` §2.9)
 
