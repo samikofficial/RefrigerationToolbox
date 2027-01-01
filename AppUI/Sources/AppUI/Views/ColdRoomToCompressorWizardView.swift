@@ -60,21 +60,6 @@ public struct ColdRoomToCompressorWizardView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
-                QuickGuideBanner(
-                    title: isRU ? "Как рассчитать камеру" : "How to size a cold room",
-                    steps: isRU
-                        ? [
-                            "Выберите тип камеры (охлаждение, морозильная, шоковая или овощи).",
-                            "Укажите внутренние габариты и хладагент; загрузку продукта можно отключить.",
-                            "Нажмите «Рассчитать и подобрать» — получите теплопритоки и список подходящих компрессоров."
-                        ]
-                        : [
-                            "Select a chamber preset (chilled, freezer, blast, or produce).",
-                            "Enter internal dimensions and refrigerant; product load is optional.",
-                            "Tap Calculate & Screen to get the heat load breakdown and matching compressors."
-                        ]
-                )
-
                 // Danfoss Coolselector-style chamber presets (8 practical regimes)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -295,7 +280,7 @@ public struct ColdRoomToCompressorWizardView: View {
         .background(AppTheme.pageBackground)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Подбор камеры" : "Cold Room Wizard")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

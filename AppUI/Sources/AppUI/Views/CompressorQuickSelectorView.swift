@@ -98,21 +98,6 @@ public struct CompressorQuickSelectorView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
-                QuickGuideBanner(
-                    title: isRU ? "Как подобрать компрессор" : "How to select a compressor",
-                    steps: isRU
-                        ? [
-                            "Выберите готовый режим или введите нужную холодопроизводительность (кВт).",
-                            "Проверьте температуры кипения и конденсации (для смесей — по точке росы).",
-                            "Нажмите «Подобрать варианты» — приложение проверит совместимость серии и запас подачи компрессора."
-                        ]
-                        : [
-                            "Pick a regime preset or enter your target cooling capacity Q₀.",
-                            "Verify evaporating t₀ and condensing tc (dew point).",
-                            "Tap Screen Compressors — only approved series with Vₕ ≥ V_suc are shown."
-                        ]
-                )
-
                 // BITZER-style one-tap regime presets
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -310,7 +295,7 @@ public struct CompressorQuickSelectorView: View {
         .background(AppTheme.pageBackground)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Подбор компрессора" : "Compressor Selector")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

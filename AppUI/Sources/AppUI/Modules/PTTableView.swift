@@ -224,12 +224,12 @@ public struct PTTableView: View {
                     if let live = vm.livePoint(env: env) {
                         HStack(spacing: 8) {
                             liveMetricBox(
-                                title: isRU ? "Манометр (изб.)" : "Gauge bar(g)",
+                                title: isRU ? "Изб. bar(g)" : "Gauge bar(g)",
                                 value: "\(EngineeringFormatting.formatNumber(live.pGaugeBar, decimals: 2, language: lang)) \(isRU ? "бар" : "bar")",
                                 color: AppTheme.accentTeal
                             )
                             liveMetricBox(
-                                title: isRU ? "Абсолютное" : "Absolute bar(a)",
+                                title: isRU ? "Абс. bar(a)" : "Abs. bar(a)",
                                 value: "\(EngineeringFormatting.formatNumber(live.pAbsBar, decimals: 2, language: lang)) \(isRU ? "бар" : "bar")",
                                 color: AppTheme.accent
                             )

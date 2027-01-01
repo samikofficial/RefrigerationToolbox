@@ -144,46 +144,71 @@ public struct TenModulesDashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
-                    // Calm status line
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(AppTheme.statusValid)
-                            .frame(width: 7, height: 7)
-                        Text(
-                            isRU
-                                ? "Офлайн • \(env.unitPreferences.pressureScale == .gaugeBar ? "Манометр: бар (изб.)" : "Абсолютное: бар (абс.)")"
-                                : "Offline • Pressure: \(env.unitPreferences.pressureScale.rawValue)"
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
+                    // 2027 Compact Instrument Header Bar
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 7) {
+                                Circle()
+                                    .fill(AppTheme.statusValid)
+                                    .frame(width: 7, height: 7)
+                                Text("RefToolbox")
+                                    .font(.title3.weight(.bold))
+                                    .tracking(-0.3)
+                                    .foregroundStyle(.primary)
+                            }
+                            Text(
+                                isRU
+                                    ? "ОФЛАЙН • 259 МОДЕЛЕЙ"
+                                    : "OFFLINE • 259 MODELS"
+                            )
+                            .font(.caption2.monospacedDigit().weight(.medium))
+                            .tracking(0.6)
+                            .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        HStack(spacing: 6) {
+                            Button {
+                                AppHaptics.selection()
+                                env.unitPreferences.pressureScale =
+                                    env.unitPreferences.pressureScale == .gaugeBar ? .absoluteBar : .gaugeBar
+                            } label: {
+                                Text(env.unitPreferences.pressureScale == .gaugeBar ? "bar(g)" : "bar(a)")
+                                    .font(.caption.monospacedDigit().weight(.semibold))
+                                    .foregroundStyle(AppTheme.accent)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 6)
+                                    .background(AppTheme.cardBackground)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(AppTheme.subtleBorder, lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(
+                                isRU
+                                    ? "Шкала давления: \(env.unitPreferences.pressureScale == .gaugeBar ? "манометрическое бар изб." : "абсолютное бар абс.")"
+                                    : "Pressure scale: \(env.unitPreferences.pressureScale.rawValue)"
+                            )
+                            .accessibilityHint(isRU ? "Нажмите, чтобы переключить шкалу" : "Tap to toggle pressure scale")
+
+                            HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
+                        }
                     }
-                    .padding(.horizontal, 2)
+                    .padding(.top, 4)
 
-                    QuickGuideBanner(
-                        title: isRU ? "Как начать работу" : "Quick start guide",
-                        steps: isRU
-                            ? [
-                                "Выберите «Камера → Компрессор», чтобы посчитать холод для камеры и сразу увидеть подходящие компрессоры.",
-                                "Или откройте «Подбор компрессора», если уже знаете мощность Q₀, кипение t₀ и конденсацию tc.",
-                                "Нажимайте значок «?» рядом с любым параметром — там простое объяснение и типичные значения."
-                            ]
-                            : [
-                                "Open Room → Compressor to estimate room cooling load and screen matching compressors.",
-                                "Or use Compressor Selector if you already know Q₀, t₀, and tc.",
-                                "Tap the '?' icon next to any parameter for plain-language guidance and typical ranges."
-                            ]
-                    )
-
-                    // 2 Prominent Hero Workflow Cards
+                    // 2 Precision Instrument Hero Cards
                     VStack(spacing: 12) {
                         NavigationLink {
                             ColdRoomToCompressorWizardView()
                         } label: {
                             heroCard(
+                                tag: isRU ? "МАСТЕР" : "WIZARD",
                                 title: isRU ? "Камера → Компрессор" : "Room → Compressor",
-                                subtitle: isRU ? "Параметры камеры → нагрузка и подбор компрессора" : "Room duty → heat load & compressor selection",
-                                systemImage: "snowflake.circle.fill",
+                                subtitle: isRU ? "Нагрузка камеры и подбор агрегата" : "Heat load & compressor match",
+                                systemImage: "snowflake",
                                 gradient: AppTheme.heroGradient
                             )
                         }
@@ -193,8 +218,9 @@ public struct TenModulesDashboardView: View {
                             CompressorQuickSelectorView()
                         } label: {
                             heroCard(
+                                tag: isRU ? "ПОДБОР" : "SELECTOR",
                                 title: isRU ? "Подбор компрессора" : "Compressor Selector",
-                                subtitle: isRU ? "Введите нужную мощность и режим → подбор" : "Enter capacity & regime → ranked options",
+                                subtitle: isRU ? "Мощность Q₀ и режим → варианты" : "Duty Q₀ & regime → ranked list",
                                 systemImage: "gearshape.2.fill",
                                 gradient: AppTheme.heroSecondaryGradient
                             )
@@ -204,14 +230,15 @@ public struct TenModulesDashboardView: View {
 
                     // Quick Tools Horizontal Strip
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(isRU ? "Быстрые инструменты" : "Quick Tools")
-                            .font(.subheadline.weight(.semibold))
+                        Text(isRU ? "ИНСТРУМЕНТЫ" : "QUICK TOOLS")
+                            .font(.caption.weight(.semibold))
+                            .tracking(0.8)
                             .foregroundStyle(.secondary)
 
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
+                            HStack(spacing: 8) {
                                 NavigationLink { PTTableView() } label: {
-                                    quickToolPill(title: isRU ? "Линейка P/T" : "P/T Ruler", icon: "ruler.fill")
+                                    quickToolPill(title: "P/T", icon: "ruler.fill")
                                 }
                                 .buttonStyle(.plain)
 
@@ -240,8 +267,9 @@ public struct TenModulesDashboardView: View {
 
                     // 2-Column Module Grid
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(isRU ? "Инженерные модули" : "Engineering Modules")
-                            .font(.subheadline.weight(.semibold))
+                        Text(isRU ? "МОДУЛИ" : "MODULES")
+                            .font(.caption.weight(.semibold))
+                            .tracking(0.8)
                             .foregroundStyle(.secondary)
 
                         LazyVGrid(columns: gridColumns, spacing: 12) {
@@ -254,10 +282,11 @@ public struct TenModulesDashboardView: View {
                         }
                     }
                 }
-                .padding(AppTheme.cardPadding)
+                .padding(.horizontal, AppTheme.cardPadding)
+                .padding(.vertical, 12)
             }
             .background(AppTheme.pageBackground)
-            .navigationTitle(isRU ? "Холод" : "RefToolbox")
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: EngineeringSection.self) { section in
                 ModuleWorkspaceView(section: section)
             }
@@ -266,6 +295,7 @@ public struct TenModulesDashboardView: View {
 
     @ViewBuilder
     private func heroCard(
+        tag: String,
         title: String,
         subtitle: String,
         systemImage: String,
@@ -274,29 +304,47 @@ public struct TenModulesDashboardView: View {
         HStack(spacing: 14) {
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(.white.opacity(0.18))
-                    .frame(width: 48, height: 48)
+                    .fill(.white.opacity(0.11))
+                    .frame(width: 44, height: 44)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+                    )
                 Image(systemName: systemImage)
-                    .font(.title2)
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
             }
             VStack(alignment: .leading, spacing: 3) {
+                Text(tag)
+                    .font(.caption2.monospacedDigit().weight(.semibold))
+                    .tracking(1.0)
+                    .foregroundStyle(.white.opacity(0.68))
                 Text(title)
-                    .font(.headline)
+                    .font(.headline.weight(.semibold))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
                 Text(subtitle)
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(2)
+                    .foregroundStyle(.white.opacity(0.80))
+                    .lineLimit(1)
             }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.75))
+            Spacer(minLength: 4)
+            ZStack {
+                Circle()
+                    .fill(.white.opacity(0.12))
+                    .frame(width: 28, height: 28)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.90))
+            }
         }
         .padding(AppTheme.cardPadding)
         .background(gradient)
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
+                .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+        )
         .accessibilityElement(children: .combine)
     }
 
@@ -309,9 +357,10 @@ public struct TenModulesDashboardView: View {
             Text(title)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)
+                .lineLimit(1)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 9)
         .background(AppTheme.cardBackground)
         .clipShape(Capsule())
         .overlay(
@@ -324,13 +373,19 @@ public struct TenModulesDashboardView: View {
     @ViewBuilder
     private func moduleTile(section: EngineeringSection, isRU: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(section.badgeColor.opacity(0.14))
-                    .frame(width: 38, height: 38)
-                Image(systemName: section.iconName)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(section.badgeColor)
+            HStack(alignment: .top) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(section.badgeColor.opacity(0.14))
+                        .frame(width: 36, height: 36)
+                    Image(systemName: section.iconName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(section.badgeColor)
+                }
+                Spacer()
+                Text(String(format: "%02d", section.indexNumber))
+                    .font(.caption2.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(section.title(isRU: isRU))
@@ -345,7 +400,7 @@ public struct TenModulesDashboardView: View {
             }
             Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
         .engineeringCard()
         .accessibilityElement(children: .combine)
     }
