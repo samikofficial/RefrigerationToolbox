@@ -254,10 +254,10 @@ final class AppUIViewModelTests: XCTestCase {
         let env = AppEnvironment()
         XCTAssertEqual(env.dataLoadErrors, [])
 
-        // 1. Diagnostics Hub coverage (10 unique tools)
+        // 1. Diagnostics Hub coverage (22 unique tools)
         let toolIds = EngineeringDiagnosticsHubView.tools.map(\.id)
-        XCTAssertEqual(toolIds.count, 10)
-        XCTAssertEqual(Set(toolIds).count, 10, "Diagnostic tool IDs must be unique")
+        XCTAssertEqual(toolIds.count, 22)
+        XCTAssertEqual(Set(toolIds).count, 22, "Diagnostic tool IDs must be unique")
 
         // 2. BITZER R410A exact rating grid inline check
         let r410Matches = CompressorQuickSelectorView.matchCompressors(
