@@ -1,6 +1,7 @@
 import CalculationCore
 import CoreUnits
 import EquipmentDatabase
+import ReportEngine
 import SwiftUI
 import ThermoEngine
 
@@ -196,7 +197,7 @@ public struct ModuleInputViews: View {
                     set: { city in
                         vm.selectedRFCityRU = city
                         if let st = climate.stations.first(where: { $0.cityRU == city }) {
-                            vm.ambientTempText = String(format: "%.1f", st.tExt098.value(in: .celsius))
+                            vm.ambientTempText = EngineeringFormatting.formatNumber(st.tExt098.value(in: .celsius), decimals: 1, language: .en)
                         }
                     }
                 )) {
@@ -426,15 +427,16 @@ public struct ModuleInputViews: View {
                     }
                 }
                 if let selected = foods.products.first(where: { $0.productId == vm.selectedFoodProductId }) {
+                    let lang: ReportLanguage = isRU ? .ru : .en
+                    let tCrStr = EngineeringFormatting.formatNumber(selected.cryoscopicTemp.value(in: .celsius), decimals: 1, language: lang)
+                    let cpPlusStr = EngineeringFormatting.formatNumber(selected.cpAboveFreezing.value(in: .kilojoulePerKgK), decimals: 2, language: lang)
+                    let cpMinusStr = EngineeringFormatting.formatNumber(selected.cpBelowFreezing.value(in: .kilojoulePerKgK), decimals: 2, language: lang)
+                    let lStr = EngineeringFormatting.formatNumber(selected.latentHeat.value(in: .kilojoulePerKg), decimals: 1, language: lang)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(
-                            String(
-                                format: "T_cr=%.1f °C | Cp+=%.2f | Cp-=%.2f kJ/kg·K | L=%.1f kJ/kg",
-                                selected.cryoscopicTemp.value(in: .celsius),
-                                selected.cpAboveFreezing.value(in: .kilojoulePerKgK),
-                                selected.cpBelowFreezing.value(in: .kilojoulePerKgK),
-                                selected.latentHeat.value(in: .kilojoulePerKg)
-                            )
+                            isRU
+                                ? "T_кр=\(tCrStr) °C | Cp+=\(cpPlusStr) | Cp-=\(cpMinusStr) кДж/(кг·К) | L=\(lStr) кДж/кг"
+                                : "T_cr=\(tCrStr) °C | Cp+=\(cpPlusStr) | Cp-=\(cpMinusStr) kJ/(kg·K) | L=\(lStr) kJ/kg"
                         )
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.teal)
@@ -455,12 +457,14 @@ public struct ModuleInputViews: View {
     // MARK: - M13 Electrical
     @ViewBuilder
     private func m13Inputs(isRU: Bool) -> some View {
+        let lang: ReportLanguage = isRU ? .ru : .en
         Section {
             if let pue7 = env.pue7CablesDataset {
+                let rhoStr = EngineeringFormatting.formatNumber(pue7.copperResistivity20C.value(in: .ohmSquareMillimeterPerMeter), decimals: 6, language: lang)
                 Text(
                     isRU
-                        ? "Загружено \(pue7.cables.count) сечений ПУЭ-7 Табл. 1.3.6 (ρ=\(String(format: "%.6f", pue7.copperResistivity20C.value(in: .ohmSquareMillimeterPerMeter))) Ом·мм²/м)"
-                        : "Loaded \(pue7.cables.count) PUE-7 Table 1.3.6 sections (ρ=\(String(format: "%.6f", pue7.copperResistivity20C.value(in: .ohmSquareMillimeterPerMeter))) Ω·mm²/m)"
+                        ? "Загружено \(pue7.cables.count) сечений ПУЭ-7 Табл. 1.3.6 (ρ=\(rhoStr) Ом·мм²/м)"
+                        : "Loaded \(pue7.cables.count) PUE-7 Table 1.3.6 sections (ρ=\(rhoStr) Ω·mm²/m)"
                 )
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.teal)
@@ -479,13 +483,15 @@ public struct ModuleInputViews: View {
                         vm.selectedM13CompressorId = newId
                         if let comp = queryService.records.first(where: { $0.compressorId == newId }),
                            let mra = comp.maxOperatingCurrent {
-                            vm.m13MotorMRAText = String(format: "%.1f", mra.value(in: .ampere))
+                            vm.m13MotorMRAText = EngineeringFormatting.formatNumber(mra.value(in: .ampere), decimals: 1, language: .en)
                         }
                     }
                 )) {
                     Text(isRU ? "Ручной ввод токов" : "Manual current entry").tag("")
                     ForEach(queryService.query(.init(sortBy: .modelAscending)), id: \.compressorId) { comp in
-                        let mraTag = comp.maxOperatingCurrent.map { String(format: "%.1f A", $0.value(in: .ampere)) } ?? "MRA=n/a"
+                        let mraTag = comp.maxOperatingCurrent.map {
+                            "\(EngineeringFormatting.formatNumber($0.value(in: .ampere), decimals: 1, language: lang)) \(isRU ? "А" : "A")"
+                        } ?? (isRU ? "MRA=н/д" : "MRA=n/a")
                         Text("\(comp.model) (\(mraTag))").tag(comp.compressorId)
                     }
                 }
@@ -637,16 +643,17 @@ public struct ModuleInputViews: View {
     private func m14Inputs(isRU: Bool) -> some View {
         Section(isRU ? "Судовые условия РМРС" : "Marine Conditions RMRS") {
             if let rmrs = env.rmrsMarineLimitsDataset {
+                let lang: ReportLanguage = isRU ? .ru : .en
+                let rStat = EngineeringFormatting.formatNumber(rmrs.rollStatic.value(in: .degree), decimals: 1, language: lang)
+                let rDyn = EngineeringFormatting.formatNumber(rmrs.rollDynamic.value(in: .degree), decimals: 1, language: lang)
+                let tStat = EngineeringFormatting.formatNumber(rmrs.trimStatic.value(in: .degree), decimals: 1, language: lang)
+                let tDyn = EngineeringFormatting.formatNumber(rmrs.trimDynamic.value(in: .degree), decimals: 1, language: lang)
+                let swStd = EngineeringFormatting.formatNumber(rmrs.seawaterStandardTemp.value(in: .celsius), decimals: 0, language: lang)
+                let swTrop = EngineeringFormatting.formatNumber(rmrs.seawaterTropicalTemp.value(in: .celsius), decimals: 0, language: lang)
                 Text(
-                    String(
-                        format: "RMRS: roll %.1f°/%.1f° | trim %.1f°/%.1f° | SW %.0f/%.0f °C",
-                        rmrs.rollStatic.value(in: .degree),
-                        rmrs.rollDynamic.value(in: .degree),
-                        rmrs.trimStatic.value(in: .degree),
-                        rmrs.trimDynamic.value(in: .degree),
-                        rmrs.seawaterStandardTemp.value(in: .celsius),
-                        rmrs.seawaterTropicalTemp.value(in: .celsius)
-                    )
+                    isRU
+                        ? "РМРС: крен \(rStat)°/\(rDyn)° | дифф. \(tStat)°/\(tDyn)° | вода \(swStd)/\(swTrop) °C"
+                        : "RMRS: roll \(rStat)°/\(rDyn)° | trim \(tStat)°/\(tDyn)° | SW \(swStd)/\(swTrop) °C"
                 )
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.teal)
@@ -707,16 +714,15 @@ public struct ModuleInputViews: View {
                    $0.fluidKind == vm.m15SecondaryFluidKind &&
                    abs($0.concentration.percent - (vm.m15SecondaryFluidKind == .water ? 0.0 : vm.m15ConcentrationPercent)) <= 1e-4
                }) {
+                let lang: ReportLanguage = isRU ? .ru : .en
+                let frzStr = EngineeringFormatting.formatNumber(table.freezeTemp.value(in: .celsius), decimals: 2, language: lang)
+                let minStr = EngineeringFormatting.formatNumber(table.minValidTemp.value(in: .celsius), decimals: 1, language: lang)
+                let maxStr = EngineeringFormatting.formatNumber(table.maxValidTemp.value(in: .celsius), decimals: 1, language: lang)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(
-                        String(
-                            format: isRU
-                                ? "T замерз. = %.2f °C | диапазон [%.1f..%.1f] °C"
-                                : "T freeze = %.2f °C | range [%.1f..%.1f] °C",
-                            table.freezeTemp.value(in: .celsius),
-                            table.minValidTemp.value(in: .celsius),
-                            table.maxValidTemp.value(in: .celsius)
-                        )
+                        isRU
+                            ? "T замерз. = \(frzStr) °C | диапазон [\(minStr)..\(maxStr)] °C"
+                            : "T freeze = \(frzStr) °C | range [\(minStr)..\(maxStr)] °C"
                     )
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.teal)
@@ -884,22 +890,27 @@ public struct ModuleInputViews: View {
 
                 // ZERO-NUMBER GUARD: show size/velocity/ΔP only when not blocked
                 if res.status != .blocked, let rec = res.output {
+                    let lang: ReportLanguage = isRU ? .ru : .en
+                    let odStr = EngineeringFormatting.formatNumber(rec.recommendedSize.outerDiameter.value(in: .millimeter), decimals: 2, language: lang)
+                    let wtStr = EngineeringFormatting.formatNumber(rec.recommendedSize.wallThickness.value(in: .millimeter), decimals: 2, language: lang)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(
                             isRU
-                                ? "Рекомендуемый размер: \(rec.recommendedSize.nominalInch) (OD \(String(format: "%.2f", rec.recommendedSize.outerDiameter.value(in: .millimeter))) × \(String(format: "%.2f", rec.recommendedSize.wallThickness.value(in: .millimeter))) мм)"
-                                : "Recommended Size: \(rec.recommendedSize.nominalInch) (OD \(String(format: "%.2f", rec.recommendedSize.outerDiameter.value(in: .millimeter))) × \(String(format: "%.2f", rec.recommendedSize.wallThickness.value(in: .millimeter))) mm)"
+                                ? "Рекомендуемый размер: \(rec.recommendedSize.nominalInch) (OD \(odStr) × \(wtStr) мм)"
+                                : "Recommended Size: \(rec.recommendedSize.nominalInch) (OD \(odStr) × \(wtStr) mm)"
                         )
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AppTheme.statusValid)
 
                         if let v = rec.recommendedEvaluation.velocityFullLoad {
-                            Text(isRU ? "Скорость: \(String(format: "%.2f", v.value(in: .metersPerSecond))) м/с" : "Velocity: \(String(format: "%.2f", v.value(in: .metersPerSecond))) m/s")
+                            let vStr = EngineeringFormatting.formatNumber(v.value(in: .metersPerSecond), decimals: 2, language: lang)
+                            Text(isRU ? "Скорость: \(vStr) м/с" : "Velocity: \(vStr) m/s")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         if let dp = rec.recommendedEvaluation.pressureDrop {
-                            Text(isRU ? "Перепад давления ΔP: \(String(format: "%.3f", dp.value(in: .bar))) Δbar" : "Pressure Drop ΔP: \(String(format: "%.3f", dp.value(in: .bar))) Δbar")
+                            let dpStr = EngineeringFormatting.formatNumber(dp.value(in: .bar), decimals: 3, language: lang)
+                            Text(isRU ? "Перепад давления ΔP: \(dpStr) Δбар" : "Pressure Drop ΔP: \(dpStr) Δbar")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -973,7 +984,7 @@ public struct ModuleInputViews: View {
                     set: { city in
                         vm.selectedRFCityRU = city
                         if let st = climate.stations.first(where: { $0.cityRU == city }) {
-                            vm.m09SummerTempText = String(format: "%.1f", st.tHottestMonthMeanMax.value(in: .celsius))
+                            vm.m09SummerTempText = EngineeringFormatting.formatNumber(st.tHottestMonthMeanMax.value(in: .celsius), decimals: 1, language: .en)
                         }
                     }
                 )) {

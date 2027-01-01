@@ -3,6 +3,7 @@ import CoreUnits
 import EquipmentDatabase
 import Foundation
 import Observation
+import ReportEngine
 import ThermoEngine
 
 /// Unified result payload for `ModuleWorkspaceView` so the view stays 100% logic-free.
@@ -769,7 +770,7 @@ public final class ModuleWorkspaceViewModel {
                 let totalWallsM2 = 2.0 * (lM + wM) * hM
                 let rawSouthM2 = try requireDouble(snapshot.m02SouthWallAreaM2Text, name: "m02SouthWallAreaM2Text")
                 guard rawSouthM2.isFinite && rawSouthM2 >= 0.0 && rawSouthM2 <= totalWallsM2 else {
-                    throw UnitError.nonFiniteValue(quantity: "Площадь южной стены должна быть в диапазоне 0…\(String(format: "%.1f", totalWallsM2)) м².")
+                    throw UnitError.nonFiniteValue(quantity: "Площадь южной стены должна быть в диапазоне 0…\(EngineeringFormatting.formatNumber(totalWallsM2, decimals: 1, language: .ru)) м².")
                 }
                 let wallUVal = 1.0 / (insul.value(in: .meter) / lamVal + 1.0 / surfVal)
                 let wallU = try HeatTransferCoeff.wPerM2K(wallUVal)
@@ -1456,7 +1457,7 @@ public final class ModuleWorkspaceViewModel {
             case .success(let res):
                 self.m05PipeSizingResult = res
                 if res.status != .blocked, let rec = res.output {
-                    self.m05LineInnerDiaMMText = String(format: "%.2f", rec.recommendedSize.innerDiameter.value(in: .millimeter))
+                    self.m05LineInnerDiaMMText = EngineeringFormatting.formatNumber(rec.recommendedSize.innerDiameter.value(in: .millimeter), decimals: 2, language: .en)
                 }
             case .failure(let err):
                 self.m05PipeSizingError = EngineeringFormatting.localizedError(err, isRU: isRU)
