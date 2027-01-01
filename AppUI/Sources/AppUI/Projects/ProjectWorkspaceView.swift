@@ -2,6 +2,7 @@ import CalculationCore
 import CanonicalCoding
 import CoreUnits
 import Entitlements
+import EquipmentDatabase
 import Foundation
 import Observation
 import PDFKit
@@ -980,7 +981,7 @@ public struct ReportExportSheet: View {
         }
     }
 
-    private func buildReportResult(kind: ReportDocumentKind) -> Result<ReportDocument, Error> {
+    private func buildReportResult(kind: ReportDocumentKind) -> Result<EngineeringReportDocument, Error> {
         do {
             return .success(try vm.buildReportDocument(kind: kind, env: env))
         } catch {

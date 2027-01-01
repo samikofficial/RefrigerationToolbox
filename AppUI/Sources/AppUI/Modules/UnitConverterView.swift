@@ -368,7 +368,7 @@ public struct UnitConverterView: View {
                     .foregroundStyle(.primary)
                 Image(systemName: isCopied ? "checkmark.circle.fill" : "doc.on.doc")
                     .font(.caption)
-                    .foregroundStyle(isCopied ? AppTheme.statusValid : .tertiary)
+                    .foregroundStyle(isCopied ? AnyShapeStyle(AppTheme.statusValid) : AnyShapeStyle(.tertiary))
             }
             .contentShape(Rectangle())
         }

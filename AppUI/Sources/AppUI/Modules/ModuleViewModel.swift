@@ -995,9 +995,10 @@ public final class ModuleWorkspaceViewModel {
             let motorPF: PowerFactor? = (snapshot.m13LoadCategory != .defrostHeater || hasMotorAux)
                 ? try PowerFactor(rawValue: try requireDouble(snapshot.m13PowerFactorText, name: "m13PowerFactorText"))
                 : nil
+            let defaultMotorPF = try PowerFactor(rawValue: 0.85)
             let cosPhi: PowerFactor = snapshot.m13LoadCategory == .defrostHeater
                 ? try PowerFactor(rawValue: 1.0)
-                : (motorPF ?? (try PowerFactor(rawValue: 0.85)))
+                : (motorPF ?? defaultMotorPF)
             let supply = M13SupplySpec(
                 phaseCount: snapshot.m13IsSinglePhase ? .singlePhase : .threePhase,
                 motorNominalVoltage: try Voltage.volts(try requireDouble(snapshot.m13MotorNominalVoltageText, name: "m13MotorNominalVoltageText")),
@@ -1065,7 +1066,7 @@ public final class ModuleWorkspaceViewModel {
                         let lraVal = try requireDouble(trimmedLRA, name: "feeder.\(feeder.id).lra")
                         feederLRA = lraVal > 0 ? try ElectricCurrent.amperes(lraVal) : nil
                     }
-                    feederPF = motorPF ?? (try PowerFactor(rawValue: 0.85))
+                    feederPF = motorPF ?? defaultMotorPF
                 }
                 allLoads.append(
                     M13ElectricalLoadItem(

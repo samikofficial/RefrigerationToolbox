@@ -3217,7 +3217,7 @@ public struct DiagnosticReportExportSheet: View {
         }
     }
 
-    private func buildDocument(from bundle: ReportSourceBundle) -> Result<ReportDocument, Error> {
+    private func buildDocument(from bundle: ReportSourceBundle) -> Result<EngineeringReportDocument, Error> {
         do {
             return .success(try ReportDocumentBuilder.build(from: bundle))
         } catch {

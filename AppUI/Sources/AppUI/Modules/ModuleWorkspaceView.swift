@@ -1,6 +1,7 @@
 import CalculationCore
 import CanonicalCoding
 import CoreUnits
+import Entitlements
 import Foundation
 import ReportEngine
 import ReportEnginePDF
@@ -1141,7 +1142,7 @@ public struct ModuleReportShareSheet: View {
 
     private func buildReportResult(
         effectiveKind: ReportDocumentKind
-    ) -> Result<(section: ReportSourceSection, doc: ReportDocument), Error> {
+    ) -> Result<(section: ReportSourceSection, doc: EngineeringReportDocument), Error> {
         do {
             let section = try ModuleReportAdapterBridge.makeSection(
                 from: payload,
