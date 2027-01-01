@@ -353,7 +353,7 @@ public struct TenModulesDashboardView: View {
               let pair = try? env.thermo.saturationPressures(
                   refrigerant: heroRefrigerant,
                   at: tSat,
-                  reference: .dew
+                  reference: .dewPoint
               ) else {
             return nil
         }
