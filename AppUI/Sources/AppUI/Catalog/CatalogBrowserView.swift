@@ -5,6 +5,9 @@ import EquipmentDatabase
 import ReportEngine
 import SwiftUI
 import ThermoEngine
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Catalog browser displaying verified BITZER v1 ECOLINE & Screw compressors,
 /// interactive `R410A` rating lookup via `BitzerRatingGridEvaluator`, refrigerant metadata,
@@ -35,6 +38,10 @@ public struct CatalogBrowserView: View {
     @State private var switchgearBrandFilter: M13SwitchgearBrand? = nil
     @State private var switchgearKindFilter: Int = 0 // 0: All, 1: MSP, 2: Contactor, 3: RCBO
     @State private var hxRoleFilter: M04ExchangerRole? = nil
+    #if canImport(UIKit)
+    @State private var copiedOrderNumber: String? = nil
+    @State private var copyResetTask: Task<Void, Never>? = nil
+    #endif
 
     public enum CatalogSectionTab: String, CaseIterable, Identifiable {
         case handbook = "Handbook"
@@ -788,6 +795,10 @@ public struct CatalogBrowserView: View {
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
+                            Spacer()
+                            #if canImport(UIKit)
+                            copyOrderNumberButton(msp.orderNumber, isRU: isRU)
+                            #endif
                         }
                         let lang: ReportLanguage = isRU ? .ru : .en
                         let magText = msp.magneticTripCurrent.map {
@@ -839,6 +850,9 @@ public struct CatalogBrowserView: View {
                             Text(isRU ? "\(contIStr) А / \(contPStr) кВт" : "\(contIStr) A / \(contPStr) kW")
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
+                            #if canImport(UIKit)
+                            copyOrderNumberButton(cont.orderNumber, isRU: isRU)
+                            #endif
                         }
                         if let analog {
                             let lang: ReportLanguage = isRU ? .ru : .en
@@ -871,6 +885,9 @@ public struct CatalogBrowserView: View {
                             Text(rcbo.brand.rawValue)
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(rcbo.brand == .siemens ? .teal : .red)
+                            #if canImport(UIKit)
+                            copyOrderNumberButton(rcbo.orderNumber, isRU: isRU)
+                            #endif
                         }
                         Text("\(rcbo.orderNumber) • \(rcbo.residualCurrentmA) mA • \(isRU ? "тип" : "Type") \(rcbo.rcdType) • \(rcbo.curve) • \(rcbo.breakingCapacityKA) kA")
                             .font(.caption2.monospaced())
@@ -881,6 +898,36 @@ public struct CatalogBrowserView: View {
             }
         }
     }
+
+    #if canImport(UIKit)
+    @ViewBuilder
+    private func copyOrderNumberButton(_ orderNumber: String, isRU: Bool) -> some View {
+        let isCopied = (copiedOrderNumber == orderNumber)
+        Button {
+            UIPasteboard.general.string = orderNumber
+            AppHaptics.selection()
+            copiedOrderNumber = orderNumber
+            copyResetTask?.cancel()
+            copyResetTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard !Task.isCancelled, copiedOrderNumber == orderNumber else { return }
+                copiedOrderNumber = nil
+            }
+        } label: {
+            Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isCopied ? AppTheme.statusValid : .secondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            isCopied
+                ? (isRU ? "Скопировано \(orderNumber)" : "Copied \(orderNumber)")
+                : (isRU ? "Скопировать артикул \(orderNumber)" : "Copy part number \(orderNumber)")
+        )
+    }
+    #endif
 
     // MARK: - Verified Heat Exchanger Series (Güntner / thermofin®)
 

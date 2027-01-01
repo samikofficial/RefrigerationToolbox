@@ -22,7 +22,10 @@ public struct ModuleWorkspaceView: View {
     @State private var vm: ModuleWorkspaceViewModel
     @State private var showTraceSheet: Bool = false
     @State private var showReportSheet: Bool = false
+    #if canImport(UIKit)
     @State private var copiedSwitchgearBrandRaw: String? = nil
+    @State private var copyResetTask: Task<Void, Never>? = nil
+    #endif
 
     public init(section: EngineeringSection) {
         self.section = section
@@ -732,11 +735,11 @@ public struct ModuleWorkspaceView: View {
                     UIPasteboard.general.string = Self.formatSwitchgearSummary(rec: rec, isRU: isRU)
                     AppHaptics.selection()
                     copiedSwitchgearBrandRaw = brandRaw
-                    Task { @MainActor in
+                    copyResetTask?.cancel()
+                    copyResetTask = Task { @MainActor in
                         try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        if copiedSwitchgearBrandRaw == brandRaw {
-                            copiedSwitchgearBrandRaw = nil
-                        }
+                        guard !Task.isCancelled, copiedSwitchgearBrandRaw == brandRaw else { return }
+                        copiedSwitchgearBrandRaw = nil
                     }
                 } label: {
                     Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
@@ -747,9 +750,9 @@ public struct ModuleWorkspaceView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(
-                    isRU
-                        ? "Скопировать артикулы \(rec.brand.rawValue)"
-                        : "Copy \(rec.brand.rawValue) part numbers"
+                    isCopied
+                        ? (isRU ? "Артикулы \(rec.brand.rawValue) скопированы" : "\(rec.brand.rawValue) part numbers copied")
+                        : (isRU ? "Скопировать артикулы \(rec.brand.rawValue)" : "Copy \(rec.brand.rawValue) part numbers")
                 )
                 #endif
             }

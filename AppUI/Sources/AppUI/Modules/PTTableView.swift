@@ -124,7 +124,10 @@ public final class PTTableViewModel {
 public struct PTTableView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var vm = PTTableViewModel()
+    #if canImport(UIKit)
     @State private var copiedLiveReadout: Bool = false
+    @State private var copyResetTask: Task<Void, Never>? = nil
+    #endif
 
     public init() {}
 
@@ -268,8 +271,10 @@ public struct PTTableView: View {
                             )
                             AppHaptics.selection()
                             copiedLiveReadout = true
-                            Task { @MainActor in
+                            copyResetTask?.cancel()
+                            copyResetTask = Task { @MainActor in
                                 try? await Task.sleep(nanoseconds: 1_500_000_000)
+                                guard !Task.isCancelled else { return }
                                 copiedLiveReadout = false
                             }
                         } label: {
@@ -284,9 +289,9 @@ public struct PTTableView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(
-                            isRU
-                                ? "Скопировать текущие показания давления и температуры"
-                                : "Copy live pressure and temperature readout"
+                            copiedLiveReadout
+                                ? (isRU ? "Показания P/T скопированы" : "Live P/T readout copied")
+                                : (isRU ? "Скопировать текущие показания давления и температуры" : "Copy live pressure and temperature readout")
                         )
                         #endif
                     } else {
