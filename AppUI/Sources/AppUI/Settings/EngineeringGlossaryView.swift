@@ -99,8 +99,10 @@ public struct EngineeringGlossaryView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
+                .accessibilityElement(children: .combine)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .searchable(text: $searchText, prompt: isRU ? "Поиск термина или стандарта" : "Search term or standard")
         .navigationTitle(isRU ? "Глоссарий инженера" : "Engineering Glossary")
         .navigationBarTitleDisplayMode(.inline)

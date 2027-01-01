@@ -496,6 +496,7 @@ public struct EngineeringDiagnosticsHubView: View {
             }
             .padding(AppTheme.cardPadding)
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Диагностика" : "Diagnostics Hub")
         .searchable(
             text: $searchText,

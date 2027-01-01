@@ -705,6 +705,7 @@ public struct SymptomTroubleshooterView: View {
             }
             .padding(AppTheme.cardPadding)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(AppTheme.pageBackground)
         .navigationTitle(isRU ? "Диагност по симптомам" : "Symptom Troubleshooter")
         .searchable(
@@ -822,6 +823,7 @@ private struct SymptomRowCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .engineeringCard()
+        .accessibilityElement(children: .combine)
     }
 }
 

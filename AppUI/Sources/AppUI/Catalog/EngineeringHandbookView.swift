@@ -197,13 +197,17 @@ public struct EngineeringHandbookView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .searchable(text: $searchText, prompt: isRU ? "Поиск: перегрев, бар, глайд..." : "Search: superheat, bar, glide...")
         .navigationTitle(isRU ? "Учебник инженера" : "Engineering Handbook")
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func categoryChip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            AppHaptics.selection()
+            action()
+        } label: {
             Text(title)
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 12)
@@ -213,6 +217,7 @@ public struct EngineeringHandbookView: View {
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func filterArticles(isRU: Bool) -> [HandbookArticle] {
@@ -272,5 +277,6 @@ public struct HandbookArticleRow: View {
             }
         }
         .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
     }
 }

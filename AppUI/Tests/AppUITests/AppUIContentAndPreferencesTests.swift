@@ -974,5 +974,91 @@ final class AppUIContentAndPreferencesTests: XCTestCase {
         vm.alt1Enabled = false
         XCTAssertFalse(vm.matchesPreset(preset))
     }
+
+    func testEngineeringFormattingCoversAllTypedQuantitiesInRUAndEN() throws {
+        let p = Pressure.absolute(try AbsolutePressure.bar(5.01325))
+        XCTAssertEqual(
+            EngineeringFormatting.pressure(p, preferredScale: .absoluteBar, atmosphericReference: .standardSeaLevel, language: .ru),
+            "5,013 бар(а)"
+        )
+        XCTAssertEqual(
+            EngineeringFormatting.pressure(p, preferredScale: .absoluteBar, atmosphericReference: .standardSeaLevel, language: .en),
+            "5.013 bar(a)"
+        )
+        XCTAssertEqual(
+            EngineeringFormatting.pressure(p, preferredScale: .gaugeBar, atmosphericReference: .standardSeaLevel, language: .ru),
+            "4,000 бар(и)"
+        )
+        XCTAssertEqual(
+            EngineeringFormatting.pressure(p, preferredScale: .gaugeBar, atmosphericReference: .standardSeaLevel, language: .en),
+            "4.000 bar(g)"
+        )
+
+        let t = try Temperature.celsius(-10.5)
+        XCTAssertEqual(EngineeringFormatting.temperature(t, unit: .celsius, language: .ru), "-10,50 °C")
+        XCTAssertEqual(EngineeringFormatting.temperature(t, unit: .celsius, language: .en), "-10.50 °C")
+        XCTAssertEqual(EngineeringFormatting.temperature(t, unit: .kelvin, language: .ru), "262,65 K")
+        XCTAssertEqual(EngineeringFormatting.temperature(t, unit: .kelvin, language: .en), "262.65 K")
+        XCTAssertEqual(EngineeringFormatting.temperature(t, unit: .fahrenheit, language: .ru), "13,10 °F")
+        XCTAssertEqual(EngineeringFormatting.temperature(t, unit: .fahrenheit, language: .en), "13.10 °F")
+
+        let dt = try TemperatureDelta.kelvinDelta(7.25)
+        XCTAssertEqual(EngineeringFormatting.temperatureDelta(dt, language: .ru), "7,25 ΔK")
+        XCTAssertEqual(EngineeringFormatting.temperatureDelta(dt, language: .en), "7.25 ΔK")
+
+        let qTh = try ThermalPower.kW(12.345)
+        XCTAssertEqual(EngineeringFormatting.thermalPower(qTh, language: .ru), "12,345 кВт (тепл.)")
+        XCTAssertEqual(EngineeringFormatting.thermalPower(qTh, language: .en), "12.345 kW (th)")
+
+        let pMech = try MechanicalPower.kW(4.567)
+        XCTAssertEqual(EngineeringFormatting.mechanicalPower(pMech, language: .ru), "4,567 кВт (вал)")
+        XCTAssertEqual(EngineeringFormatting.mechanicalPower(pMech, language: .en), "4.567 kW (mech)")
+
+        let pEl = try ElectricalPower.kW(5.123)
+        XCTAssertEqual(EngineeringFormatting.electricalPower(pEl, language: .ru), "5,123 кВт (эл.)")
+        XCTAssertEqual(EngineeringFormatting.electricalPower(pEl, language: .en), "5.123 kW (el)")
+
+        let mDot = try MassFlow.kgPerHour(123.45)
+        XCTAssertEqual(EngineeringFormatting.massFlow(mDot, language: .ru), "123,45 кг/ч")
+        XCTAssertEqual(EngineeringFormatting.massFlow(mDot, language: .en), "123.45 kg/h")
+
+        let vDot = try VolumeFlow.m3PerHour(18.75)
+        XCTAssertEqual(EngineeringFormatting.volumeFlow(vDot, language: .ru), "18,75 м³/ч")
+        XCTAssertEqual(EngineeringFormatting.volumeFlow(vDot, language: .en), "18.75 m³/h")
+
+        let angle = try Angle.degrees(15.5)
+        XCTAssertEqual(EngineeringFormatting.angle(angle, language: .ru), "15,5 °")
+        XCTAssertEqual(EngineeringFormatting.angle(angle, language: .en), "15.5 °")
+
+        let cop = try COP(rawValue: 2.845)
+        XCTAssertEqual(EngineeringFormatting.cop(cop, language: .ru), "2,845")
+        XCTAssertEqual(EngineeringFormatting.cop(cop, language: .en), "2.845")
+
+        let pct = try Percentage(percent: 62.5)
+        XCTAssertEqual(EngineeringFormatting.percentage(pct, language: .ru), "62,5 %")
+        XCTAssertEqual(EngineeringFormatting.percentage(pct, language: .en), "62.5 %")
+    }
+
+    func testEngineeringFormattingLocalizedErrorCoversUnitAndReportErrorsInRUAndEN() {
+        let absErr = UnitError.nonPositiveAbsolutePressure(pascal: -5.0)
+        let absRU = EngineeringFormatting.localizedError(absErr, isRU: true)
+        XCTAssertTrue(absRU.contains("Абсолютное давление"))
+        XCTAssertTrue(absRU.contains("-5,0 Па (абс.)"))
+        XCTAssertEqual(
+            EngineeringFormatting.localizedError(absErr, isRU: false),
+            absErr.localizedDescription
+        )
+
+        let tempErr = UnitError.belowAbsoluteZero(kelvin: -1.0)
+        let tempRU = EngineeringFormatting.localizedError(tempErr, isRU: true)
+        XCTAssertTrue(tempRU.contains("Температура ниже абсолютного нуля"))
+        XCTAssertTrue(tempRU.contains("-1,00 K"))
+
+        let reportRU = EngineeringFormatting.localizedError(ReportValidationError.noSections, isRU: true)
+        XCTAssertTrue(reportRU.contains("RV-04"))
+
+        let svgRU = EngineeringFormatting.localizedError(PHDiagramSVGError.emptyDomeCurve, isRU: true)
+        XCTAssertTrue(svgRU.contains("lg p–h"))
+    }
 }
 #endif
