@@ -402,42 +402,41 @@ public struct EngineeringDiagnosticsHubView: View {
                 }
                 .buttonStyle(.plain)
 
-                EngineeringMetricCard(
-                    title: isRU ? "Диагностических модулей" : "Diagnostic Estimators",
-                    value: "\(filtered.count)",
-                    unit: isRU ? "из \(Self.tools.count)" : "of \(Self.tools.count)",
-                    status: .valid,
-                    subtitle: isRU
-                        ? "Все \(Self.tools.count) интерактивных калькуляторов работают локально без интернета."
-                        : "All \(Self.tools.count) interactive calculators run locally offline.",
-                    isRU: isRU
-                )
-
-                EngineeringBannerView(
-                    status: .warning,
-                    title: isRU ? "Предварительная оценка" : "Preliminary Estimator",
-                    message: isRU
-                        ? "Инструменты предназначены для быстрой полевой диагностики и ожидают независимой эталонной сверки."
-                        : "Advisors provide quick field diagnostics and await independent reference sign-off.",
-                    isRU: isRU
-                )
-
-                HStack(spacing: 12) {
-                    HStack(spacing: 4) {
-                        Text(isRU ? "Давление: бар (абс.) / бар (изб.)" : "Pressure: bar(a) / bar(g)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                        HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
+                // Compact inline status & help pill bar (keeps tools above the fold)
+                HStack(spacing: 8) {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(AppTheme.statusValid)
+                            .frame(width: 6, height: 6)
+                        Text(isRU ? "\(filtered.count)/\(Self.tools.count) офлайн" : "\(filtered.count)/\(Self.tools.count) offline")
+                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(.primary)
                     }
-                    HStack(spacing: 4) {
-                        Text(isRU ? "ΔP и масло" : "ΔP & oil")
-                            .font(.caption2)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(AppTheme.cardBackground)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(AppTheme.subtleBorder, lineWidth: 1))
+
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(AppTheme.statusWarning)
+                            .frame(width: 6, height: 6)
+                        Text(isRU ? "Предвар. оценка" : "Preliminary")
+                            .font(.caption2.weight(.semibold))
                             .foregroundStyle(.secondary)
-                        HelpInfoButton(help: EngineeringHelpCatalog.pipingDeltaP, isRU: isRU)
                     }
-                    Spacer()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(AppTheme.cardBackground)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(AppTheme.subtleBorder, lineWidth: 1))
+
+                    Spacer(minLength: 4)
+
+                    HelpInfoButton(help: EngineeringHelpCatalog.pressureScale, isRU: isRU)
+                    HelpInfoButton(help: EngineeringHelpCatalog.pipingDeltaP, isRU: isRU)
                 }
-                .padding(.horizontal, 4)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -498,6 +497,7 @@ public struct EngineeringDiagnosticsHubView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(isRU ? "Диагностика" : "Diagnostics Hub")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(
             text: $searchText,
             prompt: isRU ? "Поиск инструмента или стандарта" : "Search tool or standard"
